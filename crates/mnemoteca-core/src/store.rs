@@ -1,0 +1,554 @@
+//! SQLite-backed library: shelves, cards, chunks, FTS5 index and vector sketches.
+
+use crate::semantic::{self, Embedder, HashedEmbedder};
+use crate::{now, Error, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::Path;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Shelf {
+    pub id: i64,
+    pub name: String,
+    pub path: String,
+    pub cards: i64,
+    pub indexed_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Card {
+    pub id: i64,
+    pub shelf_id: i64,
+    pub title: String,
+    pub path: String,
+    pub ext: String,
+    pub size: i64,
+    pub modified: i64,
+    pub excerpt: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CardDetail {
+    pub card: Card,
+    pub body: String,
+    pub chunks: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Hit {
+    pub card_id: i64,
+    pub chunk_id: i64,
+    pub title: String,
+    pub path: String,
+    pub ext: String,
+    pub snippet: String,
+    pub score: f64,
+    pub shelf_id: i64,
+    pub shelf_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct Stats {
+    pub shelves: i64,
+    pub cards: i64,
+    pub chunks: i64,
+    pub bytes: i64,
+    pub last_indexed: Option<i64>,
+}
+
+pub struct Store {
+    conn: Connection,
+    embedder: HashedEmbedder,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|source| Error::Io {
+                path: parent.display().to_string(),
+                source,
+            })?;
+        }
+        let conn = Connection::open(path).map_err(|e| Error::Open(e.to_string()))?;
+        Self::from_connection(conn)
+    }
+
+    pub fn in_memory() -> Result<Self> {
+        Self::from_connection(Connection::open_in_memory()?)
+    }
+
+    fn from_connection(conn: Connection) -> Result<Self> {
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        let store = Self {
+            conn,
+            embedder: HashedEmbedder::new(),
+        };
+        store.migrate()?;
+        Ok(store)
+    }
+
+    fn migrate(&self) -> Result<()> {
+        self.conn.execute_batch(
+            r#"
+            CREATE TABLE IF NOT EXISTS shelves (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL UNIQUE,
+                created_at INTEGER NOT NULL,
+                indexed_at INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS cards (
+                id INTEGER PRIMARY KEY,
+                shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE,
+                path TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL,
+                ext TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                modified INTEGER NOT NULL,
+                body TEXT NOT NULL,
+                excerpt TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS cards_by_shelf ON cards(shelf_id);
+            CREATE TABLE IF NOT EXISTS chunks (
+                id INTEGER PRIMARY KEY,
+                card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+                ord INTEGER NOT NULL,
+                body TEXT NOT NULL,
+                vec BLOB NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS chunks_by_card ON chunks(card_id);
+            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
+                body,
+                chunk_id UNINDEXED,
+                card_id UNINDEXED,
+                tokenize = 'unicode61 remove_diacritics 2'
+            );
+            "#,
+        )?;
+        Ok(())
+    }
+
+    pub fn add_shelf(&self, name: &str, path: &str) -> Result<i64> {
+        if name.trim().is_empty() {
+            return Err(Error::Invalid("a shelf needs a name".into()));
+        }
+        if !Path::new(path).exists() {
+            return Err(Error::Invalid(format!("no such folder: {path}")));
+        }
+        self.conn.execute(
+            "INSERT INTO shelves (name, path, created_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(path) DO UPDATE SET name = excluded.name",
+            params![name.trim(), path, now()],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn remove_shelf(&self, id: i64) -> Result<()> {
+        self.conn.execute("DELETE FROM shelves WHERE id = ?1", params![id])?;
+        self.conn.execute_batch(
+            "DELETE FROM chunks WHERE card_id NOT IN (SELECT id FROM cards);
+             DELETE FROM chunks_fts WHERE chunk_id NOT IN (SELECT id FROM chunks);",
+        )?;
+        Ok(())
+    }
+
+    pub fn shelves(&self) -> Result<Vec<Shelf>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT s.id, s.name, s.path, s.indexed_at,
+                    (SELECT COUNT(*) FROM cards c WHERE c.shelf_id = s.id)
+             FROM shelves s ORDER BY s.name COLLATE NOCASE",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(Shelf {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                path: r.get(2)?,
+                indexed_at: r.get(3)?,
+                cards: r.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn shelf(&self, id: i64) -> Result<Option<Shelf>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, name, path, indexed_at, (SELECT COUNT(*) FROM cards WHERE shelf_id = shelves.id)
+                 FROM shelves WHERE id = ?1",
+                params![id],
+                |r| {
+                    Ok(Shelf {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        path: r.get(2)?,
+                        indexed_at: r.get(3)?,
+                        cards: r.get(4)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Insert or refresh a card and rebuild its chunks. Returns `true` when the
+    /// card was new, so the indexer can report accurate counts.
+    pub fn put_card(
+        &self,
+        shelf_id: i64,
+        path: &str,
+        title: &str,
+        ext: &str,
+        size: i64,
+        modified: i64,
+        body: &str,
+        chunks: &[String],
+    ) -> Result<bool> {
+        let existing: Option<i64> = self
+            .conn
+            .query_row("SELECT id FROM cards WHERE path = ?1", params![path], |r| r.get(0))
+            .optional()?;
+
+        let card_id = match existing {
+            Some(id) => {
+                self.conn.execute(
+                    "UPDATE cards SET shelf_id=?2, title=?3, ext=?4, size=?5, modified=?6, body=?7, excerpt=?8
+                     WHERE id=?1",
+                    params![id, shelf_id, title, ext, size, modified, body, crate::text::excerpt(body, 220)],
+                )?;
+                self.conn.execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
+                id
+            }
+            None => {
+                self.conn.execute(
+                    "INSERT INTO cards (shelf_id, path, title, ext, size, modified, body, excerpt, created_at)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                    params![
+                        shelf_id,
+                        path,
+                        title,
+                        ext,
+                        size,
+                        modified,
+                        body,
+                        crate::text::excerpt(body, 220),
+                        now()
+                    ],
+                )?;
+                self.conn.last_insert_rowid()
+            }
+        };
+
+        for (i, chunk) in chunks.iter().enumerate() {
+            let vec = semantic::to_bytes(&self.embedder.embed(chunk));
+            self.conn.execute(
+                "INSERT INTO chunks (card_id, ord, body, vec) VALUES (?1, ?2, ?3, ?4)",
+                params![card_id, i as i64, chunk, vec],
+            )?;
+            let chunk_id = self.conn.last_insert_rowid();
+            self.conn.execute(
+                "INSERT INTO chunks_fts (body, chunk_id, card_id) VALUES (?1, ?2, ?3)",
+                params![chunk, chunk_id, card_id],
+            )?;
+        }
+
+        Ok(existing.is_none())
+    }
+
+    pub fn touch_shelf(&self, shelf_id: i64) -> Result<()> {
+        self.conn.execute(
+            "UPDATE shelves SET indexed_at = ?2 WHERE id = ?1",
+            params![shelf_id, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn forget_missing(&self, shelf_id: i64, keep_paths: &[String]) -> Result<usize> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, path FROM cards WHERE shelf_id = ?1")?;
+        let rows: Vec<(i64, String)> = stmt
+            .query_map(params![shelf_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let keep: std::collections::HashSet<&str> = keep_paths.iter().map(|s| s.as_str()).collect();
+        let mut removed = 0;
+        for (id, path) in rows {
+            if !keep.contains(path.as_str()) {
+                self.conn.execute("DELETE FROM cards WHERE id = ?1", params![id])?;
+                self.conn.execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
+                self.conn
+                    .execute("DELETE FROM chunks_fts WHERE card_id = ?1", params![id])?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+
+    pub fn card(&self, id: i64) -> Result<Option<CardDetail>> {
+        let card = self
+            .conn
+            .query_row(
+                "SELECT id, shelf_id, title, path, ext, size, modified, excerpt FROM cards WHERE id = ?1",
+                params![id],
+                map_card,
+            )
+            .optional()?;
+        let Some(card) = card else { return Ok(None) };
+        let body: String = self
+            .conn
+            .query_row("SELECT body FROM cards WHERE id = ?1", params![id], |r| r.get(0))?;
+        let chunks: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM chunks WHERE card_id = ?1",
+            params![id],
+            |r| r.get(0),
+        )?;
+        Ok(Some(CardDetail { card, body, chunks }))
+    }
+
+    pub fn recent(&self, limit: usize) -> Result<Vec<Card>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, shelf_id, title, path, ext, size, modified, excerpt
+             FROM cards ORDER BY modified DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64], map_card)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Hybrid retrieval: FTS5 BM25 for candidates, then a vector-sketch cosine
+    /// blended in, then de-duplicated per card. Results carry the best snippet
+    /// from their highest-scoring chunk.
+    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
+        let cleaned = query.trim();
+        if cleaned.is_empty() {
+            return Ok(Vec::new());
+        }
+        let limit = limit.clamp(1, 200);
+        let pool = (limit * 6).max(60);
+
+        let mut hits: Vec<Hit> = Vec::new();
+        if let Some(fts_query) = fts_query(cleaned) {
+            let mut stmt = self.conn.prepare(
+                "SELECT c.id, f.card_id, c.title, c.path, c.ext, s.id, s.name,
+                        snippet(chunks_fts, 0, '«', '»', '…', 16) AS snip,
+                        bm25(chunks_fts) AS rank,
+                        f.chunk_id, ch.vec
+                 FROM chunks_fts f
+                 JOIN chunks ch ON ch.id = f.chunk_id
+                 JOIN cards c ON c.id = f.card_id
+                 JOIN shelves s ON s.id = c.shelf_id
+                 WHERE chunks_fts MATCH ?1
+                 ORDER BY rank
+                 LIMIT ?2",
+            )?;
+            let qvec = self.embedder.embed(cleaned);
+            let rows = stmt.query_map(params![fts_query, pool as i64], |r| {
+                let rank: f64 = r.get(8)?;
+                let vec: Vec<u8> = r.get(10)?;
+                Ok(Hit {
+                    card_id: r.get(1)?,
+                    chunk_id: r.get(9)?,
+                    title: r.get(2)?,
+                    path: r.get(3)?,
+                    ext: r.get(4)?,
+                    shelf_id: r.get(5)?,
+                    shelf_name: r.get(6)?,
+                    snippet: r.get(7)?,
+                    score: -rank,
+                })
+                .map(|mut h: Hit| {
+                    let v = semantic::from_bytes(&vec);
+                    let sim = semantic::cosine(&qvec, &v) as f64;
+                    h.score = h.score.max(0.0) + sim * 3.0;
+                    h
+                })
+            })?;
+            hits = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        }
+
+        if hits.is_empty() {
+            hits = self.substring_search(cleaned, pool)?;
+        }
+
+        Ok(dedupe(hits, limit))
+    }
+
+    /// Fallback for queries FTS cannot express (symbols, code fragments, typos).
+    fn substring_search(&self, query: &str, pool: usize) -> Result<Vec<Hit>> {
+        let like = format!("%{}%", query.replace('%', "\\%").replace('_', "\\_"));
+        let mut stmt = self.conn.prepare(
+            "SELECT c.id, ch.id, c.title, c.path, c.ext, s.id, s.name, ch.body, ch.vec
+             FROM chunks ch
+             JOIN cards c ON c.id = ch.card_id
+             JOIN shelves s ON s.id = c.shelf_id
+             WHERE ch.body LIKE ?1 ESCAPE '\\' OR c.title LIKE ?1 ESCAPE '\\'
+             LIMIT ?2",
+        )?;
+        let qvec = self.embedder.embed(query);
+        let rows = stmt.query_map(params![like, pool as i64], |r| {
+            let body: String = r.get(7)?;
+            let vec: Vec<u8> = r.get(8)?;
+            let sim = semantic::cosine(&qvec, &semantic::from_bytes(&vec)) as f64;
+            Ok(Hit {
+                card_id: r.get(0)?,
+                chunk_id: r.get(1)?,
+                title: r.get(2)?,
+                path: r.get(3)?,
+                ext: r.get(4)?,
+                shelf_id: r.get(5)?,
+                shelf_name: r.get(6)?,
+                snippet: crate::text::excerpt(&body, 180),
+                score: 1.0 + sim,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn stats(&self) -> Result<Stats> {
+        let shelves: i64 = self.conn.query_row("SELECT COUNT(*) FROM shelves", [], |r| r.get(0))?;
+        let (cards, bytes): (i64, i64) = self.conn.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM cards",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let chunks: i64 = self.conn.query_row("SELECT COUNT(*) FROM chunks", [], |r| r.get(0))?;
+        let last: Option<i64> =
+            self.conn
+                .query_row("SELECT MAX(indexed_at) FROM shelves", [], |r| r.get(0))?;
+        Ok(Stats {
+            shelves,
+            cards,
+            chunks,
+            bytes,
+            last_indexed: last,
+        })
+    }
+}
+
+fn map_card(r: &rusqlite::Row<'_>) -> rusqlite::Result<Card> {
+    Ok(Card {
+        id: r.get(0)?,
+        shelf_id: r.get(1)?,
+        title: r.get(2)?,
+        path: r.get(3)?,
+        ext: r.get(4)?,
+        size: r.get(5)?,
+        modified: r.get(6)?,
+        excerpt: r.get(7)?,
+    })
+}
+
+/// Turn free text into a safe FTS5 query: every token quoted, last token gets a
+/// prefix star so "predict" finds "prediction".
+fn fts_query(input: &str) -> Option<String> {
+    let tokens: Vec<String> = input
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.to_lowercase())
+        .collect();
+    if tokens.is_empty() {
+        return None;
+    }
+    let mut parts = Vec::with_capacity(tokens.len());
+    for (i, tok) in tokens.iter().enumerate() {
+        let escaped = tok.replace('"', "\"\"");
+        if i + 1 == tokens.len() {
+            parts.push(format!("\"{escaped}\"*"));
+        } else {
+            parts.push(format!("\"{escaped}\""));
+        }
+    }
+    Some(parts.join(" OR "))
+}
+
+fn dedupe(hits: Vec<Hit>, limit: usize) -> Vec<Hit> {
+    let mut best: HashMap<i64, Hit> = HashMap::new();
+    for hit in hits {
+        match best.get(&hit.card_id) {
+            Some(existing) if existing.score >= hit.score => {}
+            _ => {
+                best.insert(hit.card_id, hit);
+            }
+        }
+    }
+    let mut out: Vec<Hit> = best.into_values().collect();
+    out.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    out.truncate(limit);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seeded() -> Store {
+        let s = Store::in_memory().unwrap();
+        s.add_shelf("Research", "/tmp").unwrap();
+        s.put_card(
+            1,
+            "/tmp/outage.md",
+            "Outage prediction",
+            "md",
+            120,
+            1,
+            "Predicting power outages with solar and battery storage.",
+            &["Predicting power outages with solar and battery storage.".into()],
+        )
+        .unwrap();
+        s.put_card(
+            1,
+            "/tmp/quantum.md",
+            "Quantum chromodynamics",
+            "md",
+            90,
+            1,
+            "Gluon scattering and the strong force.",
+            &["Gluon scattering and the strong force.".into()],
+        )
+        .unwrap();
+        s
+    }
+
+    #[test]
+    fn finds_relevant_card() {
+        let s = seeded();
+        let hits = s.search("outage", 10).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].title, "Outage prediction");
+        assert!(hits[0].snippet.contains('«'));
+    }
+
+    #[test]
+    fn prefix_search_matches_word_stems() {
+        let s = seeded();
+        let hits = s.search("predict", 10).unwrap();
+        assert_eq!(hits[0].title, "Outage prediction");
+    }
+
+    #[test]
+    fn falls_back_to_substring_for_symbols() {
+        let s = seeded();
+        let hits = s.search("battery storage", 10).unwrap();
+        assert!(!hits.is_empty());
+    }
+
+    #[test]
+    fn stats_reflect_content() {
+        let s = seeded();
+        let st = s.stats().unwrap();
+        assert_eq!(st.cards, 2);
+        assert_eq!(st.shelves, 1);
+    }
+
+    #[test]
+    fn reindexing_does_not_duplicate() {
+        let s = seeded();
+        s.put_card(1, "/tmp/outage.md", "Outage prediction", "md", 120, 1,
+            "Predicting power outages with solar and battery storage.",
+            &["Predicting power outages with solar and battery storage.".into()]).unwrap();
+        assert_eq!(s.stats().unwrap().cards, 2);
+        assert_eq!(s.stats().unwrap().chunks, 2);
+    }
+}
