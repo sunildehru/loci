@@ -1,0 +1,124 @@
+@font-face {
+  font-family: "Garamond";
+  src: url("/fonts/EBGaramond12-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Garamond";
+  src: url("/fonts/EBGaramond12-Italic.otf") format("opentype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Garamond";
+  src: url("/fonts/EBGaramond12-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Light.otf") format("opentype");
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Medium.otf") format("opentype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-SemiBold.otf") format("opentype");
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --ink: #14213d;
+  --ink-soft: #2c3853;
+  --parchment: #f7f5f0;
+  --parchment-deep: #f1ede3;
+  --paper: #fffdf8;
+  --line: #e3ddcd;
+  --line-strong: #d5cdb9;
+  --stone: #8a8578;
+  --stone-soft: #a9a396;
+  --bronze: #b08d57;
+  --bronze-deep: #96753f;
+  --bronze-wash: #f0e7d6;
+  --oxblood: #7a2e2e;
+  --shadow-sm: 0 1px 2px rgba(20, 33, 61, 0.05);
+  --shadow-md: 0 8px 28px rgba(20, 33, 61, 0.09);
+  --shadow-lg: 0 24px 64px rgba(20, 33, 61, 0.14);
+  --radius: 10px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--bronze-wash);
+  color: var(--ink);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--bronze);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #dcd5c3;
+  border-radius: 8px;
+  border: 3px solid var(--parchment);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--stone-soft);
+}
