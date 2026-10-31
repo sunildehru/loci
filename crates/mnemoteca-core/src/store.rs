@@ -23,6 +23,8 @@ pub struct Card {
     pub title: String,
     pub path: String,
     pub ext: String,
+    pub kind: String,
+    pub meta: String,
     pub size: i64,
     pub modified: i64,
     pub excerpt: String,
@@ -42,6 +44,7 @@ pub struct Hit {
     pub title: String,
     pub path: String,
     pub ext: String,
+    pub kind: String,
     pub snippet: String,
     pub score: f64,
     pub shelf_id: i64,
@@ -55,6 +58,8 @@ pub struct Stats {
     pub chunks: i64,
     pub bytes: i64,
     pub last_indexed: Option<i64>,
+    pub by_kind: HashMap<String, i64>,
+    pub ocr: bool,
 }
 
 pub struct Store {
@@ -129,6 +134,25 @@ impl Store {
             );
             "#,
         )?;
+        self.ensure_column("cards", "kind", "TEXT NOT NULL DEFAULT 'doc'")?;
+        self.ensure_column("cards", "meta", "TEXT NOT NULL DEFAULT '{}'")?;
+        self.conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS cards_by_kind ON cards(kind);
+             CREATE INDEX IF NOT EXISTS cards_by_modified ON cards(modified DESC);",
+        )?;
+        Ok(())
+    }
+
+    /// Additive migration for libraries created before a column existed.
+    fn ensure_column(&self, table: &str, column: &str, decl: &str) -> Result<()> {
+        let mut stmt = self.conn.prepare(&format!("PRAGMA table_info({table})"))?;
+        let names: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if !names.iter().any(|n| n == column) {
+            self.conn
+                .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"))?;
+        }
         Ok(())
     }
 
@@ -202,6 +226,8 @@ impl Store {
         path: &str,
         title: &str,
         ext: &str,
+        kind: &str,
+        meta: &str,
         size: i64,
         modified: i64,
         body: &str,
@@ -215,22 +241,25 @@ impl Store {
         let card_id = match existing {
             Some(id) => {
                 self.conn.execute(
-                    "UPDATE cards SET shelf_id=?2, title=?3, ext=?4, size=?5, modified=?6, body=?7, excerpt=?8
+                    "UPDATE cards SET shelf_id=?2, title=?3, ext=?4, size=?5, modified=?6, body=?7, excerpt=?8,
+                            kind=?9, meta=?10
                      WHERE id=?1",
-                    params![id, shelf_id, title, ext, size, modified, body, crate::text::excerpt(body, 220)],
+                    params![id, shelf_id, title, ext, size, modified, body, crate::text::excerpt(body, 220), kind, meta],
                 )?;
                 self.conn.execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
                 id
             }
             None => {
                 self.conn.execute(
-                    "INSERT INTO cards (shelf_id, path, title, ext, size, modified, body, excerpt, created_at)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                    "INSERT INTO cards (shelf_id, path, title, ext, kind, meta, size, modified, body, excerpt, created_at)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
                     params![
                         shelf_id,
                         path,
                         title,
                         ext,
+                        kind,
+                        meta,
                         size,
                         modified,
                         body,
@@ -291,7 +320,7 @@ impl Store {
         let card = self
             .conn
             .query_row(
-                "SELECT id, shelf_id, title, path, ext, size, modified, excerpt FROM cards WHERE id = ?1",
+                "SELECT id, shelf_id, title, path, ext, kind, meta, size, modified, excerpt FROM cards WHERE id = ?1",
                 params![id],
                 map_card,
             )
@@ -310,7 +339,7 @@ impl Store {
 
     pub fn recent(&self, limit: usize) -> Result<Vec<Card>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, shelf_id, title, path, ext, size, modified, excerpt
+            "SELECT id, shelf_id, title, path, ext, kind, meta, size, modified, excerpt
              FROM cards ORDER BY modified DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map(params![limit as i64], map_card)?;
@@ -331,7 +360,7 @@ impl Store {
         let mut hits: Vec<Hit> = Vec::new();
         if let Some(fts_query) = fts_query(cleaned) {
             let mut stmt = self.conn.prepare(
-                "SELECT c.id, f.card_id, c.title, c.path, c.ext, s.id, s.name,
+                "SELECT c.id, f.card_id, c.title, c.path, c.ext, c.kind, s.id, s.name,
                         snippet(chunks_fts, 0, '«', '»', '…', 16) AS snip,
                         bm25(chunks_fts) AS rank,
                         f.chunk_id, ch.vec
@@ -345,17 +374,18 @@ impl Store {
             )?;
             let qvec = self.embedder.embed(cleaned);
             let rows = stmt.query_map(params![fts_query, pool as i64], |r| {
-                let rank: f64 = r.get(8)?;
-                let vec: Vec<u8> = r.get(10)?;
+                let rank: f64 = r.get(9)?;
+                let vec: Vec<u8> = r.get(11)?;
                 Ok(Hit {
                     card_id: r.get(1)?,
-                    chunk_id: r.get(9)?,
+                    chunk_id: r.get(10)?,
                     title: r.get(2)?,
                     path: r.get(3)?,
                     ext: r.get(4)?,
-                    shelf_id: r.get(5)?,
-                    shelf_name: r.get(6)?,
-                    snippet: r.get(7)?,
+                    kind: r.get(5)?,
+                    shelf_id: r.get(6)?,
+                    shelf_name: r.get(7)?,
+                    snippet: r.get(8)?,
                     score: -rank,
                 })
                 .map(|mut h: Hit| {
@@ -379,7 +409,7 @@ impl Store {
     fn substring_search(&self, query: &str, pool: usize) -> Result<Vec<Hit>> {
         let like = format!("%{}%", query.replace('%', "\\%").replace('_', "\\_"));
         let mut stmt = self.conn.prepare(
-            "SELECT c.id, ch.id, c.title, c.path, c.ext, s.id, s.name, ch.body, ch.vec
+            "SELECT c.id, ch.id, c.title, c.path, c.ext, c.kind, s.id, s.name, ch.body, ch.vec
              FROM chunks ch
              JOIN cards c ON c.id = ch.card_id
              JOIN shelves s ON s.id = c.shelf_id
@@ -388,8 +418,8 @@ impl Store {
         )?;
         let qvec = self.embedder.embed(query);
         let rows = stmt.query_map(params![like, pool as i64], |r| {
-            let body: String = r.get(7)?;
-            let vec: Vec<u8> = r.get(8)?;
+            let body: String = r.get(8)?;
+            let vec: Vec<u8> = r.get(9)?;
             let sim = semantic::cosine(&qvec, &semantic::from_bytes(&vec)) as f64;
             Ok(Hit {
                 card_id: r.get(0)?,
@@ -397,8 +427,9 @@ impl Store {
                 title: r.get(2)?,
                 path: r.get(3)?,
                 ext: r.get(4)?,
-                shelf_id: r.get(5)?,
-                shelf_name: r.get(6)?,
+                kind: r.get(5)?,
+                shelf_id: r.get(6)?,
+                shelf_name: r.get(7)?,
                 snippet: crate::text::excerpt(&body, 180),
                 score: 1.0 + sim,
             })
@@ -417,12 +448,25 @@ impl Store {
         let last: Option<i64> =
             self.conn
                 .query_row("SELECT MAX(indexed_at) FROM shelves", [], |r| r.get(0))?;
+        let mut by_kind = HashMap::new();
+        {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT kind, COUNT(*) FROM cards GROUP BY kind")?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+            for row in rows {
+                let (k, n) = row?;
+                by_kind.insert(k, n);
+            }
+        }
         Ok(Stats {
             shelves,
             cards,
             chunks,
             bytes,
             last_indexed: last,
+            by_kind,
+            ocr: crate::extract::note_ocr_available(),
         })
     }
 }
@@ -434,9 +478,11 @@ fn map_card(r: &rusqlite::Row<'_>) -> rusqlite::Result<Card> {
         title: r.get(2)?,
         path: r.get(3)?,
         ext: r.get(4)?,
-        size: r.get(5)?,
-        modified: r.get(6)?,
-        excerpt: r.get(7)?,
+        kind: r.get(5)?,
+        meta: r.get(6)?,
+        size: r.get(7)?,
+        modified: r.get(8)?,
+        excerpt: r.get(9)?,
     })
 }
 
@@ -491,6 +537,8 @@ mod tests {
             "/tmp/outage.md",
             "Outage prediction",
             "md",
+            "doc",
+            "{}",
             120,
             1,
             "Predicting power outages with solar and battery storage.",
@@ -502,6 +550,8 @@ mod tests {
             "/tmp/quantum.md",
             "Quantum chromodynamics",
             "md",
+            "doc",
+            "{}",
             90,
             1,
             "Gluon scattering and the strong force.",
@@ -545,7 +595,7 @@ mod tests {
     #[test]
     fn reindexing_does_not_duplicate() {
         let s = seeded();
-        s.put_card(1, "/tmp/outage.md", "Outage prediction", "md", 120, 1,
+        s.put_card(1, "/tmp/outage.md", "Outage prediction", "md", "doc", "{}", 120, 1,
             "Predicting power outages with solar and battery storage.",
             &["Predicting power outages with solar and battery storage.".into()]).unwrap();
         assert_eq!(s.stats().unwrap().cards, 2);

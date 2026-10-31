@@ -1,94 +1,10 @@
-//! Text extraction and chunking.
-//!
-//! V1 handles plain text, Markdown, source code and PDFs. Images and video are
-//! recognised but skipped with a recorded reason, so the UI can tell the user
-//! exactly what was not indexed rather than silently dropping it.
+//! Text normalisation, chunking and titles. Format-specific extraction lives
+//! in [`crate::extract`].
 
 use std::path::Path;
 
-pub const MAX_BYTES: u64 = 24 * 1024 * 1024;
 pub const CHUNK_TARGET: usize = 900;
 pub const CHUNK_OVERLAP: usize = 120;
-
-/// Extensions we can read as UTF-8 text.
-pub const TEXT_EXTS: &[&str] = &[
-    "md", "markdown", "mdx", "txt", "rst", "org", "log", "csv", "tsv", "json", "jsonl",
-    "yaml", "yml", "toml", "ini", "conf", "html", "htm", "xml", "css", "scss", "rs", "py",
-    "ts", "tsx", "js", "jsx", "go", "java", "kt", "c", "h", "cpp", "hpp", "cs", "rb", "php",
-    "sh", "bash", "zsh", "sql", "swift", "lua", "r", "jl", "ex", "exs", "vue", "svelte",
-];
-
-pub const PDF_EXTS: &[&str] = &["pdf"];
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Text,
-    Pdf,
-    Skipped,
-}
-
-pub fn classify(path: &Path) -> Kind {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if TEXT_EXTS.contains(&ext.as_str()) {
-        Kind::Text
-    } else if PDF_EXTS.contains(&ext.as_str()) {
-        Kind::Pdf
-    } else {
-        Kind::Skipped
-    }
-}
-
-pub fn extension(path: &Path) -> String {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase()
-}
-
-/// Read a file into plain text. Returns `Ok(None)` when the format is
-/// recognised but contains no extractable text (e.g. a scanned PDF).
-pub fn extract(path: &Path, kind: Kind) -> crate::Result<Option<String>> {
-    match kind {
-        Kind::Text => {
-            let bytes = std::fs::read(path).map_err(|source| crate::Error::Io {
-                path: path.display().to_string(),
-                source,
-            })?;
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            if looks_binary(&text) {
-                return Ok(None);
-            }
-            Ok(Some(normalise(&text)))
-        }
-        Kind::Pdf => match pdf_extract::extract_text(path) {
-            Ok(text) if text.trim().len() > 24 => Ok(Some(normalise(&text))),
-            _ => Ok(None),
-        },
-        Kind::Skipped => Ok(None),
-    }
-}
-
-/// A crude but effective binary guard: too many NULs or replacement characters
-/// means we are looking at bytes, not prose.
-fn looks_binary(text: &str) -> bool {
-    if text.is_empty() {
-        return true;
-    }
-    let sample = text.chars().take(4096);
-    let mut bad = 0usize;
-    let mut total = 0usize;
-    for c in sample {
-        total += 1;
-        if c == '\0' || c == '\u{FFFD}' {
-            bad += 1;
-        }
-    }
-    total > 0 && bad * 20 > total
-}
 
 pub fn normalise(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -217,13 +133,6 @@ pub fn title_for(path: &Path, text: &str) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
-
-    #[test]
-    fn classifies_by_extension() {
-        assert_eq!(classify(&PathBuf::from("a.md")), Kind::Text);
-        assert_eq!(classify(&PathBuf::from("a.PDF")), Kind::Pdf);
-        assert_eq!(classify(&PathBuf::from("a.png")), Kind::Skipped);
-    }
 
     #[test]
     fn normalises_blank_lines() {

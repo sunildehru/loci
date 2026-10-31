@@ -6,11 +6,13 @@
 //! surfaces. A real embedding model can be dropped in behind [`semantic::Embedder`]
 //! without touching storage or the UI.
 
+pub mod extract;
 pub mod indexer;
 pub mod semantic;
 pub mod store;
 pub mod text;
 
+pub use extract::{Category, Extracted, Format};
 pub use indexer::{index_shelf, IndexReport, Progress};
 pub use store::{Card, CardDetail, Hit, Shelf, Stats, Store};
 

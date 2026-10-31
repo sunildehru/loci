@@ -1,16 +1,22 @@
 //! Filesystem walker that turns a shelf folder into indexed cards.
+//!
+//! Every file is kept: text-bearing formats are extracted, images get OCR when
+//! available, media and archives are listed by name, and unknown binaries are
+//! scanned for printable text. Nothing is silently dropped.
 
+use crate::extract;
 use crate::store::{Shelf, Store};
-use crate::text::{self, Kind};
-use crate::{Result};
+use crate::Result;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use walkdir::{DirEntry, WalkDir};
 
 const SKIP_DIRS: &[&str] = &[
     ".git", "node_modules", "target", "dist", "build", ".venv", "venv", "__pycache__",
-    ".cache", ".next", ".idea", ".vscode", "vendor", "Pods",
+    ".cache", ".next", ".idea", ".vscode", "vendor", "Pods", ".Trash", "Library",
+    "AppData", "System Volume Information", "$RECYCLE.BIN",
 ];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -28,6 +34,7 @@ pub struct IndexReport {
     pub updated: usize,
     pub skipped: usize,
     pub removed: usize,
+    pub by_kind: HashMap<String, usize>,
     pub errors: Vec<String>,
     pub duration_ms: u128,
     pub cancelled: bool,
@@ -57,7 +64,7 @@ fn should_descend(entry: &DirEntry) -> bool {
     !is_hidden(entry)
 }
 
-/// Index every supported file under `shelf.path`, replacing chunks in place and
+/// Index every file under `shelf.path`, replacing chunks in place and
 /// forgetting cards whose files have disappeared.
 pub fn index_shelf<F>(
     store: &Store,
@@ -91,7 +98,7 @@ where
         .filter_entry(should_descend);
 
     for entry in walker.filter_map(|e| e.ok()) {
-        if cancel.load(Ordering::Relaxed) {
+        if extract::check_cancel(cancel) {
             report.cancelled = true;
             break;
         }
@@ -102,11 +109,8 @@ where
 
         let path = entry.path();
         let path_str = path.display().to_string();
-        let kind = text::classify(path);
-        if kind == Kind::Skipped {
-            report.skipped += 1;
-            continue;
-        }
+        let format = extract::classify(path);
+        let category = format.category();
 
         let meta = match entry.metadata() {
             Ok(m) => m,
@@ -115,42 +119,66 @@ where
                 continue;
             }
         };
-        if meta.len() > text::MAX_BYTES {
+        let limit = if category == extract::Category::Image {
+            extract::MAX_IMAGE_BYTES
+        } else {
+            extract::MAX_BYTES
+        };
+        if meta.len() > limit {
             report.skipped += 1;
+            report.errors.push(format!("{path_str}: file is too large"));
             continue;
         }
 
-        let body = match text::extract(path, kind) {
-            Ok(Some(body)) => body,
-            Ok(None) => {
-                report.skipped += 1;
-                continue;
-            }
+        let extracted = match extract::extract(path, format) {
+            Ok(e) => e,
             Err(e) => {
                 report.errors.push(format!("{path_str}: {e}"));
                 continue;
             }
         };
 
-        let chunks = text::chunk(&body);
+        // Text-free files (photos without OCR, video, empty archives) are still
+        // cards: their name and kind become the searchable body.
+        let mut body = extracted.text.clone().unwrap_or_default();
+        let name_text = extract::name_tokens(path);
+        if body.trim().is_empty() {
+            body = format!(
+                "{name_text}\n\n{} file · {} · {}\n{path_str}",
+                category.as_str(),
+                human_size(meta.len()),
+                category.as_str(),
+            );
+        } else if category == extract::Category::Image {
+            // Keep the file name searchable alongside the OCR text.
+            body = format!("{name_text}\n\n{body}");
+        }
+        let chunks = crate::text::chunk(&body);
         if chunks.is_empty() {
             report.skipped += 1;
             continue;
         }
 
-        let title = text::title_for(path, &body);
+        let title = if category == extract::Category::Image || category == extract::Category::Media {
+            pretty_name(path)
+        } else {
+            crate::text::title_for(path, &body)
+        };
         let modified = meta
             .modified()
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
+        let meta_json = serde_json::to_string(&extracted.meta).unwrap_or_else(|_| "{}".into());
 
         match store.put_card(
             shelf.id,
             &path_str,
             &title,
-            &text::extension(path),
+            &extract::extension(path),
+            category.as_str(),
+            &meta_json,
             meta.len() as i64,
             modified,
             &body,
@@ -159,6 +187,7 @@ where
             Ok(true) => {
                 report.indexed += 1;
                 progress.indexed += 1;
+                *report.by_kind.entry(category.as_str().into()).or_default() += 1;
             }
             Ok(false) => {
                 report.updated += 1;
@@ -168,7 +197,7 @@ where
         }
         keep.push(path_str.clone());
 
-        if progress.seen % 20 == 0 {
+        if progress.seen % 10 == 0 {
             progress.current = path_str;
             on_progress(progress.clone());
         }
@@ -185,6 +214,28 @@ where
     Ok(report)
 }
 
+fn pretty_name(path: &Path) -> String {
+    path.file_stem()
+        .and_then(|s| s.to_str())
+        .map(|s| s.replace(['_', '-'], " "))
+        .unwrap_or_else(|| "Untitled".into())
+}
+
+fn human_size(bytes: u64) -> String {
+    const UNITS: &[&str] = &["B", "KB", "MB", "GB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,20 +247,33 @@ mod tests {
         let a = dir.path().join("outage.md");
         let mut f = std::fs::File::create(&a).unwrap();
         writeln!(f, "# Outage prediction\n\nSolar plus battery scheduling.").unwrap();
-        std::fs::write(dir.path().join("ignore.png"), b"\x89PNG").unwrap();
+        std::fs::write(dir.path().join("photo.png"), b"\x89PNG").unwrap();
 
         let store = Store::in_memory().unwrap();
         store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
         let shelf = store.shelf(1).unwrap().unwrap();
 
         let report = index_shelf(&store, &shelf, &AtomicBool::new(false), |_| {}).unwrap();
-        assert_eq!(report.indexed, 1);
-        assert_eq!(report.skipped, 1);
+        assert_eq!(report.indexed, 2, "text and photo both become cards");
+        assert_eq!(store.stats().unwrap().by_kind.get("image"), Some(&1));
 
         std::fs::remove_file(&a).unwrap();
         let report = index_shelf(&store, &shelf, &AtomicBool::new(false), |_| {}).unwrap();
         assert_eq!(report.removed, 1);
-        assert_eq!(store.stats().unwrap().cards, 0);
+        assert_eq!(store.stats().unwrap().cards, 1);
+    }
+
+    #[test]
+    fn indexes_unknown_binary_by_name() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("strange.custombin"), vec![0u8; 64]).unwrap();
+        let store = Store::in_memory().unwrap();
+        store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+        let shelf = store.shelf(1).unwrap().unwrap();
+        index_shelf(&store, &shelf, &AtomicBool::new(false), |_| {}).unwrap();
+        let hits = store.search("strange", 5).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].kind, "file");
     }
 
     #[test]
