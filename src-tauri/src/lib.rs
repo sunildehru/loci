@@ -25,6 +25,7 @@ struct IndexOutcome {
     updated: usize,
     skipped: usize,
     removed: usize,
+    by_kind: std::collections::HashMap<String, usize>,
     errors: Vec<String>,
     duration_ms: u128,
     cancelled: bool,
@@ -90,6 +91,7 @@ async fn index_shelf(app: tauri::AppHandle, id: i64) -> Result<IndexOutcome, Str
             updated: report.updated,
             skipped: report.skipped,
             removed: report.removed,
+            by_kind: report.by_kind,
             errors: report.errors,
             duration_ms: report.duration_ms,
             cancelled: report.cancelled,
@@ -125,6 +127,12 @@ fn get_card(state: State<'_, AppState>, id: i64) -> Result<Option<CardDetail>, S
 }
 
 #[tauri::command]
+fn recent_cards(state: State<'_, AppState>, limit: Option<usize>) -> Result<Vec<Card>, String> {
+    let store = state.store.lock().map_err(err)?;
+    store.recent(limit.unwrap_or(40)).map_err(err)
+}
+
+#[tauri::command]
 fn stats(state: State<'_, AppState>) -> Result<Stats, String> {
     let store = state.store.lock().map_err(err)?;
     store.stats().map_err(err)
@@ -135,6 +143,14 @@ fn open_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     app.opener()
         .open_path(path, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reveal_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .reveal_item_in_dir(path)
         .map_err(|e| e.to_string())
 }
 
@@ -169,7 +185,9 @@ pub fn run() {
             search,
             get_card,
             stats,
-            open_path
+            recent_cards,
+            open_path,
+            reveal_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");

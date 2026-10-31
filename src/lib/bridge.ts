@@ -1,92 +1,181 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+// Typed access to the Rust engine. In a browser (preview / design review) the
+// mock library answers instead, so the UI can be built without a native shell.
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { mockApi } from "./mock";
 import type {
   CardDetail,
   Hit,
-  IndexOutcome,
-  IndexProgress,
+  IndexReport,
   LibraryState,
+  Progress,
   Shelf,
 } from "./types";
+import * as mock from "./mock";
 
-/** True inside the Tauri webview; false when the UI is opened in a browser. */
 export const isDesktop =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-export const api = {
-  async libraryState(): Promise<LibraryState> {
-    if (!isDesktop) return mockApi.libraryState();
-    return invoke<LibraryState>("library_state");
-  },
+export function platform(): "mac" | "windows" | "linux" {
+  const ua = navigator.userAgent;
+  if (/Mac/i.test(ua)) return "mac";
+  if (/Win/i.test(ua)) return "windows";
+  return "linux";
+}
 
-  async search(query: string, limit = 40): Promise<Hit[]> {
-    if (!isDesktop) return mockApi.search(query);
-    return invoke<Hit[]>("search", { query, limit });
-  },
+export async function libraryState(): Promise<LibraryState> {
+  if (!isDesktop) return mock.libraryState();
+  return invoke<LibraryState>("library_state");
+}
 
-  async getCard(id: number): Promise<CardDetail | null> {
-    if (!isDesktop) return mockApi.getCard(id);
-    return invoke<CardDetail | null>("get_card", { id });
-  },
+export async function addShelf(name: string, path: string): Promise<Shelf[]> {
+  if (!isDesktop) return mock.libraryState().shelves;
+  return invoke<Shelf[]>("add_shelf", { name, path });
+}
 
-  async addShelf(name: string, path: string): Promise<Shelf[]> {
-    return invoke<Shelf[]>("add_shelf", { name, path });
-  },
+export async function removeShelf(id: number): Promise<Shelf[]> {
+  if (!isDesktop) return mock.libraryState().shelves;
+  return invoke<Shelf[]>("remove_shelf", { id });
+}
 
-  async removeShelf(id: number): Promise<Shelf[]> {
-    return invoke<Shelf[]>("remove_shelf", { id });
-  },
+export async function search(query: string, limit = 40): Promise<Hit[]> {
+  if (!isDesktop) {
+    await new Promise((r) => setTimeout(r, 90));
+    return mock.search(query, limit);
+  }
+  return invoke<Hit[]>("search", { query, limit });
+}
 
-  async indexShelf(id: number): Promise<IndexOutcome> {
-    return invoke<IndexOutcome>("index_shelf", { id });
-  },
+export async function getCard(id: number): Promise<CardDetail | null> {
+  if (!isDesktop) return mock.detail(id);
+  return invoke<CardDetail | null>("get_card", { id });
+}
 
-  async cancelIndex(): Promise<boolean> {
-    return invoke<boolean>("cancel_index");
-  },
+export async function recentCards(limit = 40) {
+  if (!isDesktop) return mock.recent(limit);
+  return invoke<LibraryState["recent"]>("recent_cards", { limit });
+}
 
-  async openPath(path: string): Promise<void> {
-    if (!isDesktop) return;
-    return invoke<void>("open_path", { path });
-  },
+export function openPath(path: string): Promise<void> {
+  if (!isDesktop) return Promise.resolve();
+  return invoke("open_path", { path });
+}
 
-  async pickFolder(): Promise<string | null> {
-    if (!isDesktop) return null;
-    const picked = await openDialog({ directory: true, multiple: false });
-    return typeof picked === "string" ? picked : null;
-  },
+export function revealPath(path: string): Promise<void> {
+  if (!isDesktop) return Promise.resolve();
+  return invoke("reveal_path", { path });
+}
 
-  async onIndexProgress(handler: (p: IndexProgress) => void): Promise<() => void> {
-    if (!isDesktop) return () => {};
-    return listen<IndexProgress>("index://progress", (e) => handler(e.payload));
-  },
+export function cancelIndex(): Promise<boolean> {
+  if (!isDesktop) return Promise.resolve(true);
+  return invoke<boolean>("cancel_index");
+}
+
+/** Returns an unsubscribe function. */
+export function onIndexProgress(handler: (p: Progress) => void): () => void {
+  if (!isDesktop) return () => {};
+  let unlisten: (() => void) | null = null;
+  let stopped = false;
+  import("@tauri-apps/api/event").then(({ listen }) => {
+    listen<Progress>("index://progress", (e) => handler(e.payload)).then((fn) => {
+      if (stopped) fn();
+      else unlisten = fn;
+    });
+  });
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
+export function runIndex(
+  shelfId: number,
+  onProgress: (p: Progress) => void,
+): { done: Promise<IndexReport>; cancel: () => void } {
+  if (!isDesktop) {
+    let cancelFn: () => void = () => {};
+    const done = new Promise<IndexReport>((resolve) => {
+      cancelFn = mock.simulateIndex(shelfId, onProgress, resolve);
+    });
+    return { done, cancel: () => cancelFn() };
+  }
+  return {
+    done: invoke<IndexReport>("index_shelf", { id: shelfId }),
+    cancel: () => void cancelIndex(),
+  };
+}
+
+export async function pickFolder(): Promise<string | null> {
+  if (!isDesktop) return "/Users/sunildehru/Research/new-shelf";
+  const result = await openDialog({ directory: true, multiple: false, title: "Choose a folder" });
+  return typeof result === "string" ? result : null;
+}
+
+export function imageSrc(path: string): string {
+  if (!isDesktop) return mock.imageFor(path);
+  return convertFileSrc(path);
+}
+
+export const win = {
+  minimize: () => isDesktop && getCurrentWindow().minimize(),
+  toggleMaximize: () => isDesktop && getCurrentWindow().toggleMaximize(),
+  close: () => isDesktop && getCurrentWindow().close(),
 };
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
+/** Native drag-and-drop of folders/files, used to add shelves in one gesture. */
+export function onFileDrop(handler: (paths: string[]) => void): () => void {
+  if (!isDesktop) return () => {};
+  let unlisten: (() => void) | null = null;
+  let stopped = false;
+  getCurrentWebview()
+    .onDragDropEvent((event) => {
+      if (event.payload.type === "drop") handler(event.payload.paths);
+    })
+    .then((fn) => {
+      if (stopped) fn();
+      else unlisten = fn;
+    });
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const u = ["KB", "MB", "GB"];
+  let v = n / 1024;
   let i = 0;
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024;
-    i += 1;
-  }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i += 1; }
+  return `${v.toFixed(1)} ${u[i]}`;
 }
 
-export function relativeTime(seconds: number | null): string {
-  if (!seconds) return "never";
-  const delta = Math.max(0, Math.floor(Date.now() / 1000) - seconds);
-  if (delta < 60) return "just now";
-  if (delta < 3600) return `${Math.floor(delta / 60)} min ago`;
-  if (delta < 86400) return `${Math.floor(delta / 3600)} hr ago`;
-  if (delta < 86400 * 30) return `${Math.floor(delta / 86400)} days ago`;
-  return new Date(seconds * 1000).toLocaleDateString();
+export function relativeTime(ts: number | null): string {
+  if (!ts) return "never";
+  const d = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+  if (d < 60) return "just now";
+  if (d < 3600) return `${Math.floor(d / 60)}m ago`;
+  if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
+  return `${Math.floor(d / 86400)}d ago`;
 }
 
-export function shelfFromPath(path: string): string {
-  const parts = path.split(/[\\/]/).filter(Boolean);
+export function shelfFromPath(p: string): string {
+  const parts = p.replace(/\\/g, "/").split("/").filter(Boolean);
   return parts[parts.length - 1] ?? "Shelf";
 }
+
+export const api = {
+  libraryState,
+  addShelf,
+  removeShelf,
+  search: (q: string, limit = 40) => search(q, limit),
+  getCard,
+  recentCards,
+  openPath,
+  revealPath,
+  runIndex,
+  cancelIndex,
+  onIndexProgress,
+  pickFolder,
+};
