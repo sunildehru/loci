@@ -1,79 +1,135 @@
-import { brand } from "../brand";
-import type { Shelf } from "../lib/types";
-import { LibraryIcon, PlusIcon, SearchIcon, SettingsIcon } from "./Icons";
-import { Mark } from "./Mark";
+import { motion } from "framer-motion";
+import { useState } from "react";
+import { bytes } from "../lib/format";
+import type { Shelf, Stats } from "../lib/types";
+import { Icon, type IconName } from "./Icons";
+import { Logo } from "./Logo";
 
 export type View = "library" | "search" | "settings";
 
-interface SidebarProps {
+const nav: { id: View; label: string; icon: IconName; hint: string }[] = [
+  { id: "library", label: "Library", icon: "library", hint: "" },
+  { id: "search", label: "Search", icon: "search", hint: "⌘F" },
+];
+
+export function Sidebar({
+  view,
+  shelves,
+  stats,
+  activeShelf,
+  onView,
+  onShelf,
+  onAddShelf,
+}: {
   view: View;
   shelves: Shelf[];
+  stats: Stats | null;
   activeShelf: number | null;
-  onView: (view: View) => void;
-  onShelf: (id: number) => void;
+  onView: (v: View) => void;
+  onShelf: (id: number | null) => void;
   onAddShelf: () => void;
-}
+}) {
+  const [hover, setHover] = useState<string | null>(null);
 
-export function Sidebar({ view, shelves, activeShelf, onView, onShelf, onAddShelf }: SidebarProps) {
   return (
-    <aside className="rail">
-      <div className="rail__brand">
-        <Mark size={30} />
-        <div>
-          <div className="rail__name">{brand.name}</div>
-          <span className="rail__tag">{brand.tagline}</span>
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <span className="brand-mark"><Logo size={26} /></span>
+        <div className="brand-text">
+          <span className="brand-name">Mnemoteca</span>
+          <span className="brand-tag">A library for your memory</span>
         </div>
       </div>
 
-      <nav className="rail__nav" aria-label="Primary">
-        <button
-          className={`navitem ${view === "library" ? "navitem--active" : ""}`}
-          onClick={() => onView("library")}
-        >
-          <LibraryIcon />
-          Library
-        </button>
-        <button
-          className={`navitem ${view === "search" ? "navitem--active" : ""}`}
-          onClick={() => onView("search")}
-        >
-          <SearchIcon />
-          Search
-        </button>
-        <button
-          className={`navitem ${view === "settings" ? "navitem--active" : ""}`}
-          onClick={() => onView("settings")}
-        >
-          <SettingsIcon />
-          Settings
-        </button>
+      <nav className="nav" aria-label="Main">
+        {nav.map((item) => {
+          const active = view === item.id;
+          return (
+            <button
+              key={item.id}
+              className={`nav-item ${active ? "active" : ""}`}
+              onClick={() => onView(item.id)}
+              onMouseEnter={() => setHover(item.id)}
+              onMouseLeave={() => setHover(null)}
+            >
+              {active && (
+                <motion.span
+                  layoutId="nav-active"
+                  className="nav-active"
+                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                />
+              )}
+              <Icon name={item.icon} size={17} />
+              <span className="nav-label">{item.label}</span>
+              {item.hint && (hover === item.id || active) && (
+                <span className="nav-hint">{item.hint}</span>
+              )}
+            </button>
+          );
+        })}
       </nav>
 
-      <div className="rail__label">Shelves</div>
-      <div>
-        {shelves.length === 0 && (
-          <p style={{ padding: "0 10px", fontSize: 12.5, color: "var(--stone)", margin: 0 }}>
-            No shelves yet.
-          </p>
-        )}
-        {shelves.map((s) => (
-          <button
-            key={s.id}
-            className={`shelf ${activeShelf === s.id ? "shelf--active" : ""}`}
-            onClick={() => onShelf(s.id)}
-            title={s.path}
-          >
-            <span className="shelf__dot" />
-            <span className="shelf__name">{s.name}</span>
-            <span className="shelf__count">{s.cards}</span>
+      <div className="sidebar-section">
+        <div className="section-head">
+          <span>Shelves</span>
+          <button className="icon-btn" onClick={onAddShelf} title="Add a shelf" aria-label="Add a shelf">
+            <Icon name="plus" size={15} />
           </button>
-        ))}
+        </div>
+        <div className="shelves">
+          <button
+            className={`shelf-row ${activeShelf === null ? "active" : ""}`}
+            onClick={() => onShelf(null)}
+          >
+            <Icon name="layers" size={15} />
+            <span className="shelf-name">Everything</span>
+            <span className="shelf-count">{stats?.cards ?? 0}</span>
+          </button>
+          {shelves.map((s) => (
+            <button
+              key={s.id}
+              className={`shelf-row ${activeShelf === s.id ? "active" : ""}`}
+              onClick={() => onShelf(s.id)}
+              title={s.path}
+            >
+              <Icon name="folder" size={15} />
+              <span className="shelf-name">{s.name}</span>
+              <span className="shelf-count">{s.cards}</span>
+            </button>
+          ))}
+          {shelves.length === 0 && (
+            <p className="shelf-empty">No shelves yet. Point Mnemoteca at a folder.</p>
+          )}
+        </div>
       </div>
 
-      <div className="rail__foot">
-        <button className="btn-ghost" onClick={onAddShelf}>
-          <PlusIcon size={14} />
-          Add a shelf
+      <div className="sidebar-foot">
+        <div className="storage">
+          <div className="storage-line">
+            <span>On this machine</span>
+            <span className="storage-value">{stats ? bytes(stats.bytes) : "—"}</span>
+          </div>
+          <div className="storage-track">
+            <motion.div
+              className="storage-fill"
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(92, Math.max(6, ((stats?.bytes ?? 0) / 2_000_000_000) * 100))}%` }}
+              transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+            />
+          </div>
+          <span className="storage-note">
+            {stats?.chunks.toLocaleString() ?? 0} passages · {stats?.shelves ?? 0} shelves
+          </span>
+        </div>
+        <button
+          className={`nav-item small ${view === "settings" ? "active" : ""}`}
+          onClick={() => onView("settings")}
+        >
+          {view === "settings" && (
+            <motion.span layoutId="nav-active" className="nav-active" transition={{ type: "spring", stiffness: 500, damping: 40 }} />
+          )}
+          <Icon name="settings" size={16} />
+          <span className="nav-label">Settings</span>
         </button>
       </div>
     </aside>

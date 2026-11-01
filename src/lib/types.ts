@@ -125,5 +125,3 @@ export function parseMeta(card: Pick<Card, "meta">): Meta {
     return {};
   }
 }
-
-export type IndexProgress = Progress;

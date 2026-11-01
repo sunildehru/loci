@@ -1,62 +1,83 @@
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { brand } from "./brand";
-import { api, isDesktop } from "./lib/bridge";
+import { CommandPalette } from "./components/CommandPalette";
+import { Toast, type ToastData } from "./components/Feedback";
+import { Inspector } from "./components/Inspector";
+import { ShelfDialog } from "./components/ShelfDialog";
+import { Sidebar, type View } from "./components/Sidebar";
+import { TitleBar } from "./components/TitleBar";
+import {
+  addShelf as bridgeAddShelf,
+  getCard,
+  libraryState,
+  onFileDrop,
+  onIndexProgress,
+  openPath,
+  removeShelf as bridgeRemoveShelf,
+  revealPath,
+  runIndex,
+  search as bridgeSearch,
+} from "./lib/bridge";
+import { basename } from "./lib/format";
+import { viewVariants } from "./lib/motion";
 import type {
   Card,
   CardDetail,
   Hit,
-  IndexProgress,
+  Kind,
   LibraryState,
-  Shelf,
+  Progress,
 } from "./lib/types";
-import { CardPanel } from "./components/CardPanel";
-import { ShelfDialog } from "./components/ShelfDialog";
-import { Sidebar, type View } from "./components/Sidebar";
-import { SearchIcon } from "./components/Icons";
 import { LibraryView } from "./views/LibraryView";
 import { SearchView } from "./views/SearchView";
 import { SettingsView } from "./views/SettingsView";
 
+const CRUMB: Record<View, string> = { library: "Library", search: "Search", settings: "Settings" };
+
 export default function App() {
-  const [library, setLibrary] = useState<LibraryState | null>(null);
+  const [state, setState] = useState<LibraryState | null>(null);
   const [view, setView] = useState<View>("library");
+  const [shelfFilter, setShelfFilter] = useState<number | null>(null);
+
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
-  const [active, setActive] = useState(0);
   const [searching, setSearching] = useState(false);
+  const [kindFilter, setKindFilter] = useState<Kind | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const [openCard, setOpenCard] = useState<Card | null>(null);
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [busyShelf, setBusyShelf] = useState<number | null>(null);
-  const [progress, setProgress] = useState<IndexProgress | null>(null);
-  const [dialog, setDialog] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const [activeShelf, setActiveShelf] = useState<number | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const toastTimer = useRef<number | null>(null);
+
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [indexingShelf, setIndexingShelf] = useState<number | null>(null);
+  const toastId = useRef(0);
+
+  const notify = useCallback((title: string, body?: string, tone?: "ok" | "warn") => {
+    toastId.current += 1;
+    setToast({ id: toastId.current, title, body, tone });
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
-      setLibrary(await api.libraryState());
+      setState(await libraryState());
     } catch (e) {
-      setToast(String(e));
+      notify("Could not read the library", String(e), "warn");
     }
-  }, []);
-
-  const flash = useCallback((message: string) => {
-    setToast(message);
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 4200);
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
-    void refresh();
-    let unlisten: (() => void) | undefined;
-    api.onIndexProgress((p) => setProgress(p)).then((fn) => (unlisten = fn));
-    return () => unlisten?.();
+    refresh();
   }, [refresh]);
+
+  useEffect(() => onIndexProgress(setProgress), []);
 
   // Debounced search.
   useEffect(() => {
+    if (view !== "search") return;
     const q = query.trim();
     if (!q) {
       setHits([]);
@@ -66,200 +87,272 @@ export default function App() {
     setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
-        const results = await api.search(q);
-        setHits(results);
-        setActive(0);
-      } catch (e) {
-        flash(String(e));
+        const found = await bridgeSearch(q, 60);
+        const filtered = found.filter(
+          (h) => (!kindFilter || h.kind === kindFilter) && (!shelfFilter || h.shelf_id === shelfFilter),
+        );
+        setHits(filtered);
+        setSelected((prev) => (filtered.some((h) => h.card_id === prev) ? prev : filtered[0]?.card_id ?? null));
       } finally {
         setSearching(false);
       }
-    }, 150);
+    }, 120);
     return () => window.clearTimeout(timer);
-  }, [query, flash]);
+  }, [query, kindFilter, shelfFilter, view]);
 
-  const openCard = useCallback(async (id: number) => {
-    setDetailLoading(true);
+  const openById = useCallback(async (id: number, fallback?: Partial<Card>) => {
+    const placeholder: Card = {
+      id,
+      shelf_id: fallback?.shelf_id ?? 0,
+      title: fallback?.title ?? "Loading…",
+      path: fallback?.path ?? "",
+      ext: fallback?.ext ?? "",
+      kind: fallback?.kind ?? "file",
+      meta: fallback?.meta ?? "{}",
+      size: fallback?.size ?? 0,
+      modified: fallback?.modified ?? 0,
+      excerpt: fallback?.excerpt ?? "",
+    };
+    setOpenCard(placeholder);
     setDetail(null);
+    setDetailLoading(true);
     try {
-      setDetail(await api.getCard(id));
-    } catch (e) {
-      flash(String(e));
+      const d = await getCard(id);
+      if (d) {
+        setDetail(d);
+        setOpenCard(d.card);
+      }
     } finally {
       setDetailLoading(false);
     }
-  }, [flash]);
+  }, []);
 
-  const openRecent = (card: Card) => void openCard(card.id);
-
-  const runIndex = useCallback(
-    async (shelf: Shelf) => {
-      if (!isDesktop) {
-        flash("Indexing runs in the desktop app — this is the browser preview.");
-        return;
-      }
-      setBusyShelf(shelf.id);
-      setProgress({ seen: 0, indexed: 0, skipped: 0, current: "" });
-      try {
-        const out = await api.indexShelf(shelf.id);
-        flash(
-          out.cancelled
-            ? "Stopped."
-            : `Read ${out.indexed + out.updated} cards · skipped ${out.skipped} · removed ${out.removed} · ${Math.round(
-                out.duration_ms / 1000,
-              )}s`,
-        );
-      } catch (e) {
-        flash(String(e));
-      } finally {
-        setBusyShelf(null);
-        setProgress(null);
-        void refresh();
-      }
-    },
-    [flash, refresh],
+  const openHit = useCallback(
+    (hit: Hit) =>
+      openById(hit.card_id, {
+        title: hit.title,
+        path: hit.path,
+        ext: hit.ext,
+        kind: hit.kind,
+        shelf_id: hit.shelf_id,
+        excerpt: hit.snippet.replace(/[«»]/g, ""),
+      }),
+    [openById],
   );
 
-  const createShelf = async (name: string, path: string) => {
-    await api.addShelf(name, path);
-    setDialog(false);
-    await refresh();
-    flash(`Shelf “${name}” added. Press Read to index it.`);
-  };
+  const startIndex = useCallback(
+    async (shelfId: number) => {
+      if (indexingShelf !== null) return;
+      setIndexingShelf(shelfId);
+      setProgress({ seen: 0, indexed: 0, skipped: 0, current: "" });
+      const run = runIndex(shelfId, setProgress);
+      try {
+        const report = await run.done;
+        await refresh();
+        if (report.cancelled) {
+          notify("Index run stopped", `Kept ${report.indexed} cards from this pass.`);
+        } else {
+          const kinds = Object.keys(report.by_kind).length;
+          notify(
+            `Read ${report.indexed + report.updated} files`,
+            `${kinds} formats · ${(report.duration_ms / 1000).toFixed(1)}s${report.errors.length ? ` · ${report.errors.length} skipped` : ""}`,
+          );
+        }
+      } catch (e) {
+        notify("Indexing failed", String(e), "warn");
+      } finally {
+        setIndexingShelf(null);
+        setProgress(null);
+      }
+    },
+    [indexingShelf, notify, refresh],
+  );
 
-  // Global keyboard handling.
+  const addShelf = useCallback(
+    async (name: string, path: string) => {
+      const shelves = await bridgeAddShelf(name, path);
+      await refresh();
+      const created = shelves.find((s) => s.path === path);
+      notify(`“${name}” added`, "Reading the folder now.");
+      if (created) startIndex(created.id);
+    },
+    [notify, refresh, startIndex],
+  );
+
+  const removeShelf = useCallback(
+    async (id: number) => {
+      const shelf = state?.shelves.find((s) => s.id === id);
+      await bridgeRemoveShelf(id);
+      if (shelfFilter === id) setShelfFilter(null);
+      if (openCard?.shelf_id === id) setOpenCard(null);
+      await refresh();
+      notify(`Removed “${shelf?.name ?? "shelf"}”`, "Your files were not touched.");
+    },
+    [openCard, refresh, shelfFilter, state, notify],
+  );
+
+  // Drag a folder onto the window to shelve it.
+  useEffect(
+    () =>
+      onFileDrop((paths) => {
+        const first = paths[0];
+        if (!first) return;
+        const name = basename(first);
+        addShelf(name, first).catch((e) => notify("Could not add that folder", String(e), "warn"));
+      }),
+    [addShelf, notify],
+  );
+
+  // Global keyboard: palette, search focus, navigation.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const meta = e.metaKey || e.ctrlKey;
-      if (meta && e.key.toLowerCase() === "k") {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        inputRef.current?.focus();
-        inputRef.current?.select();
-        return;
-      }
-      if (e.key === "Escape") {
-        if (detail) {
-          setDetail(null);
-        } else if (query) {
-          setQuery("");
+        setPaletteOpen((v) => !v);
+      } else if (mod && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setView("search");
+      } else if (e.key === "Escape") {
+        if (paletteOpen) setPaletteOpen(false);
+        else if (openCard) setOpenCard(null);
+        else if (query) setQuery("");
+      } else if (view === "search" && hits.length && !paletteOpen && document.activeElement?.tagName === "INPUT") {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const i = hits.findIndex((h) => h.card_id === selected);
+          const next = e.key === "ArrowDown" ? Math.min(hits.length - 1, i + 1) : Math.max(0, i - 1);
+          setSelected(hits[next].card_id);
+        } else if (e.key === "Enter" && selected) {
+          e.preventDefault();
+          const hit = hits.find((h) => h.card_id === selected);
+          if (hit) openHit(hit);
         }
-        return;
-      }
-      if (view !== "search" || hits.length === 0) return;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setActive((i) => Math.min(i + 1, hits.length - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setActive((i) => Math.max(i - 1, 0));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        void openCard(hits[active].card_id);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [detail, query, view, hits, active, openCard]);
+  }, [paletteOpen, openCard, query, view, hits, selected, openHit]);
 
-  const onChangeQuery = (value: string) => {
-    setQuery(value);
-    setView(value.trim() ? "search" : "library");
+  const go = (v: View) => {
+    setView(v);
+    if (v !== "search") setOpenCard(null);
   };
 
-  const filteredRecent =
-    activeShelf && library
-      ? {
-          ...library,
-          shelves: library.shelves.filter((s) => s.id === activeShelf),
-          recent: library.recent.filter((c) => c.shelf_id === activeShelf),
-        }
-      : library;
+  const activeShelf = state?.shelves.find((s) => s.id === shelfFilter) ?? null;
 
   return (
-    <div className="app">
-      <Sidebar
-        view={view}
-        shelves={library?.shelves ?? []}
-        activeShelf={activeShelf}
-        onView={(v) => {
-          setView(v);
-          setDetail(null);
-          if (v !== "search") setActiveShelf(null);
-        }}
-        onShelf={(id) => {
-          setActiveShelf(id);
-          setView("library");
-        }}
-        onAddShelf={() => setDialog(true)}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="app">
+        <TitleBar crumb={CRUMB[view]} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)} />
 
-      <main className={`main ${(detail || detailLoading) && view !== "settings" ? "main--split" : ""}`}>
-        <div className="topbar">
-          <div className="search">
-            <SearchIcon size={16} />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => onChangeQuery(e.target.value)}
-              placeholder={brand.strings.searchPlaceholder}
-              aria-label="Search your library"
-              spellCheck={false}
-            />
-            <span className="kbd">{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</span>
-          </div>
+        <div className="app-body">
+          <Sidebar
+            view={view}
+            shelves={state?.shelves ?? []}
+            stats={state?.stats ?? null}
+            activeShelf={shelfFilter}
+            onView={go}
+            onShelf={(id) => {
+              setShelfFilter(id);
+              go("library");
+            }}
+            onAddShelf={() => setDialogOpen(true)}
+          />
+
+          <main className={`main ${openCard ? "has-inspector" : ""}`}>
+            {indexingShelf !== null && (
+              <div className="index-strip">
+                <motion.span
+                  className="index-bar"
+                  animate={{ width: progress && progress.seen > 0 ? `${Math.min(96, 8 + progress.seen / 2)}%` : "18%" }}
+                  transition={{ type: "tween", duration: 0.4 }}
+                />
+                <span className="index-text">
+                  Reading shelf… {progress?.indexed ?? 0} files
+                  <span className="index-file mono">{progress?.current ? basename(progress.current) : ""}</span>
+                </span>
+              </div>
+            )}
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={view}
+                className="view-wrap"
+                variants={viewVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {view === "library" && (
+                  <LibraryView
+                    state={state}
+                    loading={!state}
+                    activeShelf={shelfFilter}
+                    indexingShelf={indexingShelf}
+                    onOpenCard={(c) => openById(c.id, c)}
+                    onAddShelf={() => setDialogOpen(true)}
+                    onIndexShelf={startIndex}
+                    onClearShelf={() => setShelfFilter(null)}
+                    onFilter={setShelfFilter}
+                  />
+                )}
+                {view === "search" && (
+                  <SearchView
+                    query={query}
+                    onQuery={setQuery}
+                    hits={hits}
+                    searching={searching}
+                    kindFilter={kindFilter}
+                    onKind={setKindFilter}
+                    stats={state?.stats ?? null}
+                    activeShelfName={activeShelf?.name ?? null}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onOpen={openHit}
+                  />
+                )}
+                {view === "settings" && (
+                  <SettingsView
+                    stats={state?.stats ?? null}
+                    shelves={state?.shelves ?? []}
+                    onAddShelf={() => setDialogOpen(true)}
+                    onRemoveShelf={removeShelf}
+                    onIndexShelf={startIndex}
+                    indexingShelf={indexingShelf}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+
+          <Inspector
+            card={openCard}
+            detail={detail}
+            loading={detailLoading}
+            onClose={() => setOpenCard(null)}
+            onOpen={(c) => openPath(c.path).catch(() => notify("Could not open that file", c.path, "warn"))}
+            onReveal={(c) => revealPath(c.path).catch(() => notify("Could not reveal that file", c.path, "warn"))}
+          />
         </div>
 
-        {view === "library" && (
-          <LibraryView
-            state={filteredRecent}
-            progress={progress}
-            busyShelf={busyShelf}
-            onAddShelf={() => setDialog(true)}
-            onIndex={runIndex}
-            onOpenCard={openRecent}
-          />
-        )}
-        {view === "search" && (
-          <SearchView
-            query={query}
-            hits={hits}
-            active={active}
-            loading={searching}
-            onActive={setActive}
-            onOpen={(hit) => void openCard(hit.card_id)}
-          />
-        )}
-        {view === "settings" && <SettingsView state={library} />}
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          shelves={state?.shelves ?? []}
+          recent={state?.recent ?? []}
+          onOpenCard={(c) => openById(c.id, c)}
+          onView={go}
+          onShelf={(id) => {
+            setShelfFilter(id);
+            go("library");
+          }}
+          onAddShelf={() => setDialogOpen(true)}
+        />
 
-        {detail !== null || detailLoading ? (
-          <CardPanel detail={detail} loading={detailLoading} onClose={() => setDetail(null)} />
-        ) : null}
-
-        {toast && (
-          <div
-            className="fade-in"
-            style={{
-              position: "absolute",
-              bottom: 22,
-              left: "50%",
-              transform: "translateX(-50%)",
-              background: "var(--ink)",
-              color: "var(--parchment)",
-              padding: "10px 16px",
-              borderRadius: 8,
-              fontSize: 13,
-              boxShadow: "var(--shadow-md)",
-              maxWidth: 560,
-            }}
-          >
-            {toast}
-          </div>
-        )}
-      </main>
-
-      {dialog && (
-        <ShelfDialog onCancel={() => setDialog(false)} onCreate={createShelf} />
-      )}
-    </div>
+        <ShelfDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={addShelf} />
+        <Toast toast={toast} onDone={() => setToast(null)} />
+      </div>
+    </MotionConfig>
   );
 }

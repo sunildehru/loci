@@ -1,114 +1,134 @@
-import { brand } from "../brand";
-import { isDesktop } from "../lib/bridge";
-import type { LibraryState } from "../lib/types";
+import { motion } from "framer-motion";
+import { BRAND } from "../brand";
+import { Kbd } from "../components/Bits";
+import { Icon } from "../components/Icons";
+import { bytes, homeShort, relative } from "../lib/format";
+import { rowIn } from "../lib/motion";
+import type { Shelf, Stats } from "../lib/types";
 
-interface SettingsViewProps {
-  state: LibraryState | null;
-}
-
-export function SettingsView({ state }: SettingsViewProps) {
+export function SettingsView({
+  stats,
+  shelves,
+  onAddShelf,
+  onRemoveShelf,
+  onIndexShelf,
+  indexingShelf,
+}: {
+  stats: Stats | null;
+  shelves: Shelf[];
+  onAddShelf: () => void;
+  onRemoveShelf: (id: number) => void;
+  onIndexShelf: (id: number) => void;
+  indexingShelf: number | null;
+}) {
   return (
-    <div className="view view--narrow fade-in">
-      <div className="hero" style={{ marginBottom: 26 }}>
-        <h1>Settings</h1>
-        <p>Mnemoteca keeps everything on this machine. There is no account, no sync, no telemetry.</p>
-      </div>
+    <div className="view settings">
+      <header className="page-head">
+        <div>
+          <div className="eyebrow">Preferences</div>
+          <h1>Settings</h1>
+          <p className="lede">Private by architecture. No account, no sync, no telemetry.</p>
+        </div>
+        <button className="btn primary" onClick={onAddShelf}>
+          <Icon name="plus" size={15} /> Add a shelf
+        </button>
+      </header>
 
-      <section className="settings-block">
-        <h2>Privacy</h2>
-        <p>
-          Your library is a single SQLite file in this app's data folder. Nothing is uploaded, and
-          there is no network client in the build. Deleting that file deletes the index; your
-          original files are never modified.
-        </p>
-        <dl>
-          <div className="kv">
+      <motion.section className="panel" initial="initial" animate="animate" variants={{ animate: { transition: { staggerChildren: 0.05 } } }}>
+        <motion.div variants={rowIn} className="panel-head">
+          <h2>Shelves</h2>
+          <span className="panel-note">{shelves.length} folders watched</span>
+        </motion.div>
+        <div className="settings-shelves">
+          {shelves.map((s) => (
+            <motion.div className="settings-shelf" key={s.id} variants={rowIn}>
+              <span className="settings-shelf-icon"><Icon name="folder" size={17} /></span>
+              <div className="settings-shelf-text">
+                <span className="settings-shelf-name">{s.name}</span>
+                <span className="settings-shelf-path mono">{homeShort(s.path)}</span>
+              </div>
+              <span className="settings-shelf-count">{s.cards} files</span>
+              <span className="settings-shelf-when">{s.indexed_at ? relative(s.indexed_at) : "never"}</span>
+              <button className="btn ghost sm" onClick={() => onIndexShelf(s.id)} disabled={indexingShelf !== null}>
+                <Icon name="refresh" size={13} /> {indexingShelf === s.id ? "Reading…" : "Index"}
+              </button>
+              <button className="icon-btn danger" onClick={() => onRemoveShelf(s.id)} title="Remove shelf">
+                <Icon name="trash" size={14} />
+              </button>
+            </motion.div>
+          ))}
+          {shelves.length === 0 && (
+            <p className="settings-empty">No shelves yet. Add a folder to start building your library.</p>
+          )}
+        </div>
+      </motion.section>
+
+      <div className="settings-grid">
+        <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
+          <div className="panel-head">
+            <h2>Privacy</h2>
+            <span className="badge"><Icon name="shield" size={12} /> Local only</span>
+          </div>
+          <dl className="kv">
             <dt>Index location</dt>
             <dd>App data folder → library.db (SQLite, WAL mode)</dd>
-          </div>
-          <div className="kv">
             <dt>Original files</dt>
-            <dd>Read-only. Mnemoteca never writes to or moves your documents.</dd>
-          </div>
-          <div className="kv">
+            <dd>Read-only. Never written to or moved.</dd>
             <dt>Network</dt>
             <dd>None. No model downloads, no crash reporting, no update pings.</dd>
-          </div>
-          <div className="kv">
             <dt>Search</dt>
-            <dd>SQLite FTS5 (BM25) with a deterministic vector sketch for re-ranking.</dd>
-          </div>
-        </dl>
-      </section>
+            <dd>SQLite FTS5 (BM25) + deterministic sketch re-ranking.</dd>
+          </dl>
+        </motion.section>
 
-      <section className="settings-block">
-        <h2>Library</h2>
-        <dl>
-          <div className="kv">
-            <dt>Shelves</dt>
-            <dd>{state?.stats.shelves ?? 0}</dd>
+        <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
+          <div className="panel-head">
+            <h2>Reading</h2>
+            <span className={`badge ${stats?.ocr ? "" : "muted"}`}>
+              <Icon name={stats?.ocr ? "eye" : "info"} size={12} />
+              OCR {stats?.ocr ? "ready" : "unavailable"}
+            </span>
           </div>
-          <div className="kv">
-            <dt>Cards</dt>
-            <dd>{state?.stats.cards.toLocaleString() ?? 0}</dd>
-          </div>
-          <div className="kv">
-            <dt>Passages</dt>
-            <dd>{state?.stats.chunks.toLocaleString() ?? 0}</dd>
-          </div>
-          <div className="kv">
-            <dt>Formats read</dt>
-            <dd>Markdown, plain text, source code, CSV/JSON/YAML, PDF (text layer)</dd>
-          </div>
-          <div className="kv">
-            <dt>Skipped for now</dt>
-            <dd>Images, scanned PDFs, video — they need OCR, which is on the roadmap.</dd>
-          </div>
-        </dl>
-      </section>
+          <dl className="kv">
+            <dt>Documents</dt>
+            <dd>Markdown, text, Word (.docx), RTF, HTML, EPUB</dd>
+            <dt>PDF</dt>
+            <dd>Text layer extracted; scans flagged for OCR</dd>
+            <dt>Office</dt>
+            <dd>PowerPoint, Excel, OpenDocument</dd>
+            <dt>Images</dt>
+            <dd>OCR through the system <span className="mono">tesseract</span> binary when installed</dd>
+            <dt>Anything else</dt>
+            <dd>Printable text is recovered from unknown binaries; media and archives are listed by name</dd>
+            <dt>Indexed now</dt>
+            <dd>{stats ? `${stats.cards.toLocaleString()} files · ${bytes(stats.bytes)}` : "—"}</dd>
+          </dl>
+        </motion.section>
+      </div>
 
-      <section className="settings-block">
-        <h2>Keyboard</h2>
-        <dl>
-          <div className="kv">
-            <dt>⌘K / Ctrl K</dt>
-            <dd>Focus search</dd>
-          </div>
-          <div className="kv">
-            <dt>↑ ↓</dt>
-            <dd>Move through results</dd>
-          </div>
-          <div className="kv">
-            <dt>↵</dt>
-            <dd>Open the selected card</dd>
-          </div>
-          <div className="kv">
-            <dt>Esc</dt>
-            <dd>Close the card, or clear the search</dd>
-          </div>
-        </dl>
-      </section>
+      <div className="settings-grid">
+        <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
+          <div className="panel-head"><h2>Keyboard</h2></div>
+          <ul className="shortcuts">
+            <li><span>Focus search</span><span><Kbd>⌘F</Kbd></span></li>
+            <li><span>Command palette</span><span><Kbd>⌘K</Kbd></span></li>
+            <li><span>Move through results</span><span><Kbd>↑</Kbd> <Kbd>↓</Kbd></span></li>
+            <li><span>Open the selected file</span><span><Kbd>↵</Kbd></span></li>
+            <li><span>Close panel or clear search</span><span><Kbd>esc</Kbd></span></li>
+          </ul>
+        </motion.section>
 
-      <section className="settings-block">
-        <h2>About</h2>
-        <p style={{ fontStyle: "italic", fontFamily: "Garamond, Georgia, serif", fontSize: 18 }}>
-          {brand.etymology}
-        </p>
-        <dl>
-          <div className="kv">
-            <dt>Version</dt>
-            <dd>{brand.version}</dd>
+        <motion.section className="panel about" variants={rowIn} initial="initial" animate="animate">
+          <div className="about-mark"><Icon name="library" size={26} /></div>
+          <h2>{BRAND.name}</h2>
+          <p>{BRAND.positioning}</p>
+          <div className="about-meta">
+            <span>Version {BRAND.version}</span>
+            <span>{BRAND.origin}</span>
+            <span>Engine: mnemoteca-core — Rust, SQLite FTS5</span>
           </div>
-          <div className="kv">
-            <dt>Build</dt>
-            <dd>{isDesktop ? "Desktop (Tauri + Rust core)" : "Browser preview (sample library)"}</dd>
-          </div>
-          <div className="kv">
-            <dt>Engine</dt>
-            <dd>mnemoteca-core — Rust, SQLite FTS5, hashed-384 sketches</dd>
-          </div>
-        </dl>
-      </section>
+        </motion.section>
+      </div>
     </div>
   );
 }

@@ -1,23 +1,17 @@
-/**
- * Every user-facing string that carries the brand lives here.
- * Renaming the product is a change to this file, not a refactor.
- */
-export const brand = {
+// Every user-facing brand string lives here. Rename the product in one place.
+export const BRAND = {
   name: "Mnemoteca",
-  short: "Mnemoteca",
   tagline: "A library for your memory",
-  etymology: "mnēmē (memory) + thēkē (repository) — Greek",
-  cli: "mno",
-  version: "0.1.0",
-  strings: {
-    searchPlaceholder: "Search your library — a phrase, a filename, a half-memory…",
-    emptyLibraryTitle: "Your shelves are empty",
-    emptyLibraryBody:
-      "A shelf is a folder Mnemoteca can read: notes, papers, code, PDFs. Point it at one and everything inside becomes searchable, offline, on this machine.",
-    addShelf: "Add a shelf",
-    indexing: "Reading your shelf…",
-    noResults: "Nothing on the shelves matches that yet",
-    openFile: "Open file",
-    reveal: "Show in folder",
-  },
+  version: "0.2.0",
+  user: "Sunil Dehru",
+  origin: "mnēmē (memory) + thēkē (repository) — Greek",
+  positioning:
+    "The private library for everything you have read, saved, written and photographed. Every file, every format, on your machine.",
 } as const;
+
+export const GREETING = (hour: number): string => {
+  if (hour < 5) return "Still awake";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+};

@@ -1,103 +1,238 @@
-import { Fragment } from "react";
-import { brand } from "../brand";
-import type { Hit } from "../lib/types";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { Mark } from "../components/Bits";
+import { EmptyState } from "../components/Feedback";
+import { Icon } from "../components/Icons";
+import { KindIcon } from "../components/KindIcon";
+import { homeShort } from "../lib/format";
+import { listStagger, rowIn } from "../lib/motion";
+import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats } from "../lib/types";
 
-interface SearchViewProps {
+const suggestions = ["outage prediction", "whiteboard", "attention", "battery storage"];
+
+export function SearchView({
+  query,
+  onQuery,
+  hits,
+  searching,
+  kindFilter,
+  onKind,
+  stats,
+  activeShelfName,
+  selected,
+  onSelect,
+  onOpen,
+}: {
   query: string;
+  onQuery: (q: string) => void;
   hits: Hit[];
-  active: number;
-  loading: boolean;
-  onActive: (index: number) => void;
+  searching: boolean;
+  kindFilter: Kind | null;
+  onKind: (k: Kind | null) => void;
+  stats: Stats | null;
+  activeShelfName: string | null;
+  selected: number | null;
+  onSelect: (cardId: number) => void;
   onOpen: (hit: Hit) => void;
-}
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
 
-/** The core returns snippets wrapped in guillemets; render them as highlights. */
-function Snippet({ text }: { text: string }) {
-  const parts = text.split(/(«[^»]*»)/g);
-  return (
-    <>
-      {parts.map((part, i) =>
-        part.startsWith("«") && part.endsWith("»") ? (
-          <span key={i} className="hl">
-            {part.slice(1, -1)}
-          </span>
-        ) : (
-          <Fragment key={i}>{part}</Fragment>
-        ),
-      )}
-    </>
-  );
-}
-
-export function SearchView({ query, hits, active, loading, onActive, onOpen }: SearchViewProps) {
-  if (!query.trim()) {
-    return (
-      <div className="view">
-        <div className="empty">
-          <h2>Ask the library</h2>
-          <p>
-            Type a phrase, a filename, or the half-memory of something you read. Press ⌘K from
-            anywhere to start.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (loading && hits.length === 0) {
-    return (
-      <div className="view">
-        <div className="progress" style={{ maxWidth: 240 }}>
-          <div className="progress__bar" />
-        </div>
-      </div>
-    );
-  }
-
-  if (hits.length === 0) {
-    return (
-      <div className="view">
-        <div className="empty">
-          <h2>{brand.strings.noResults}</h2>
-          <p>
-            Nothing indexed contains “{query}”. Try fewer words, or add the folder this lives in as
-            a shelf.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const kinds = KINDS.filter((k) => (stats?.by_kind[k] ?? 0) > 0);
 
   return (
-    <div className="view fade-in">
-      <div className="section-head">
-        <h2>
-          {hits.length} {hits.length === 1 ? "card" : "cards"} for “{query}”
-        </h2>
-        <span style={{ fontSize: 12, color: "var(--stone)" }}>↑ ↓ to move · ↵ to open</span>
-      </div>
-      <div className="results">
-        {hits.map((hit, i) => (
+    <div className="view search-view">
+      <header className="search-head">
+        <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+          Search
+        </motion.h1>
+        <motion.p className="lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
+          Every word in every file, plus OCR text from photos and scans.
+          {activeShelfName ? ` Inside ${activeShelfName}.` : ""}
+        </motion.p>
+      </header>
+
+      <motion.div
+        className="search-field"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.06, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <Icon name="search" size={20} />
+        <input
+          ref={input}
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder="A phrase, a filename, a half-memory…"
+          spellCheck={false}
+          aria-label="Search your library"
+        />
+        {query && (
+          <button className="search-clear" onClick={() => onQuery("")} aria-label="Clear search">
+            <Icon name="close" size={15} />
+          </button>
+        )}
+        <span className="search-hint">⌘K for everything</span>
+      </motion.div>
+
+      <div className="filters" role="tablist" aria-label="Filter by type">
+        <button
+          className={`filter ${kindFilter === null ? "active" : ""}`}
+          onClick={() => onKind(null)}
+          role="tab"
+          aria-selected={kindFilter === null}
+        >
+          {kindFilter === null && <motion.span layoutId="filter-pill" className="filter-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+          <span>All</span>
+          <span className="filter-count">{stats?.cards ?? 0}</span>
+        </button>
+        {kinds.map((k) => (
           <button
-            key={`${hit.card_id}-${hit.chunk_id}`}
-            className={`result ${i === active ? "result--active" : ""}`}
-            onMouseEnter={() => onActive(i)}
-            onClick={() => onOpen(hit)}
+            key={k}
+            className={`filter ${kindFilter === k ? "active" : ""}`}
+            onClick={() => onKind(k)}
+            role="tab"
+            aria-selected={kindFilter === k}
           >
-            <div className="result__top">
-              <span className="result__title">{hit.title}</span>
-              <span className="chip">{hit.shelf_name}</span>
-              <span className="chip" style={{ background: "transparent", color: "var(--stone)" }}>
-                {hit.ext || "file"}
-              </span>
-            </div>
-            <div className="result__path">{hit.path}</div>
-            <div className="result__snippet">
-              <Snippet text={hit.snippet} />
-            </div>
+            {kindFilter === k && <motion.span layoutId="filter-pill" className="filter-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+            <span className={`filter-dot kd-${k}`} />
+            <span>{KIND_LABEL[k]}</span>
+            <span className="filter-count">{stats?.by_kind[k]}</span>
           </button>
         ))}
       </div>
+
+      <div className="results-head">
+        <span className="results-note">
+          {query
+            ? searching
+              ? "Searching…"
+              : `${hits.length} ${hits.length === 1 ? "result" : "results"}`
+            : "Start typing"}
+        </span>
+        {query && !searching && hits.length > 0 && (
+          <span className="results-hint"><Icon name="arrow-up" size={12} /><Icon name="arrow-down" size={12} /> to move · <span className="kbd-inline">↵</span> to open</span>
+        )}
+      </div>
+
+      <div className="results">
+        <AnimatePresence mode="popLayout">
+          {searching && query && (
+            <motion.div key="loading" className="results-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div className="result-skeleton" key={i}>
+                  <div className="skeleton" style={{ width: 42, height: 42, borderRadius: 10 }} />
+                  <div className="skeleton-stack" style={{ flex: 1 }}>
+                    <div className="skeleton" style={{ width: `${50 + i * 8}%` }} />
+                    <div className="skeleton" style={{ width: `${70 - i * 6}%`, height: 8 }} />
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          )}
+
+          {!searching && query && hits.length === 0 && (
+            <EmptyState
+              key="empty"
+              icon="search"
+              title="Nothing matches that yet"
+              body="Try fewer words, a filename, or a phrase you remember from the document."
+              action={
+                <div className="suggestions">
+                  {suggestions.map((s) => (
+                    <button key={s} className="suggestion" onClick={() => onQuery(s)}>{s}</button>
+                  ))}
+                </div>
+              }
+            />
+          )}
+
+          {!query && (
+            <motion.div key="start" className="search-start" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <p>Try one of these</p>
+              <div className="suggestions">
+                {suggestions.map((s, i) => (
+                  <motion.button
+                    key={s}
+                    className="suggestion"
+                    onClick={() => onQuery(s)}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 + i * 0.06 }}
+                  >
+                    <Icon name="search" size={13} /> {s}
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {!searching && hits.length > 0 && (
+            <motion.div key="list" className="result-list" initial="initial" animate="animate" variants={listStagger}>
+              {hits.map((h) => (
+                <ResultRow
+                  key={h.card_id}
+                  hit={h}
+                  selected={selected === h.card_id}
+                  onSelect={() => onSelect(h.card_id)}
+                  onOpen={() => onOpen(h)}
+                />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
+  );
+}
+
+function ResultRow({
+  hit,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  hit: Hit;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <motion.button
+      className={`result ${selected ? "selected" : ""}`}
+      variants={rowIn}
+      onClick={() => {
+        onSelect();
+        onOpen();
+      }}
+      onMouseEnter={onSelect}
+    >
+      {selected && (
+        <motion.span
+          layoutId="result-active"
+          className="result-active"
+          transition={{ type: "spring", stiffness: 480, damping: 38 }}
+        />
+      )}
+      <KindIcon kind={hit.kind} path={hit.path} size={42} thumb />
+      <span className="result-text">
+        <span className="result-top">
+          <span className="result-title">{hit.title}</span>
+          <span className="result-tag">{hit.ext.toUpperCase()}</span>
+        </span>
+        <span className="result-snippet"><Mark text={hit.snippet} /></span>
+        <span className="result-meta">
+          <span>{hit.shelf_name}</span>
+          <span className="dot-sep">·</span>
+          <span className="mono">{homeShort(hit.path)}</span>
+        </span>
+      </span>
+      <span className="result-side">
+        <span className="score-track"><span className="score-fill" style={{ width: `${Math.min(100, Math.max(12, hit.score * 11))}%` }} /></span>
+        <Icon name="chevron-right" size={14} />
+      </span>
+    </motion.button>
   );
 }

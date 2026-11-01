@@ -1,124 +1,134 @@
-import { useState } from "react";
-import { api, shelfFromPath } from "../lib/bridge";
-import { FolderIcon } from "./Icons";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { pickFolder } from "../lib/bridge";
+import { Icon } from "./Icons";
 
-interface ShelfDialogProps {
-  onCancel: () => void;
-  onCreate: (name: string, path: string) => Promise<void>;
-}
-
-export function ShelfDialog({ onCancel, onCreate }: ShelfDialogProps) {
-  const [path, setPath] = useState("");
+export function ShelfDialog({
+  open,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (name: string, path: string) => Promise<void>;
+}) {
   const [name, setName] = useState("");
+  const [path, setPath] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
 
-  const pick = async () => {
-    const picked = await api.pickFolder();
+  useEffect(() => {
+    if (open) {
+      setName("");
+      setPath("");
+      setError(null);
+      setBusy(false);
+      window.setTimeout(() => first.current?.focus(), 60);
+    }
+  }, [open]);
+
+  const browse = async () => {
+    const picked = await pickFolder();
     if (picked) {
       setPath(picked);
-      if (!name) setName(shelfFromPath(picked));
+      if (!name) {
+        const parts = picked.replace(/\\/g, "/").split("/");
+        setName(parts[parts.length - 1] || "Shelf");
+      }
     }
   };
 
   const submit = async () => {
-    if (!path.trim()) {
-      setError("Choose a folder first.");
+    if (!name.trim() || !path.trim()) {
+      setError("A shelf needs a name and a folder.");
       return;
     }
-    setSaving(true);
+    setBusy(true);
+    setError(null);
     try {
-      await onCreate(name.trim() || shelfFromPath(path), path.trim());
+      await onSubmit(name.trim(), path.trim());
+      onClose();
     } catch (e) {
       setError(String(e));
-      setSaving(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(20,33,61,0.28)",
-        display: "grid",
-        placeItems: "center",
-        zIndex: 40,
-      }}
-      onClick={onCancel}
-    >
-      <div
-        className="fade-in"
-        style={{
-          width: 480,
-          background: "var(--paper)",
-          borderRadius: 14,
-          boxShadow: "var(--shadow-lg)",
-          padding: "26px 26px 22px",
-        }}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Add a shelf"
-      >
-        <h2 style={{ fontFamily: "Garamond, Georgia, serif", fontWeight: 400, fontSize: 26, margin: "0 0 6px" }}>
-          Add a shelf
-        </h2>
-        <p style={{ color: "var(--stone)", margin: "0 0 18px", fontSize: 13.5 }}>
-          Point Mnemoteca at a folder. Everything readable inside becomes part of the library.
-        </p>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="palette-scrim"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          onMouseDown={onClose}
+        >
+          <motion.div
+            className="dialog"
+            initial={{ opacity: 0, scale: 0.97, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.985, y: 6 }}
+            transition={{ type: "spring", stiffness: 320, damping: 30 }}
+            onMouseDown={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label="Add a shelf"
+          >
+            <div className="dialog-head">
+              <div>
+                <h2>Add a shelf</h2>
+                <p>A folder Mnemoteca can read. Everything inside becomes searchable.</p>
+              </div>
+              <button className="icon-btn" onClick={onClose} aria-label="Close">
+                <Icon name="close" size={16} />
+              </button>
+            </div>
 
-        <label style={{ display: "block", fontSize: 12, color: "var(--stone)", marginBottom: 6 }}>
-          Folder
-        </label>
-        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <input
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-            placeholder="~/Documents/research"
-            style={{
-              flex: 1,
-              padding: "10px 12px",
-              border: "1px solid var(--line-strong)",
-              borderRadius: 8,
-              background: "var(--parchment)",
-              outline: "none",
-            }}
-          />
-          <button className="btn btn--ghost" onClick={pick}>
-            <FolderIcon size={15} />
-            Browse
-          </button>
-        </div>
+            <label className="field">
+              <span>Name</span>
+              <input
+                ref={first}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Research"
+                spellCheck={false}
+              />
+            </label>
 
-        <label style={{ display: "block", fontSize: 12, color: "var(--stone)", marginBottom: 6 }}>
-          Shelf name
-        </label>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Research"
-          style={{
-            width: "100%",
-            padding: "10px 12px",
-            border: "1px solid var(--line-strong)",
-            borderRadius: 8,
-            background: "var(--parchment)",
-            outline: "none",
-            marginBottom: 18,
-          }}
-        />
+            <label className="field">
+              <span>Folder</span>
+              <div className="field-row">
+                <input
+                  value={path}
+                  onChange={(e) => setPath(e.target.value)}
+                  placeholder="/Users/you/Research"
+                  spellCheck={false}
+                />
+                <button className="btn ghost" onClick={browse} type="button">
+                  <Icon name="folder" size={14} /> Browse
+                </button>
+              </div>
+            </label>
 
-        {error && <p style={{ color: "var(--oxblood)", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
+            <div className="dialog-note">
+              <Icon name="shield" size={14} />
+              <span>Read-only. Files are indexed in place and never moved or modified.</span>
+            </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <button className="btn btn--ghost" onClick={onCancel}>
-            Cancel
-          </button>
-          <button className="btn" onClick={submit} disabled={saving}>
-            {saving ? "Adding…" : "Add shelf"}
-          </button>
-        </div>
-      </div>
-    </div>
+            {error && <div className="dialog-error">{error}</div>}
+
+            <div className="dialog-foot">
+              <button className="btn ghost" onClick={onClose}>Cancel</button>
+              <button className="btn primary" onClick={submit} disabled={busy}>
+                {busy ? <span className="spinner" /> : <Icon name="plus" size={15} />}
+                {busy ? "Adding…" : "Add shelf"}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

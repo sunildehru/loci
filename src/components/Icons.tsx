@@ -217,12 +217,3 @@ export function Icon({
     </svg>
   );
 }
-
-export const LibraryIcon = ({ size = 16 }: { size?: number }) => <Icon name="library" size={size} />;
-export const SearchIcon = ({ size = 16 }: { size?: number }) => <Icon name="search" size={size} />;
-export const SettingsIcon = ({ size = 16 }: { size?: number }) => <Icon name="settings" size={size} />;
-export const PlusIcon = ({ size = 16 }: { size?: number }) => <Icon name="plus" size={size} />;
-export const FolderIcon = ({ size = 16 }: { size?: number }) => <Icon name="folder" size={size} />;
-export const CloseIcon = ({ size = 16 }: { size?: number }) => <Icon name="close" size={size} />;
-export const RefreshIcon = ({ size = 16 }: { size?: number }) => <Icon name="refresh" size={size} />;
-export const ArrowIcon = ({ size = 16 }: { size?: number }) => <Icon name="arrow" size={size} />;
