@@ -172,7 +172,8 @@ impl Store {
     }
 
     pub fn remove_shelf(&self, id: i64) -> Result<()> {
-        self.conn.execute("DELETE FROM shelves WHERE id = ?1", params![id])?;
+        self.conn
+            .execute("DELETE FROM shelves WHERE id = ?1", params![id])?;
         self.conn.execute_batch(
             "DELETE FROM chunks WHERE card_id NOT IN (SELECT id FROM cards);
              DELETE FROM chunks_fts WHERE chunk_id NOT IN (SELECT id FROM chunks);",
@@ -220,6 +221,9 @@ impl Store {
 
     /// Insert or refresh a card and rebuild its chunks. Returns `true` when the
     /// card was new, so the indexer can report accurate counts.
+    // A card is naturally a row of fields; a params struct would only move the
+    // same list one call site over.
+    #[allow(clippy::too_many_arguments)]
     pub fn put_card(
         &self,
         shelf_id: i64,
@@ -235,7 +239,9 @@ impl Store {
     ) -> Result<bool> {
         let existing: Option<i64> = self
             .conn
-            .query_row("SELECT id FROM cards WHERE path = ?1", params![path], |r| r.get(0))
+            .query_row("SELECT id FROM cards WHERE path = ?1", params![path], |r| {
+                r.get(0)
+            })
             .optional()?;
 
         let card_id = match existing {
@@ -246,7 +252,8 @@ impl Store {
                      WHERE id=?1",
                     params![id, shelf_id, title, ext, size, modified, body, crate::text::excerpt(body, 220), kind, meta],
                 )?;
-                self.conn.execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
+                self.conn
+                    .execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
                 id
             }
             None => {
@@ -306,8 +313,10 @@ impl Store {
         let mut removed = 0;
         for (id, path) in rows {
             if !keep.contains(path.as_str()) {
-                self.conn.execute("DELETE FROM cards WHERE id = ?1", params![id])?;
-                self.conn.execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
+                self.conn
+                    .execute("DELETE FROM cards WHERE id = ?1", params![id])?;
+                self.conn
+                    .execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
                 self.conn
                     .execute("DELETE FROM chunks_fts WHERE card_id = ?1", params![id])?;
                 removed += 1;
@@ -326,9 +335,11 @@ impl Store {
             )
             .optional()?;
         let Some(card) = card else { return Ok(None) };
-        let body: String = self
-            .conn
-            .query_row("SELECT body FROM cards WHERE id = ?1", params![id], |r| r.get(0))?;
+        let body: String =
+            self.conn
+                .query_row("SELECT body FROM cards WHERE id = ?1", params![id], |r| {
+                    r.get(0)
+                })?;
         let chunks: i64 = self.conn.query_row(
             "SELECT COUNT(*) FROM chunks WHERE card_id = ?1",
             params![id],
@@ -438,13 +449,17 @@ impl Store {
     }
 
     pub fn stats(&self) -> Result<Stats> {
-        let shelves: i64 = self.conn.query_row("SELECT COUNT(*) FROM shelves", [], |r| r.get(0))?;
+        let shelves: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM shelves", [], |r| r.get(0))?;
         let (cards, bytes): (i64, i64) = self.conn.query_row(
             "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM cards",
             [],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        let chunks: i64 = self.conn.query_row("SELECT COUNT(*) FROM chunks", [], |r| r.get(0))?;
+        let chunks: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM chunks", [], |r| r.get(0))?;
         let last: Option<i64> =
             self.conn
                 .query_row("SELECT MAX(indexed_at) FROM shelves", [], |r| r.get(0))?;
@@ -520,7 +535,11 @@ fn dedupe(hits: Vec<Hit>, limit: usize) -> Vec<Hit> {
         }
     }
     let mut out: Vec<Hit> = best.into_values().collect();
-    out.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     out.truncate(limit);
     out
 }
@@ -595,9 +614,19 @@ mod tests {
     #[test]
     fn reindexing_does_not_duplicate() {
         let s = seeded();
-        s.put_card(1, "/tmp/outage.md", "Outage prediction", "md", "doc", "{}", 120, 1,
+        s.put_card(
+            1,
+            "/tmp/outage.md",
+            "Outage prediction",
+            "md",
+            "doc",
+            "{}",
+            120,
+            1,
             "Predicting power outages with solar and battery storage.",
-            &["Predicting power outages with solar and battery storage.".into()]).unwrap();
+            &["Predicting power outages with solar and battery storage.".into()],
+        )
+        .unwrap();
         assert_eq!(s.stats().unwrap().cards, 2);
         assert_eq!(s.stats().unwrap().chunks, 2);
     }

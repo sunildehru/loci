@@ -114,11 +114,11 @@ pub struct Extracted {
 }
 
 const CODE_EXTS: &[&str] = &[
-    "rs", "py", "ts", "tsx", "js", "jsx", "go", "java", "kt", "kts", "c", "h", "cpp", "cc",
-    "cxx", "hpp", "cs", "rb", "php", "sh", "bash", "zsh", "fish", "sql", "swift", "lua", "r",
-    "jl", "ex", "exs", "vue", "svelte", "dart", "scala", "clj", "hs", "ml", "zig", "toml",
-    "yaml", "yml", "json", "jsonl", "css", "scss", "less", "html", "htm", "xml", "ini", "conf",
-    "env", "lock", "gradle", "cmake",
+    "rs", "py", "ts", "tsx", "js", "jsx", "go", "java", "kt", "kts", "c", "h", "cpp", "cc", "cxx",
+    "hpp", "cs", "rb", "php", "sh", "bash", "zsh", "fish", "sql", "swift", "lua", "r", "jl", "ex",
+    "exs", "vue", "svelte", "dart", "scala", "clj", "hs", "ml", "zig", "toml", "yaml", "yml",
+    "json", "jsonl", "css", "scss", "less", "html", "htm", "xml", "ini", "conf", "env", "lock",
+    "gradle", "cmake",
 ];
 
 const DOC_EXTS: &[&str] = &[
@@ -133,7 +133,9 @@ const MEDIA_EXTS: &[&str] = &[
     "mp4", "mov", "mkv", "avi", "webm", "m4v", "mp3", "wav", "m4a", "flac", "ogg", "aac",
 ];
 
-const ARCHIVE_EXTS: &[&str] = &["zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz", "dmg", "iso"];
+const ARCHIVE_EXTS: &[&str] = &[
+    "zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz", "dmg", "iso",
+];
 
 const HTML_EXTS: &[&str] = &["html", "htm", "xhtml"];
 
@@ -172,10 +174,7 @@ fn looks_like_text(bytes: &[u8]) -> bool {
         return true;
     }
     let sample = &bytes[..bytes.len().min(8192)];
-    let bad = sample
-        .iter()
-        .filter(|b| **b == 0 || (**b < 9))
-        .count();
+    let bad = sample.iter().filter(|b| **b == 0 || (**b < 9)).count();
     bad * 50 < sample.len()
 }
 
@@ -278,7 +277,7 @@ fn extract_image(path: &Path) -> crate::Result<Extracted> {
     Ok(Extracted {
         text: ocr,
         meta,
-        note: Some("OCR text extracted".into()).filter(|_| false),
+        note: None,
     })
 }
 
@@ -347,7 +346,10 @@ fn extract_zip(path: &Path, office: Office) -> crate::Result<Extracted> {
                 }
             }
             Office::Odf => (name == "content.xml").then_some(0),
-            Office::Epub => (name.ends_with(".xhtml") || name.ends_with(".html") || name.ends_with(".htm")).then_some(0),
+            Office::Epub => {
+                (name.ends_with(".xhtml") || name.ends_with(".html") || name.ends_with(".htm"))
+                    .then_some(0)
+            }
         }
     };
 
@@ -412,10 +414,10 @@ fn extract_zip(path: &Path, office: Office) -> crate::Result<Extracted> {
 /// closing tag, honours tabs and line breaks.
 fn xml_to_text(xml: &str, para_end: &str, _inline: &[&str]) -> String {
     let mut out = String::with_capacity(xml.len() / 3);
-    let mut chars = xml.chars().peekable();
+    let mut chars = xml.chars();
     let mut in_tag = false;
     let mut tag = String::new();
-    while let Some(c) = chars.next() {
+    for c in chars.by_ref() {
         match c {
             '<' => {
                 in_tag = true;
@@ -432,7 +434,8 @@ fn xml_to_text(xml: &str, para_end: &str, _inline: &[&str]) -> String {
                     out.push('\n');
                 } else if t.starts_with("/w:tc") || t.starts_with("/text:table-cell") {
                     out.push_str(" | ");
-                } else if t.starts_with("w:p ") || t.starts_with("a:p ") || t.starts_with("text:p ") {
+                } else if t.starts_with("w:p ") || t.starts_with("a:p ") || t.starts_with("text:p ")
+                {
                     out.push('\n');
                 }
             }
@@ -473,10 +476,12 @@ fn xlsx_sheet_text(xml: &str) -> String {
                     }
                 } else if t.starts_with("/row") {
                     out.push('\n');
-                } else if t.starts_with("/c") {
-                    if !out.ends_with('\t') && !out.ends_with('\n') && !out.is_empty() {
-                        out.push('\t');
-                    }
+                } else if t.starts_with("/c")
+                    && !out.ends_with('\t')
+                    && !out.ends_with('\n')
+                    && !out.is_empty()
+                {
+                    out.push('\t');
                 }
             }
             _ => {
@@ -491,11 +496,11 @@ fn xlsx_sheet_text(xml: &str) -> String {
 
 fn strip_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len() / 2);
-    let mut chars = html.chars().peekable();
+    let mut chars = html.chars();
     let mut in_tag = false;
     let mut tag = String::new();
     let mut skip = 0u32; // inside <script>/<style>
-    while let Some(c) = chars.next() {
+    for c in chars.by_ref() {
         if c == '<' {
             in_tag = true;
             tag.clear();
@@ -509,9 +514,14 @@ fn strip_html(html: &str) -> String {
                     skip += 1;
                 } else if t.starts_with("/script") || t.starts_with("/style") {
                     skip = skip.saturating_sub(1);
-                } else if t.starts_with("br") || t.starts_with("p") || t.starts_with("div")
-                    || t.starts_with("li") || t.starts_with("h1") || t.starts_with("h2")
-                    || t.starts_with("h3") || t.starts_with("tr")
+                } else if t.starts_with("br")
+                    || t.starts_with("p")
+                    || t.starts_with("div")
+                    || t.starts_with("li")
+                    || t.starts_with("h1")
+                    || t.starts_with("h2")
+                    || t.starts_with("h3")
+                    || t.starts_with("tr")
                 {
                     out.push('\n');
                 } else if t.starts_with("td") || t.starts_with("th") {
@@ -577,17 +587,15 @@ fn strip_rtf(rtf: &str) -> String {
             '{' => {
                 depth += 1;
                 // Skip metadata groups entirely.
-                if rtf[..].len() > 0 {
-                    let rest: String = chars.clone().take(8).collect();
-                    let r = rest.to_ascii_lowercase();
-                    if r.starts_with("\\fonttbl")
-                        || r.starts_with("\\colortbl")
-                        || r.starts_with("\\stylesheet")
-                        || r.starts_with("\\info")
-                        || r.starts_with("\\*")
-                    {
-                        skip_group = depth;
-                    }
+                let rest: String = chars.clone().take(8).collect();
+                let r = rest.to_ascii_lowercase();
+                if r.starts_with("\\fonttbl")
+                    || r.starts_with("\\colortbl")
+                    || r.starts_with("\\stylesheet")
+                    || r.starts_with("\\info")
+                    || r.starts_with("\\*")
+                {
+                    skip_group = depth;
                 }
             }
             '}' => {
@@ -771,13 +779,25 @@ mod tests {
 
     #[test]
     fn classifies_common_formats() {
-        assert_eq!(classify(&PathBuf::from("a.docx")), Format::Zip(Office::Docx));
-        assert_eq!(classify(&PathBuf::from("a.PPTX")), Format::Zip(Office::Pptx));
-        assert_eq!(classify(&PathBuf::from("a.xlsx")), Format::Zip(Office::Xlsx));
+        assert_eq!(
+            classify(&PathBuf::from("a.docx")),
+            Format::Zip(Office::Docx)
+        );
+        assert_eq!(
+            classify(&PathBuf::from("a.PPTX")),
+            Format::Zip(Office::Pptx)
+        );
+        assert_eq!(
+            classify(&PathBuf::from("a.xlsx")),
+            Format::Zip(Office::Xlsx)
+        );
         assert_eq!(classify(&PathBuf::from("a.png")), Format::Image);
         assert_eq!(classify(&PathBuf::from("a.mp4")), Format::Media);
         assert_eq!(classify(&PathBuf::from("a.py")).category(), Category::Code);
-        assert_eq!(classify(&PathBuf::from("a.csv")).category(), Category::Sheet);
+        assert_eq!(
+            classify(&PathBuf::from("a.csv")).category(),
+            Category::Sheet
+        );
         assert_eq!(classify(&PathBuf::from("a.unknownext")), Format::Unknown);
     }
 

@@ -155,7 +155,10 @@ mod tests {
 
     #[test]
     fn title_prefers_heading() {
-        let t = title_for(&PathBuf::from("/tmp/x.md"), "# Outage prediction notes\nbody");
+        let t = title_for(
+            &PathBuf::from("/tmp/x.md"),
+            "# Outage prediction notes\nbody",
+        );
         assert_eq!(t, "Outage prediction notes");
     }
 

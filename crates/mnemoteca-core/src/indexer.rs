@@ -14,9 +14,25 @@ use std::sync::atomic::AtomicBool;
 use walkdir::{DirEntry, WalkDir};
 
 const SKIP_DIRS: &[&str] = &[
-    ".git", "node_modules", "target", "dist", "build", ".venv", "venv", "__pycache__",
-    ".cache", ".next", ".idea", ".vscode", "vendor", "Pods", ".Trash", "Library",
-    "AppData", "System Volume Information", "$RECYCLE.BIN",
+    ".git",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".cache",
+    ".next",
+    ".idea",
+    ".vscode",
+    "vendor",
+    "Pods",
+    ".Trash",
+    "Library",
+    "AppData",
+    "System Volume Information",
+    "$RECYCLE.BIN",
 ];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -159,7 +175,8 @@ where
             continue;
         }
 
-        let title = if category == extract::Category::Image || category == extract::Category::Media {
+        let title = if category == extract::Category::Image || category == extract::Category::Media
+        {
             pretty_name(path)
         } else {
             crate::text::title_for(path, &body)
@@ -279,7 +296,11 @@ mod tests {
     #[test]
     fn honours_cancellation() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.md"), "# A\n\nSome reasonably long body text here.").unwrap();
+        std::fs::write(
+            dir.path().join("a.md"),
+            "# A\n\nSome reasonably long body text here.",
+        )
+        .unwrap();
         let store = Store::in_memory().unwrap();
         store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
         let shelf = store.shelf(1).unwrap().unwrap();
