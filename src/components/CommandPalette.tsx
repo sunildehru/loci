@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import { palette } from "../lib/motion";
 import type { Card, Shelf } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
@@ -40,6 +41,8 @@ export function CommandPalette({
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, panel);
 
   useEffect(() => {
     if (open) {
@@ -128,14 +131,15 @@ export function CommandPalette({
           onMouseDown={onClose}
         >
           <motion.div
+            ref={panel}
             className="palette"
+            role="dialog"
+            aria-modal="true"
             variants={palette}
             initial="initial"
             animate="animate"
             exit="exit"
             onMouseDown={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-label="Command palette"
           >
             <div className="palette-input">
               <Icon name="search" size={18} />

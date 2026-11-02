@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import { pickFolder } from "../lib/bridge";
 import { Icon } from "./Icons";
 
@@ -17,6 +18,8 @@ export function ShelfDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const first = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(open, panel);
 
   useEffect(() => {
     if (open) {
@@ -38,6 +41,15 @@ export function ShelfDialog({
       }
     }
   };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   const submit = async () => {
     if (!name.trim() || !path.trim()) {
@@ -67,14 +79,15 @@ export function ShelfDialog({
           onMouseDown={onClose}
         >
           <motion.div
+            ref={panel}
             className="dialog"
+            role="dialog"
+            aria-modal="true"
             initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 6 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
             onMouseDown={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-label="Add a shelf"
           >
             <div className="dialog-head">
               <div>
