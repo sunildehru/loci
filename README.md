@@ -2,33 +2,66 @@
 
 **A library for your memory.**
 
-Mnemoteca indexes everything you have read, saved, written and coded into a private, offline
-library on your own machine — and lets you find the thing you half-remember.
+Mnemoteca reads every file on your machine — documents, photos, slides, spreadsheets, code,
+scans, archives, even files nothing else understands — and makes all of it searchable in one
+private, offline library. No account, no sync, no telemetry.
 
 > *mnēmē* (memory) + *thēkē* (repository) — the same suffix as *bibliothēkē*, "library".
 
----
+![The library](docs/screenshots/01-library.png)
+
+## What it reads
+
+| Family | Formats | How |
+|---|---|---|
+| Documents | Markdown, text, Word (`.docx`), RTF, HTML, EPUB, OpenDocument | Unwrapped to plain text |
+| PDF | `.pdf` | Text layer extracted; scans flagged for OCR |
+| Slides & sheets | PowerPoint, Excel, ODS | Slide-by-slide / sheet-by-sheet text |
+| Images | PNG, JPEG, WebP, GIF, TIFF, HEIC… | Dimensions + OCR through the system `tesseract` binary when installed |
+| Code | 40+ languages, config, markup | Read as text |
+| Media | Video, audio | Listed by name, ready for transcription |
+| Archives | ZIP, TAR, 7z, RAR | Contents listed and searchable |
+| Anything else | Any extension | Printable text recovered from the binary ("strings"), so old `.doc`, `.pages`, databases and unknown files still surface |
+
+A photo without OCR is still a card — its name, size and kind are searchable. Nothing is silently dropped.
 
 ## What it does
 
-- **Shelves** — point it at a folder. Markdown, notes, source code, CSV/JSON/YAML and text-layer
-  PDFs are read and chunked into searchable *cards*.
+- **Shelves** — point it at a folder; every file inside becomes a searchable *card*. Drag a folder
+  onto the window to shelve it in one gesture.
 - **Search by meaning** — SQLite FTS5 (BM25) retrieves candidates, a deterministic vector sketch
-  re-ranks them, and results are de-duplicated per document with the best passage highlighted.
-- **Cards** — every hit opens a reading pane with the source path, passage count and one-click
-  "open in the original app".
-- **Incremental** — re-indexing updates changed files and forgets deleted ones, without
-  duplicating rows.
-- **Private by construction** — no account, no sync, no telemetry, no network client in the build.
-  The index is a single SQLite file in the app data folder; your documents are never modified.
+  re-ranks them, and results are de-duplicated per file with the best passage highlighted.
+- **Cards** — every hit opens a reading pane with a photo preview, metadata (pages, dimensions,
+  OCR status), extracted text and one-click "open file" / "show in folder".
+- **Live progress** — a run reports files read, formats found and time taken, with a cancellable
+  progress strip.
+- **Private by construction** — no network client in the build. The index is a single SQLite file
+  in the app data folder; your documents are never written to or moved.
+
+## The interface
+
+A custom-chromed desktop window, a parchment-and-ink design system, EB Garamond for display and
+Inter for the working surface. Motion is deliberate: spring-driven inspector, shared-layout
+selection, staggered lists, count-up statistics, a Spotlight-style command palette (`⌘K`) and a
+respect for `prefers-reduced-motion`.
+
+| Search | Card inspector |
+|---|---|
+| ![Search](docs/screenshots/02-search.png) | ![Inspector](docs/screenshots/03-inspector.png) |
+
+| Command palette | Settings |
+|---|---|
+| ![Palette](docs/screenshots/05-palette.png) | ![Settings](docs/screenshots/07-settings.png) |
+
+A short recording of the real interactions: [`docs/demo.mp4`](docs/demo.mp4).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI["React + TypeScript<br/>Vite"] -- "invoke()" --> IPC["Tauri v2 commands"]
+    UI["React + TypeScript<br/>Vite + Framer Motion"] -- "invoke()" --> IPC["Tauri v2 commands"]
     IPC --> CORE["mnemoteca-core<br/>(Rust)"]
-    CORE --> IDX["indexer<br/>walkdir + text extraction"]
+    CORE --> IDX["indexer<br/>walkdir + universal extraction"]
     CORE --> STORE["store<br/>SQLite + FTS5 + sketches"]
     IDX --> STORE
     STORE --> RES["ranked hits"]
@@ -37,9 +70,9 @@ flowchart LR
 
 | Layer | Path | Responsibility |
 |---|---|---|
-| Engine | `crates/mnemoteca-core` | Walking, extraction, chunking, storage, retrieval. Pure Rust, fully unit-tested. |
-| Shell | `src-tauri` | Tauri commands, app state, progress events, file opener. |
-| Interface | `src` | Design system, sidebar, search, results, card panel, settings. |
+| Engine | `crates/mnemoteca-core` | Walking, extraction (`extract.rs`), chunking, storage, retrieval. Pure Rust, unit-tested. |
+| Shell | `src-tauri` | Commands, app state, progress events, opener, asset protocol. |
+| Interface | `src` | Design tokens, motion presets, shell, views, components, browser mock. |
 
 ### Retrieval, concretely
 
@@ -49,8 +82,7 @@ flowchart LR
 3. A query becomes a quoted, prefix-starred FTS expression (`"predict"*`), so *predict* finds
    *prediction*. Queries FTS cannot express fall back to a substring scan.
 4. Top candidates are re-scored by cosine similarity against a 384-dimension hashed sketch
-   (`semantic::HashedEmbedder`), which is where the engine swaps in a real embedding model later —
-   the `Embedder` trait is the only seam.
+   (`semantic::HashedEmbedder`) — the seam where a real embedding model drops in later.
 
 ## Running it
 
@@ -63,17 +95,18 @@ pnpm tauri build  # distributable bundles for the current platform
 ```
 
 Requires Rust 1.77+, Node 20+, and on Linux: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`,
-`librsvg2-dev`, `build-essential`.
+`librsvg2-dev`, `build-essential`. For photo OCR, install `tesseract-ocr`; Mnemoteca detects it at
+runtime and degrades gracefully when it is missing.
 
 ### Tests
 
 ```bash
-cd crates/mnemoteca-core && cargo test    # 16 tests: chunking, FTS, ranking, indexing, cancellation
+cd crates/mnemoteca-core && cargo test   # 22 tests: extraction (DOCX, RTF, HTML, strings), chunking, FTS, ranking, indexing, cancellation
 ```
 
 ## Roadmap
 
-- OCR for images and scanned PDFs (Tesseract or a bundled ONNX model)
+- Bundled OCR model so photos work without installing Tesseract
 - Optional ONNX sentence-transformer behind `Embedder` for true semantic search
 - File watching (`notify`) for live re-indexing
 - A **Call** view: extractive answers assembled from the top cards, with citations

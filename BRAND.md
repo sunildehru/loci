@@ -67,4 +67,20 @@ Files: `src-tauri/icons/icon.png` (1024), plus the generated platform icons.
 ## Surfaces
 
 Parchment background, paper surfaces, 1 px hairlines in `#E3DDCD`, 10 px radii, and shadows that
-stay under 14% opacity. Motion is short (120–240 ms) and eased — nothing bounces.
+stay under 14% opacity. A 3.5% paper grain sits over the whole window.
+
+## Motion
+
+Motion explains cause and effect; it never decorates. Every transition has one job:
+
+- **Navigation** — the view fades and rises 8 px (320 ms). The sidebar's active pill slides between
+  destinations with a spring, so location feels continuous.
+- **Inspector** — slides in from the right on a spring (380/34); content crossfades behind it.
+- **Lists** — children enter in a 35 ms stagger, 12 px rise.
+- **Selection** — filter pills and the result accent share a layout animation, so the highlight
+  travels rather than jumping.
+- **Palette** — scales from 0.97 with a soft spring over a blurred scrim; closes in 150 ms.
+- **Feedback** — count-ups ease out over ~0.9 s, progress bars tween, toasts spring from the bottom.
+
+Springs settle in 250–450 ms. Nothing loops except the indexing pulse and the empty-state rings.
+`prefers-reduced-motion` collapses every animation to an instant state change.
