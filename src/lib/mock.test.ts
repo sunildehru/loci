@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { detail, imageFor, libraryState, search, stats } from "./mock";
+import { parseMeta } from "./types";
+
+describe("sample library", () => {
+  it("is internally consistent", () => {
+    const state = libraryState();
+    expect(state.shelves.length).toBeGreaterThan(0);
+    const summed = Object.values(state.stats.by_kind).reduce((a, b) => a + b, 0);
+    expect(summed).toBe(state.stats.cards);
+  });
+
+  it("scales kind counts to the full library", () => {
+    const s = stats();
+    expect(s.by_kind.image).toBeGreaterThan(50);
+    expect(Object.values(s.by_kind).reduce((a, b) => a + b, 0)).toBe(490);
+  });
+});
+
+describe("search", () => {
+  it("finds files by body text and marks the match", () => {
+    const hits = search("battery");
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].snippet).toContain("«");
+    expect(hits[0].title.toLowerCase()).toContain("outage");
+  });
+
+  it("finds images by OCR text", () => {
+    const hits = search("whiteboard");
+    expect(hits.some((h) => h.kind === "image")).toBe(true);
+  });
+
+  it("matches on file paths too", () => {
+    const hits = search("facechain");
+    expect(hits.length).toBeGreaterThan(0);
+  });
+
+  it("returns nothing for nonsense", () => {
+    expect(search("zzzqqq")).toHaveLength(0);
+    expect(search("   ")).toHaveLength(0);
+  });
+
+  it("is case-insensitive", () => {
+    expect(search("SOLAR")).toHaveLength(search("solar").length);
+  });
+});
+
+describe("details", () => {
+  it("returns a card with body text", () => {
+    const d = detail(1);
+    expect(d).not.toBeNull();
+    expect(d!.body.length).toBeGreaterThan(40);
+  });
+
+  it("treats a photo as one passage", () => {
+    const photo = libraryState().recent.find((c) => c.kind === "image")!;
+    expect(detail(photo.id)!.chunks).toBe(1);
+  });
+
+  it("returns null for unknown ids", () => {
+    expect(detail(99999)).toBeNull();
+  });
+});
+
+describe("images", () => {
+  it("maps demo photos by name", () => {
+    expect(imageFor("/Users/sunildehru/Pictures/receipts/print-shop-042.jpg")).toBe("/demo/receipt.jpg");
+    expect(imageFor("/Users/sunildehru/Pictures/whatever.jpg")).toBe("/demo/diagram.jpg");
+  });
+});
+
+describe("metadata", () => {
+  it("parses valid JSON and survives corrupt rows", () => {
+    expect(parseMeta({ meta: '{"width":1200,"ocr":true}' }).width).toBe(1200);
+    expect(parseMeta({ meta: "not json" })).toEqual({});
+  });
+});
