@@ -1,5 +1,10 @@
 # Mnemoteca
 
+[![CI](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml/badge.svg)](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-15181d.svg)](LICENSE)
+[![Engine tests](https://img.shields.io/badge/engine%20tests-22%20passing-5b7a5e.svg)](#testing)
+[![Interface tests](https://img.shields.io/badge/interface%20tests-19%20passing-5b7a5e.svg)](#testing)
+
 **A library for your memory.**
 
 Mnemoteca reads every file on your machine — documents, photos, slides, spreadsheets, code,
@@ -98,11 +103,17 @@ Requires Rust 1.77+, Node 20+, and on Linux: `libwebkit2gtk-4.1-dev`, `libayatan
 `librsvg2-dev`, `build-essential`. For photo OCR, install `tesseract-ocr`; Mnemoteca detects it at
 runtime and degrades gracefully when it is missing.
 
-### Tests
+### Testing
 
 ```bash
-cd crates/mnemoteca-core && cargo test   # 22 tests: extraction (DOCX, RTF, HTML, strings), chunking, FTS, ranking, indexing, cancellation
+pnpm test                                                     # 19 interface tests (Vitest)
+cd crates/mnemoteca-core && cargo test                        # 22 engine tests
+cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
 ```
+
+The strategy — what each layer proves, what is deliberately not covered, and the manual QA pass for
+motion and window behaviour — is written down in [`docs/TESTING.md`](docs/TESTING.md). CI runs the
+engine tests, the interface tests, the type-check/build and the desktop type-check on every push.
 
 ## Roadmap
 
