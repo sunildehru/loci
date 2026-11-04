@@ -6,6 +6,7 @@
 //! available, OCR text; optionally a CLIP vector lets them be found by what
 //! they show. Nothing leaves the machine.
 
+pub mod exif;
 pub mod extract;
 pub mod indexer;
 pub mod models;
@@ -16,7 +17,7 @@ pub mod text;
 pub mod visual;
 
 pub use extract::{Category, Extracted, Format};
-pub use indexer::{index_shelf, IndexReport, Progress};
+pub use indexer::{index_shelf, IndexReport, Pipeline, Progress};
 pub use ocr::{Engine, Ocr};
 pub use store::{Card, CardDetail, Hit, Shelf, Stats, Store};
 pub use visual::Visual;

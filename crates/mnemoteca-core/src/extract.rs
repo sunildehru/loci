@@ -1,15 +1,16 @@
 //! Universal extraction: every file in a shelf becomes a searchable card.
 //!
 //! Formats with structure (Office, EPUB, RTF, HTML) are unwrapped into plain
-//! text; images get their dimensions, EXIF-free metadata and — when a local
-//! `tesseract` binary is available — OCR text. Anything else is scanned for
-//! printable runs ("strings") so even proprietary or unknown binaries stay
-//! findable by name and content.
+//! text; photos get dimensions, full EXIF (camera, lens, capture date, GPS)
+//! and text through the tiered OCR pipeline in [`crate::ocr`]. Anything else
+//! is scanned for printable runs ("strings") so even proprietary or unknown
+//! binaries stay findable by name and content.
 
+use crate::exif::{self, ExifData};
+use crate::ocr::Ocr;
 use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::sync::OnceLock;
 
 pub const MAX_BYTES: u64 = 24 * 1024 * 1024;
 pub const MAX_IMAGE_BYTES: u64 = 64 * 1024 * 1024;
@@ -101,6 +102,29 @@ pub struct Meta {
     pub entries: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
+    /// Which engine read the text, e.g. "apple-vision" or "paddleocr".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ocr_engine: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lens: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub iso: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exposure: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aperture: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focal: Option<String>,
+    /// EXIF capture time (Unix seconds), not the file's modification time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gps: Option<exif::Gps>,
+    /// True once a visual embedding has been computed for this card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -178,7 +202,7 @@ fn looks_like_text(bytes: &[u8]) -> bool {
     bad * 50 < sample.len()
 }
 
-pub fn extract(path: &Path, format: Format) -> crate::Result<Extracted> {
+pub fn extract(path: &Path, format: Format, ocr: &Ocr) -> crate::Result<Extracted> {
     let ext = extension(path);
     match format {
         Format::Text(_category) => {
@@ -214,7 +238,7 @@ pub fn extract(path: &Path, format: Format) -> crate::Result<Extracted> {
                 ..Default::default()
             })
         }
-        Format::Image => extract_image(path),
+        Format::Image => extract_image(path, ocr),
         Format::Media => Ok(Extracted {
             note: Some("video and audio are listed but not transcribed".into()),
             ..Default::default()
@@ -266,16 +290,36 @@ fn extract_pdf(path: &Path) -> crate::Result<Extracted> {
     }
 }
 
-fn extract_image(path: &Path) -> crate::Result<Extracted> {
+fn extract_image(path: &Path, ocr: &Ocr) -> crate::Result<Extracted> {
     let mut meta = Meta::default();
+    let data = exif::read(path);
     if let Ok((w, h)) = image::image_dimensions(path) {
-        meta.width = Some(w);
-        meta.height = Some(h);
+        // Phone photos are stored landscape and flagged for rotation; report
+        // the dimensions as the viewer will actually show them.
+        let rotated = data.as_ref().map(ExifData::swaps_axes).unwrap_or(false);
+        if rotated {
+            meta.width = Some(h);
+            meta.height = Some(w);
+        } else {
+            meta.width = Some(w);
+            meta.height = Some(h);
+        }
     }
-    let ocr = ocr_image(path);
-    meta.ocr = Some(ocr.is_some());
+    if let Some(exif) = &data {
+        meta.camera = exif.camera.clone();
+        meta.lens = exif.lens.clone();
+        meta.iso = exif.iso;
+        meta.exposure = exif.exposure.clone();
+        meta.aperture = exif.aperture.clone();
+        meta.focal = exif.focal.clone();
+        meta.taken_at = exif.taken_at;
+        meta.gps = exif.gps.clone();
+    }
+    let recognised = ocr.recognize(path);
+    meta.ocr = Some(recognised.is_some());
+    meta.ocr_engine = recognised.as_ref().map(|r| r.engine.as_str().to_string());
     Ok(Extracted {
-        text: ocr,
+        text: recognised.map(|r| r.text),
         meta,
         note: None,
     })
@@ -716,35 +760,6 @@ fn has_letters(s: &str) -> bool {
     s.chars().filter(|c| c.is_alphabetic()).count() * 3 > s.len()
 }
 
-/// OCR through the system `tesseract` binary when it exists. The check is
-/// cached so indexing a photo folder does not pay for a spawn per miss.
-fn ocr_image(path: &Path) -> Option<String> {
-    static AVAILABLE: OnceLock<bool> = OnceLock::new();
-    let available = *AVAILABLE.get_or_init(|| {
-        std::process::Command::new("tesseract")
-            .arg("--version")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-    });
-    if !available {
-        return None;
-    }
-    let out = std::process::Command::new("tesseract")
-        .arg(path)
-        .arg("stdout")
-        .args(["-l", "eng", "--psm", "3"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (text.chars().filter(|c| c.is_alphabetic()).count() > 12).then_some(text)
-}
-
 /// Tokens from a file name, used as the searchable body for media and other
 /// text-free files so they remain findable.
 pub fn name_tokens(path: &Path) -> String {
@@ -755,16 +770,7 @@ pub fn name_tokens(path: &Path) -> String {
 }
 
 pub fn note_ocr_available() -> bool {
-    static AVAILABLE: OnceLock<bool> = OnceLock::new();
-    *AVAILABLE.get_or_init(|| {
-        std::process::Command::new("tesseract")
-            .arg("--version")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-    })
+    crate::ocr::tesseract::available()
 }
 
 /// Used by the indexer to stop long scans promptly.
@@ -836,7 +842,7 @@ mod tests {
         zip.write_all(br#"<w:document><w:body><w:p><w:r><w:t>Quarterly review</w:t></w:r></w:p><w:p><w:r><w:t>Hiring plan for next spring.</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
         zip.finish().unwrap();
 
-        let e = extract(&path, classify(&path)).unwrap();
+        let e = extract(&path, classify(&path), &Ocr::disabled()).unwrap();
         let text = e.text.expect("docx text");
         assert!(text.contains("Quarterly review"));
         assert!(text.contains("Hiring plan"));

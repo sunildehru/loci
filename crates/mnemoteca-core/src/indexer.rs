@@ -1,11 +1,14 @@
 //! Filesystem walker that turns a shelf folder into indexed cards.
 //!
-//! Every file is kept: text-bearing formats are extracted, images get OCR when
-//! available, media and archives are listed by name, and unknown binaries are
-//! scanned for printable text. Nothing is silently dropped.
+//! Every file is kept: text-bearing formats are extracted, photos get EXIF,
+//! OCR and (when the visual model is loaded) a CLIP embedding, media and
+//! archives are listed by name, and unknown binaries are scanned for
+//! printable text. Nothing is silently dropped.
 
 use crate::extract;
+use crate::ocr::Ocr;
 use crate::store::{Shelf, Store};
+use crate::visual::Visual;
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -35,6 +38,51 @@ const SKIP_DIRS: &[&str] = &[
     "$RECYCLE.BIN",
 ];
 
+/// Everything an indexing run may use beyond the store itself.
+#[derive(Clone, Copy)]
+pub struct Pipeline<'a> {
+    pub ocr: &'a Ocr,
+    pub visual: Option<&'a Visual>,
+}
+
+impl<'a> Pipeline<'a> {
+    pub fn new(ocr: &'a Ocr) -> Self {
+        Self { ocr, visual: None }
+    }
+
+    pub fn with_visual(mut self, visual: &'a Visual) -> Self {
+        self.visual = Some(visual);
+        self
+    }
+}
+
+// Bump when extraction/preprocessing changes. Model-set changes also invalidate
+// fingerprints through the pinned manifest, without hashing model files here.
+const INDEX_VERSION: &str = "index-v1";
+
+fn recognition_signature(pipeline: Pipeline<'_>, engines: &[crate::ocr::Engine]) -> String {
+    let mut signature = format!(
+        "{INDEX_VERSION}:{}:ocr={}:engines={engines:?}:visual={}",
+        env!("CARGO_PKG_VERSION"),
+        pipeline.ocr.is_enabled(),
+        pipeline.visual.is_some()
+    );
+    for file in crate::models::PADDLE.iter().chain(crate::models::VISUAL) {
+        signature.push(':');
+        signature.push_str(file.sha256);
+    }
+    signature
+}
+
+fn modified_ns(meta: &std::fs::Metadata) -> Option<String> {
+    meta.modified()
+        .ok()
+        .map(|time| match time.duration_since(std::time::UNIX_EPOCH) {
+            Ok(duration) => duration.as_nanos().to_string(),
+            Err(error) => format!("-{}", error.duration().as_nanos()),
+        })
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Progress {
     pub seen: usize,
@@ -51,6 +99,8 @@ pub struct IndexReport {
     pub skipped: usize,
     pub removed: usize,
     pub by_kind: HashMap<String, usize>,
+    /// Photos that received a visual embedding in this pass.
+    pub embedded: usize,
     pub errors: Vec<String>,
     pub duration_ms: u128,
     pub cancelled: bool,
@@ -86,6 +136,7 @@ pub fn index_shelf<F>(
     store: &Store,
     shelf: &Shelf,
     cancel: &AtomicBool,
+    pipeline: Pipeline<'_>,
     mut on_progress: F,
 ) -> Result<IndexReport>
 where
@@ -104,6 +155,10 @@ where
         shelf_id: shelf.id,
         ..Default::default()
     };
+    // Resolve availability (including a recovered Paddle load) once per run.
+    // Include all fallback engines, not just the preferred recognizer.
+    let engines = pipeline.ocr.engines();
+    let image_signature = recognition_signature(pipeline, &engines);
     let mut progress = Progress::default();
     let mut keep: Vec<String> = Vec::new();
 
@@ -113,7 +168,16 @@ where
         .into_iter()
         .filter_entry(should_descend);
 
-    for entry in walker.filter_map(|e| e.ok()) {
+    let mut traversal_failed = false;
+    for entry in walker {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                report.errors.push(error.to_string());
+                traversal_failed = true;
+                continue;
+            }
+        };
         if extract::check_cancel(cancel) {
             report.cancelled = true;
             break;
@@ -125,6 +189,8 @@ where
 
         let path = entry.path();
         let path_str = path.display().to_string();
+        // An observed file is not missing merely because extraction failed.
+        keep.push(path_str.clone());
         let format = extract::classify(path);
         let category = format.category();
 
@@ -146,7 +212,25 @@ where
             continue;
         }
 
-        let extracted = match extract::extract(path, format) {
+        let stamp = modified_ns(&meta);
+        let signature = if category == extract::Category::Image {
+            image_signature.as_str()
+        } else {
+            INDEX_VERSION
+        };
+        if let Some(stamp) = &stamp {
+            if store.index_unchanged(shelf.id, &path_str, meta.len() as i64, stamp, signature)? {
+                report.skipped += 1;
+                progress.skipped += 1;
+                if progress.seen % 10 == 0 {
+                    progress.current = path_str;
+                    on_progress(progress.clone());
+                }
+                continue;
+            }
+        }
+
+        let extracted = match extract::extract(path, format, pipeline.ocr) {
             Ok(e) => e,
             Err(e) => {
                 report.errors.push(format!("{path_str}: {e}"));
@@ -158,16 +242,19 @@ where
         // cards: their name and kind become the searchable body.
         let mut body = extracted.text.clone().unwrap_or_default();
         let name_text = extract::name_tokens(path);
+        // EXIF words ("Canon EOS R6", "f/2.8", a capture date) are searchable
+        // even when the photo has no recognizable text.
+        let exif_text = exif_summary(&extracted.meta);
         if body.trim().is_empty() {
             body = format!(
-                "{name_text}\n\n{} file · {} · {}\n{path_str}",
+                "{name_text}\n\n{} file · {} · {}\n{path_str}\n{exif_text}",
                 category.as_str(),
                 human_size(meta.len()),
                 category.as_str(),
             );
         } else if category == extract::Category::Image {
-            // Keep the file name searchable alongside the OCR text.
-            body = format!("{name_text}\n\n{body}");
+            // Keep the file name and camera details alongside the OCR text.
+            body = format!("{name_text}\n\n{body}\n{exif_text}");
         }
         let chunks = crate::text::chunk(&body);
         if chunks.is_empty() {
@@ -187,7 +274,13 @@ where
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        let meta_json = serde_json::to_string(&extracted.meta).unwrap_or_else(|_| "{}".into());
+        let extracted_meta = extracted.meta.clone();
+        // put_visual records availability only once the vector is persisted.
+        let embedding = match (pipeline.visual, category) {
+            (Some(visual), extract::Category::Image) => visual.embed_image(path),
+            _ => None,
+        };
+        let meta_json = serde_json::to_string(&extracted_meta).unwrap_or_else(|_| "{}".into());
 
         match store.put_card(
             shelf.id,
@@ -201,18 +294,51 @@ where
             &body,
             &chunks,
         ) {
-            Ok(true) => {
-                report.indexed += 1;
-                progress.indexed += 1;
-                *report.by_kind.entry(category.as_str().into()).or_default() += 1;
-            }
-            Ok(false) => {
-                report.updated += 1;
-                progress.indexed += 1;
+            Ok((new, card_id)) => {
+                if new {
+                    report.indexed += 1;
+                    progress.indexed += 1;
+                    *report.by_kind.entry(category.as_str().into()).or_default() += 1;
+                } else {
+                    report.updated += 1;
+                    progress.indexed += 1;
+                }
+                let mut retry = format == extract::Format::Image
+                    && !engines.is_empty()
+                    && extracted_meta.ocr != Some(true);
+                if category == extract::Category::Image
+                    && pipeline.visual.is_some()
+                    && embedding.is_none()
+                {
+                    retry = true;
+                }
+                if let Some(vec) = &embedding {
+                    match store.put_visual(card_id, vec) {
+                        Ok(()) => report.embedded += 1,
+                        Err(e) => {
+                            retry = true;
+                            report.errors.push(format!("{path_str}: {e}"));
+                        }
+                    }
+                }
+                // Never certify a snapshot if the file changed while being
+                // read, or if its high-resolution timestamp is unavailable.
+                if let (Some(stamp), Ok(after)) = (&stamp, std::fs::metadata(path)) {
+                    if after.len() == meta.len() && modified_ns(&after).as_ref() == Some(stamp) {
+                        if let Err(e) = store.put_index_fingerprint(
+                            card_id,
+                            meta.len() as i64,
+                            stamp,
+                            signature,
+                            retry,
+                        ) {
+                            report.errors.push(format!("{path_str}: {e}"));
+                        }
+                    }
+                }
             }
             Err(e) => report.errors.push(format!("{path_str}: {e}")),
         }
-        keep.push(path_str.clone());
 
         if progress.seen % 10 == 0 {
             progress.current = path_str;
@@ -221,7 +347,9 @@ where
     }
 
     if !report.cancelled {
-        report.removed = store.forget_missing(shelf.id, &keep)?;
+        if !traversal_failed {
+            report.removed = store.forget_missing(shelf.id, &keep)?;
+        }
         store.touch_shelf(shelf.id)?;
     }
 
@@ -229,6 +357,30 @@ where
     on_progress(progress);
     report.duration_ms = started.elapsed().as_millis();
     Ok(report)
+}
+
+/// Human-readable EXIF line(s) for the searchable body.
+fn exif_summary(meta: &extract::Meta) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(c) = &meta.camera {
+        parts.push(c.clone());
+    }
+    if let Some(l) = &meta.lens {
+        parts.push(l.clone());
+    }
+    if let Some(a) = &meta.aperture {
+        parts.push(a.clone());
+    }
+    if let Some(e) = &meta.exposure {
+        parts.push(e.clone());
+    }
+    if let Some(i) = meta.iso {
+        parts.push(format!("ISO {i}"));
+    }
+    if let Some(f) = &meta.focal {
+        parts.push(f.clone());
+    }
+    parts.join(" · ")
 }
 
 fn pretty_name(path: &Path) -> String {
@@ -270,12 +422,26 @@ mod tests {
         store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
         let shelf = store.shelf(1).unwrap().unwrap();
 
-        let report = index_shelf(&store, &shelf, &AtomicBool::new(false), |_| {}).unwrap();
+        let report = index_shelf(
+            &store,
+            &shelf,
+            &AtomicBool::new(false),
+            Pipeline::new(&Ocr::disabled()),
+            |_| {},
+        )
+        .unwrap();
         assert_eq!(report.indexed, 2, "text and photo both become cards");
         assert_eq!(store.stats().unwrap().by_kind.get("image"), Some(&1));
 
         std::fs::remove_file(&a).unwrap();
-        let report = index_shelf(&store, &shelf, &AtomicBool::new(false), |_| {}).unwrap();
+        let report = index_shelf(
+            &store,
+            &shelf,
+            &AtomicBool::new(false),
+            Pipeline::new(&Ocr::disabled()),
+            |_| {},
+        )
+        .unwrap();
         assert_eq!(report.removed, 1);
         assert_eq!(store.stats().unwrap().cards, 1);
     }
@@ -287,7 +453,14 @@ mod tests {
         let store = Store::in_memory().unwrap();
         store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
         let shelf = store.shelf(1).unwrap().unwrap();
-        index_shelf(&store, &shelf, &AtomicBool::new(false), |_| {}).unwrap();
+        index_shelf(
+            &store,
+            &shelf,
+            &AtomicBool::new(false),
+            Pipeline::new(&Ocr::disabled()),
+            |_| {},
+        )
+        .unwrap();
         let hits = store.search("strange", 5).unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].kind, "file");
@@ -306,8 +479,19 @@ mod tests {
         let shelf = store.shelf(1).unwrap().unwrap();
 
         let flag = AtomicBool::new(true);
-        let report = index_shelf(&store, &shelf, &flag, |_| {}).unwrap();
+        let report = index_shelf(
+            &store,
+            &shelf,
+            &flag,
+            Pipeline::new(&Ocr::disabled()),
+            |_| {},
+        )
+        .unwrap();
         assert!(report.cancelled);
         assert_eq!(report.indexed, 0);
     }
 }
+
+#[cfg(test)]
+#[path = "indexer_tests.rs"]
+mod regression_tests;
