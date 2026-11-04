@@ -1,19 +1,20 @@
 //! Mnemoteca core: a local-first library index.
 //!
-//! The engine is deliberately model-free by default. Text is chunked, stored in
-//! SQLite, indexed with FTS5 for lexical retrieval, and re-ranked with a
-//! deterministic hashed-embedding sketch so that near-miss phrasing still
-//! surfaces. A real embedding model can be dropped in behind [`semantic::Embedder`]
-//! without touching storage or the UI.
+//! Text is chunked, stored in SQLite, indexed with FTS5 for lexical retrieval,
+//! and re-ranked with a deterministic hashed-embedding sketch so that near-miss
+//! phrasing still surfaces. Photos can use tiered local OCR when available.
 
 pub mod extract;
 pub mod indexer;
+pub mod models;
+pub mod ocr;
 pub mod semantic;
 pub mod store;
 pub mod text;
 
 pub use extract::{Category, Extracted, Format};
 pub use indexer::{index_shelf, IndexReport, Progress};
+pub use ocr::{Engine, Ocr};
 pub use store::{Card, CardDetail, Hit, Shelf, Stats, Store};
 
 /// Errors surfaced to the UI. Every variant has a human-readable message that
