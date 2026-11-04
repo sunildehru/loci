@@ -1,0 +1,213 @@
+use super::*;
+
+fn put(s: &Store, shelf: i64, path: &str, kind: &str, body: &str) -> i64 {
+    s.put_card(
+        shelf,
+        path,
+        path,
+        "png",
+        kind,
+        "{}",
+        10,
+        1,
+        body,
+        &[body.into()],
+    )
+    .unwrap()
+    .1
+}
+
+fn vector() -> Vec<f32> {
+    let mut v = vec![0.0; 512];
+    v[0] = 1.0;
+    v
+}
+
+#[test]
+fn refresh_replaces_fts_metadata_and_visual_vectors() {
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", "/tmp").unwrap();
+    let id = put(&s, 1, "/tmp/image.png", "image", "obsoletecamera");
+    s.put_visual(id, &vector()).unwrap();
+    assert!(s.has_visual(id).unwrap());
+    assert!(s
+        .card(id)
+        .unwrap()
+        .unwrap()
+        .card
+        .meta
+        .contains("\"visual\":true"));
+    let (_, refreshed) = s
+        .put_card(
+            1,
+            "/tmp/image.png",
+            "new",
+            "png",
+            "image",
+            r#"{"ocr":false,"visual":true}"#,
+            11,
+            2,
+            "freshcamera",
+            &["freshcamera".into()],
+        )
+        .unwrap();
+    assert_eq!(refreshed, id);
+    assert!(!s.has_visual(id).unwrap());
+    assert_eq!(s.visual_count().unwrap(), 0);
+    assert_eq!(s.cards_missing_visual(10).unwrap().len(), 1);
+    assert!(!s.card(id).unwrap().unwrap().card.meta.contains("visual"));
+    assert!(s.search("obsoletecamera", 10).unwrap().is_empty());
+    assert_eq!(s.search("freshcamera", 10).unwrap().len(), 1);
+    let fts_count: i64 = s
+        .conn
+        .query_row("SELECT COUNT(*) FROM chunks_fts", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(fts_count, 1);
+    assert!(s.visual_search(&vector(), 10).unwrap().is_empty());
+}
+
+#[test]
+fn failed_refresh_rolls_back_card_chunks_fts_and_visual() {
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", "/tmp").unwrap();
+    let id = put(&s, 1, "/tmp/image.png", "image", "oldbody");
+    s.put_visual(id, &vector()).unwrap();
+    s.conn.execute_batch("CREATE TRIGGER fail_chunk BEFORE INSERT ON chunks BEGIN SELECT RAISE(ABORT, 'test failure'); END;").unwrap();
+    assert!(s
+        .put_card(
+            1,
+            "/tmp/image.png",
+            "new",
+            "png",
+            "image",
+            "{}",
+            11,
+            2,
+            "newbody",
+            &["newbody".into()]
+        )
+        .is_err());
+    assert_eq!(s.card(id).unwrap().unwrap().body, "oldbody");
+    assert!(s.has_visual(id).unwrap());
+    assert_eq!(s.search("oldbody", 10).unwrap().len(), 1);
+    assert!(s.search("newbody", 10).unwrap().is_empty());
+}
+
+#[test]
+fn visual_insert_is_atomic_and_rejects_invalid_vectors() {
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", "/tmp").unwrap();
+    let id = put(&s, 1, "/tmp/image.png", "image", "photo");
+    for v in [vec![1.0; 2], vec![0.0; 512], vec![f32::NAN; 512]] {
+        assert!(s.put_visual(id, &v).is_err());
+    }
+    s.conn.execute_batch("CREATE TRIGGER fail_meta BEFORE UPDATE ON cards BEGIN SELECT RAISE(ABORT, 'test failure'); END;").unwrap();
+    assert!(s.put_visual(id, &vector()).is_err());
+    assert!(!s.has_visual(id).unwrap());
+    assert!(!s.card(id).unwrap().unwrap().card.meta.contains("visual"));
+}
+
+#[test]
+fn scoped_search_filters_all_channels_before_candidate_limits() {
+    let s = Store::in_memory().unwrap();
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    s.add_shelf("A", a.path().to_str().unwrap()).unwrap();
+    s.add_shelf("B", b.path().to_str().unwrap()).unwrap();
+    for i in 0..80 {
+        let id = put(
+            &s,
+            1,
+            &format!("/tmp/outside{i}.png"),
+            "image",
+            "needle code::symbol",
+        );
+        s.put_visual(id, &vector()).unwrap();
+    }
+    let doc = put(&s, 2, "/tmp/wanted.md", "doc", "needle code::symbol");
+    let photo = put(&s, 2, "/tmp/wanted.png", "image", "unrelated");
+    s.put_visual(photo, &vector()).unwrap();
+    assert_eq!(s.recent_for_shelf(1, 2).unwrap()[0].shelf_id, 2);
+    for query in ["needle", "::"] {
+        let hits = s
+            .search_scoped(query, None, 1, Some(2), Some("doc"))
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].card_id, doc);
+    }
+    let hits = s
+        .search_scoped(
+            "nothing lexical",
+            Some(&vector()),
+            1,
+            Some(2),
+            Some("image"),
+        )
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].card_id, photo);
+    assert!(s
+        .search_scoped("nothing lexical", Some(&vector()), 1, Some(2), Some("doc"))
+        .unwrap()
+        .is_empty());
+    assert_eq!(s.visual_search(&vector(), 1).unwrap().len(), 1);
+}
+
+#[test]
+fn deletion_cascades_vectors_and_cleans_fts() {
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", "/tmp").unwrap();
+    let id = put(&s, 1, "/tmp/image.png", "image", "photo");
+    s.put_visual(id, &vector()).unwrap();
+    assert_eq!(s.forget_missing(1, &[]).unwrap(), 1);
+    assert_eq!(s.visual_count().unwrap(), 0);
+    assert!(s.search("photo", 10).unwrap().is_empty());
+}
+
+#[test]
+fn backfill_scope_is_applied_before_limit() {
+    let s = Store::in_memory().unwrap();
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    s.add_shelf("A", a.path().to_str().unwrap()).unwrap();
+    s.add_shelf("B", b.path().to_str().unwrap()).unwrap();
+    for i in 0..70 {
+        put(&s, 1, &format!("/tmp/outside{i}.png"), "image", "photo");
+    }
+    let wanted = put(&s, 2, "/tmp/wanted.png", "image", "photo");
+    put(&s, 2, "/tmp/document.md", "doc", "document");
+    let cards = s.cards_missing_visual_scoped(1, Some(2)).unwrap();
+    assert_eq!(cards.len(), 1);
+    assert_eq!(cards[0].id, wanted);
+    s.put_visual(wanted, &vector()).unwrap();
+    assert!(s
+        .cards_missing_visual_scoped(1, Some(2))
+        .unwrap()
+        .is_empty());
+    assert_eq!(s.cards_missing_visual(1).unwrap().len(), 1);
+}
+
+#[test]
+fn opening_legacy_library_cleans_ghost_fts_rows_even_if_ids_were_reused() {
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", "/tmp").unwrap();
+    let id = put(&s, 1, "/tmp/photo.png", "image", "currentbody");
+    let chunk_id: i64 = s
+        .conn
+        .query_row(
+            "SELECT id FROM chunks WHERE card_id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    s.conn
+        .execute(
+            "INSERT INTO chunks_fts(body, chunk_id, card_id) VALUES ('ghostbody', ?1, ?2)",
+            params![chunk_id, id],
+        )
+        .unwrap();
+    assert_eq!(s.search("ghostbody", 10).unwrap().len(), 1);
+    s.migrate().unwrap();
+    assert!(s.search("ghostbody", 10).unwrap().is_empty());
+    assert_eq!(s.search("currentbody", 10).unwrap().len(), 1);
+}

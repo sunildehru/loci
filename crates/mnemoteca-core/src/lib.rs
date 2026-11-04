@@ -2,7 +2,9 @@
 //!
 //! Text is chunked, stored in SQLite, indexed with FTS5 for lexical retrieval,
 //! and re-ranked with a deterministic hashed-embedding sketch so that near-miss
-//! phrasing still surfaces. Photos can use tiered local OCR when available.
+//! phrasing still surfaces. Photos carry EXIF and, when a recognizer is
+//! available, OCR text; optionally a CLIP vector lets them be found by what
+//! they show. Nothing leaves the machine.
 
 pub mod extract;
 pub mod indexer;
@@ -11,11 +13,13 @@ pub mod ocr;
 pub mod semantic;
 pub mod store;
 pub mod text;
+pub mod visual;
 
 pub use extract::{Category, Extracted, Format};
 pub use indexer::{index_shelf, IndexReport, Progress};
 pub use ocr::{Engine, Ocr};
 pub use store::{Card, CardDetail, Hit, Shelf, Stats, Store};
+pub use visual::Visual;
 
 /// Errors surfaced to the UI. Every variant has a human-readable message that
 /// can be shown verbatim in an error toast.

@@ -1,6 +1,7 @@
 //! SQLite-backed library: shelves, cards, chunks, FTS5 index and vector sketches.
 
 use crate::semantic::{self, Embedder, HashedEmbedder};
+use crate::visual;
 use crate::{now, Error, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -59,7 +60,12 @@ pub struct Stats {
     pub bytes: i64,
     pub last_indexed: Option<i64>,
     pub by_kind: HashMap<String, i64>,
+    /// Any recognizer available on this machine.
     pub ocr: bool,
+    /// The recognizer that will read new photos, when one exists.
+    pub ocr_engine: Option<String>,
+    /// Images with a CLIP vector.
+    pub visual: i64,
 }
 
 pub struct Store {
@@ -126,6 +132,17 @@ impl Store {
                 vec BLOB NOT NULL
             );
             CREATE INDEX IF NOT EXISTS chunks_by_card ON chunks(card_id);
+            CREATE TABLE IF NOT EXISTS image_vectors (
+                card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+                vec BLOB NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS index_fingerprints (
+                card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+                size INTEGER NOT NULL,
+                modified_ns TEXT NOT NULL,
+                pipeline TEXT NOT NULL,
+                retry INTEGER NOT NULL DEFAULT 0
+            );
             CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
                 body,
                 chunk_id UNINDEXED,
@@ -138,7 +155,11 @@ impl Store {
         self.ensure_column("cards", "meta", "TEXT NOT NULL DEFAULT '{}'")?;
         self.conn.execute_batch(
             "CREATE INDEX IF NOT EXISTS cards_by_kind ON cards(kind);
-             CREATE INDEX IF NOT EXISTS cards_by_modified ON cards(modified DESC);",
+             CREATE INDEX IF NOT EXISTS cards_by_modified ON cards(modified DESC);
+             DELETE FROM chunks_fts WHERE NOT EXISTS (
+                 SELECT 1 FROM chunks ch WHERE ch.id = chunks_fts.chunk_id
+                 AND ch.card_id = chunks_fts.card_id AND ch.body = chunks_fts.body
+             );",
         )?;
         Ok(())
     }
@@ -219,8 +240,8 @@ impl Store {
             .optional()?)
     }
 
-    /// Insert or refresh a card and rebuild its chunks. Returns `true` when the
-    /// card was new, so the indexer can report accurate counts.
+    /// Insert or refresh a card and rebuild its chunks. Returns whether the
+    /// card was new (for accurate counts) and its id.
     // A card is naturally a row of fields; a params struct would only move the
     // same list one call site over.
     #[allow(clippy::too_many_arguments)]
@@ -236,7 +257,17 @@ impl Store {
         modified: i64,
         body: &str,
         chunks: &[String],
-    ) -> Result<bool> {
+    ) -> Result<(bool, i64)> {
+        let tx = self.conn.unchecked_transaction()?;
+        // A refreshed card must not claim that an old image vector describes
+        // its new contents. put_visual sets the flag only after persisting one.
+        let mut metadata: serde_json::Value = serde_json::from_str(meta)
+            .map_err(|e| Error::Invalid(format!("invalid card metadata: {e}")))?;
+        let object = metadata
+            .as_object_mut()
+            .ok_or_else(|| Error::Invalid("card metadata must be an object".into()))?;
+        object.remove("visual");
+        let meta = metadata.to_string();
         let existing: Option<i64> = self
             .conn
             .query_row("SELECT id FROM cards WHERE path = ?1", params![path], |r| {
@@ -253,7 +284,11 @@ impl Store {
                     params![id, shelf_id, title, ext, size, modified, body, crate::text::excerpt(body, 220), kind, meta],
                 )?;
                 self.conn
+                    .execute("DELETE FROM chunks_fts WHERE card_id = ?1", params![id])?;
+                self.conn
                     .execute("DELETE FROM chunks WHERE card_id = ?1", params![id])?;
+                self.conn
+                    .execute("DELETE FROM image_vectors WHERE card_id = ?1", params![id])?;
                 id
             }
             None => {
@@ -278,6 +313,12 @@ impl Store {
             }
         };
 
+        // Direct callers also invalidate the incremental cache. Only the
+        // indexer can certify that extraction and recognition completed.
+        self.conn.execute(
+            "DELETE FROM index_fingerprints WHERE card_id = ?1",
+            params![card_id],
+        )?;
         for (i, chunk) in chunks.iter().enumerate() {
             let vec = semantic::to_bytes(&self.embedder.embed(chunk));
             self.conn.execute(
@@ -291,7 +332,45 @@ impl Store {
             )?;
         }
 
-        Ok(existing.is_none())
+        tx.commit()?;
+        Ok((existing.is_none(), card_id))
+    }
+
+    pub(crate) fn index_unchanged(
+        &self,
+        shelf_id: i64,
+        path: &str,
+        size: i64,
+        modified_ns: &str,
+        pipeline: &str,
+    ) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM index_fingerprints f
+             JOIN cards c ON c.id = f.card_id
+             WHERE c.shelf_id = ?1 AND c.path = ?2 AND f.size = ?3
+               AND f.modified_ns = ?4 AND f.pipeline = ?5 AND f.retry = 0)",
+            params![shelf_id, path, size, modified_ns, pipeline],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub(crate) fn put_index_fingerprint(
+        &self,
+        card_id: i64,
+        size: i64,
+        modified_ns: &str,
+        pipeline: &str,
+        retry: bool,
+    ) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO index_fingerprints (card_id, size, modified_ns, pipeline, retry)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(card_id) DO UPDATE SET size = excluded.size,
+             modified_ns = excluded.modified_ns, pipeline = excluded.pipeline,
+             retry = excluded.retry",
+            params![card_id, size, modified_ns, pipeline, retry],
+        )?;
+        Ok(())
     }
 
     pub fn touch_shelf(&self, shelf_id: i64) -> Result<()> {
@@ -357,10 +436,42 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    pub fn recent_for_shelf(&self, limit: usize, shelf_id: i64) -> Result<Vec<Card>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, shelf_id, title, path, ext, kind, meta, size, modified, excerpt
+             FROM cards WHERE shelf_id = ?2 ORDER BY modified DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64, shelf_id], map_card)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     /// Hybrid retrieval: FTS5 BM25 for candidates, then a vector-sketch cosine
     /// blended in, then de-duplicated per card. Results carry the best snippet
     /// from their highest-scoring chunk.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
+        self.search_with_visual(query, None, limit)
+    }
+
+    /// Text search, optionally blended with visual similarity. `query_vec` is
+    /// the CLIP text embedding of the query when the visual model is loaded.
+    pub fn search_with_visual(
+        &self,
+        query: &str,
+        query_vec: Option<&[f32]>,
+        limit: usize,
+    ) -> Result<Vec<Hit>> {
+        self.search_scoped(query, query_vec, limit, None, None)
+    }
+
+    /// Scope every retrieval channel before applying its candidate limit.
+    pub fn search_scoped(
+        &self,
+        query: &str,
+        query_vec: Option<&[f32]>,
+        limit: usize,
+        shelf_id: Option<i64>,
+        kind: Option<&str>,
+    ) -> Result<Vec<Hit>> {
         let cleaned = query.trim();
         if cleaned.is_empty() {
             return Ok(Vec::new());
@@ -380,11 +491,13 @@ impl Store {
                  JOIN cards c ON c.id = f.card_id
                  JOIN shelves s ON s.id = c.shelf_id
                  WHERE chunks_fts MATCH ?1
+                   AND (?3 IS NULL OR c.shelf_id = ?3)
+                   AND (?4 IS NULL OR c.kind = ?4)
                  ORDER BY rank
                  LIMIT ?2",
             )?;
             let qvec = self.embedder.embed(cleaned);
-            let rows = stmt.query_map(params![fts_query, pool as i64], |r| {
+            let rows = stmt.query_map(params![fts_query, pool as i64, shelf_id, kind], |r| {
                 let rank: f64 = r.get(9)?;
                 let vec: Vec<u8> = r.get(11)?;
                 Ok(Hit {
@@ -410,25 +523,159 @@ impl Store {
         }
 
         if hits.is_empty() {
-            hits = self.substring_search(cleaned, pool)?;
+            hits = self.substring_search(cleaned, pool, shelf_id, kind)?;
+        }
+
+        if let Some(qvec) = query_vec {
+            if !qvec.is_empty() {
+                hits.extend(self.visual_search_scoped(qvec, limit, shelf_id, kind)?);
+            }
         }
 
         Ok(dedupe(hits, limit))
     }
 
+    /// Nearest photos by CLIP cosine. Scores are scaled so a strong visual
+    /// match (~0.3) competes with a lexical hit instead of being buried.
+    pub fn visual_search(&self, query_vec: &[f32], limit: usize) -> Result<Vec<Hit>> {
+        self.visual_search_scoped(query_vec, limit, None, None)
+    }
+
+    fn visual_search_scoped(
+        &self,
+        query_vec: &[f32],
+        limit: usize,
+        shelf_id: Option<i64>,
+        kind: Option<&str>,
+    ) -> Result<Vec<Hit>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT c.id, c.title, c.path, c.ext, c.kind, s.id, s.name, v.vec
+             FROM image_vectors v
+             JOIN cards c ON c.id = v.card_id
+             JOIN shelves s ON s.id = c.shelf_id
+             WHERE c.kind = 'image' AND (?1 IS NULL OR c.shelf_id = ?1)
+               AND (?2 IS NULL OR c.kind = ?2)",
+        )?;
+        let rows = stmt.query_map(params![shelf_id, kind], |r| {
+            let vec: Vec<u8> = r.get(7)?;
+            Ok(Hit {
+                card_id: r.get(0)?,
+                chunk_id: 0,
+                title: r.get(1)?,
+                path: r.get(2)?,
+                ext: r.get(3)?,
+                kind: r.get(4)?,
+                shelf_id: r.get(5)?,
+                shelf_name: r.get(6)?,
+                snippet: "Visually similar".into(),
+                score: visual::cosine(query_vec, &visual::from_bytes(&vec)) as f64 * 8.0,
+            })
+        })?;
+        let mut hits: Vec<Hit> = rows
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .into_iter()
+            .filter(|h| h.score > 1.0)
+            .collect();
+        hits.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        hits.truncate(limit);
+        Ok(hits)
+    }
+
+    pub fn put_visual(&self, card_id: i64, vec: &[f32]) -> Result<()> {
+        if vec.len() != 512 || vec.iter().any(|v| !v.is_finite()) || vec.iter().all(|v| *v == 0.0) {
+            return Err(Error::Invalid(
+                "visual vector must have 512 finite, nonzero dimensions".into(),
+            ));
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let meta: String = self.conn.query_row(
+            "SELECT meta FROM cards WHERE id = ?1 AND kind = 'image'",
+            params![card_id],
+            |r| r.get(0),
+        )?;
+        let mut metadata: serde_json::Value = serde_json::from_str(&meta)
+            .map_err(|e| Error::Invalid(format!("invalid card metadata: {e}")))?;
+        let object = metadata
+            .as_object_mut()
+            .ok_or_else(|| Error::Invalid("card metadata must be an object".into()))?;
+        object.insert("visual".into(), serde_json::Value::Bool(true));
+        self.conn.execute(
+            "INSERT INTO image_vectors (card_id, vec) VALUES (?1, ?2)
+             ON CONFLICT(card_id) DO UPDATE SET vec = excluded.vec",
+            params![card_id, visual::to_bytes(vec)],
+        )?;
+        self.conn.execute(
+            "UPDATE cards SET meta = ?2 WHERE id = ?1",
+            params![card_id, metadata.to_string()],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn has_visual(&self, card_id: i64) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT 1 FROM image_vectors WHERE card_id = ?1",
+                params![card_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    }
+
+    /// Photos that still need a visual embedding, newest first.
+    pub fn cards_missing_visual(&self, limit: usize) -> Result<Vec<Card>> {
+        self.cards_missing_visual_scoped(limit, None)
+    }
+
+    pub fn cards_missing_visual_scoped(
+        &self,
+        limit: usize,
+        shelf_id: Option<i64>,
+    ) -> Result<Vec<Card>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, shelf_id, title, path, ext, kind, meta, size, modified, excerpt
+             FROM cards
+             WHERE kind = 'image' AND id NOT IN (SELECT card_id FROM image_vectors)
+               AND (?2 IS NULL OR shelf_id = ?2)
+             ORDER BY modified DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64, shelf_id], map_card)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn visual_count(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .query_row("SELECT COUNT(*) FROM image_vectors", [], |r| r.get(0))?)
+    }
+
     /// Fallback for queries FTS cannot express (symbols, code fragments, typos).
-    fn substring_search(&self, query: &str, pool: usize) -> Result<Vec<Hit>> {
+    fn substring_search(
+        &self,
+        query: &str,
+        pool: usize,
+        shelf_id: Option<i64>,
+        kind: Option<&str>,
+    ) -> Result<Vec<Hit>> {
         let like = format!("%{}%", query.replace('%', "\\%").replace('_', "\\_"));
         let mut stmt = self.conn.prepare(
             "SELECT c.id, ch.id, c.title, c.path, c.ext, c.kind, s.id, s.name, ch.body, ch.vec
              FROM chunks ch
              JOIN cards c ON c.id = ch.card_id
              JOIN shelves s ON s.id = c.shelf_id
-             WHERE ch.body LIKE ?1 ESCAPE '\\' OR c.title LIKE ?1 ESCAPE '\\'
+             WHERE (ch.body LIKE ?1 ESCAPE '\\' OR c.title LIKE ?1 ESCAPE '\\')
+               AND (?3 IS NULL OR c.shelf_id = ?3)
+               AND (?4 IS NULL OR c.kind = ?4)
              LIMIT ?2",
         )?;
         let qvec = self.embedder.embed(query);
-        let rows = stmt.query_map(params![like, pool as i64], |r| {
+        let rows = stmt.query_map(params![like, pool as i64, shelf_id, kind], |r| {
             let body: String = r.get(8)?;
             let vec: Vec<u8> = r.get(9)?;
             let sim = semantic::cosine(&qvec, &semantic::from_bytes(&vec)) as f64;
@@ -482,6 +729,8 @@ impl Store {
             last_indexed: last,
             by_kind,
             ocr: crate::extract::note_ocr_available(),
+            ocr_engine: None,
+            visual: self.visual_count()?,
         })
     }
 }
@@ -631,3 +880,7 @@ mod tests {
         assert_eq!(s.stats().unwrap().chunks, 2);
     }
 }
+
+#[cfg(test)]
+#[path = "store_tests.rs"]
+mod regression_tests;
