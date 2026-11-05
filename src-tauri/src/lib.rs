@@ -1,7 +1,8 @@
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
-use mnemoteca_core::{indexer, Card, CardDetail, Hit, Shelf, Stats, Store};
+use mnemoteca_core::{indexer, models, Card, CardDetail, Hit, Ocr, Shelf, Stats, Store, Visual};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
@@ -9,6 +10,11 @@ pub struct AppState {
     store: Arc<Mutex<Store>>,
     indexing: Arc<AtomicBool>,
     cancel: Arc<AtomicBool>,
+    downloading: Arc<AtomicBool>,
+    models_dir: PathBuf,
+    ocr: RwLock<Arc<Ocr>>,
+    visual: RwLock<Option<Arc<Visual>>>,
+    visual_loaded: AtomicBool,
 }
 
 #[derive(Serialize)]
@@ -26,82 +32,153 @@ struct IndexOutcome {
     skipped: usize,
     removed: usize,
     by_kind: std::collections::HashMap<String, usize>,
+    embedded: usize,
     errors: Vec<String>,
     duration_ms: u128,
     cancelled: bool,
+}
+
+#[derive(Serialize)]
+struct ModelStatus {
+    paddle: bool,
+    visual: bool,
+    ocr_engine: Option<String>,
+    engines: Vec<String>,
+    paddle_bytes: u64,
+    visual_bytes: u64,
+    embedded_images: i64,
 }
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
+// Every database/inference operation runs off the webview thread, including
+// reads waiting for an indexing transaction to release the database mutex.
+async fn blocking<T, F>(app: tauri::AppHandle, job: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce(&AppState) -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(move || job(&app.state::<AppState>()))
+        .await
+        .map_err(err)?
+}
+
+// Reset busy flags on all return paths, including unwinding worker panics.
+struct BusyGuard(Arc<AtomicBool>);
+impl BusyGuard {
+    fn acquire(flag: &Arc<AtomicBool>, message: &str) -> Result<Self, String> {
+        flag.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .map_err(|_| message.to_string())?;
+        Ok(Self(Arc::clone(flag)))
+    }
+}
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Serialize lazy loading so concurrent searches cannot see a half-loaded cache.
+fn ensure_visual(state: &AppState) -> Option<Arc<Visual>> {
+    let mut slot = state.visual.write().ok()?;
+    if !state.visual_loaded.load(Ordering::SeqCst) {
+        *slot = Visual::load(&state.models_dir).map(Arc::new);
+        state.visual_loaded.store(true, Ordering::SeqCst);
+    }
+    slot.clone()
+}
+
+fn stats_for(state: &AppState, store: &Store) -> Result<Stats, String> {
+    let mut stats = store.stats().map_err(err)?;
+    let ocr = state.ocr.read().map_err(err)?.clone();
+    stats.ocr_engine = ocr.active_engine().map(|e| e.as_str().to_string());
+    stats.ocr = stats.ocr_engine.is_some();
+    Ok(stats)
+}
+
 #[tauri::command]
-fn library_state(state: State<'_, AppState>) -> Result<LibraryState, String> {
-    let store = state.store.lock().map_err(err)?;
-    Ok(LibraryState {
-        shelves: store.shelves().map_err(err)?,
-        stats: store.stats().map_err(err)?,
-        recent: store.recent(12).map_err(err)?,
+async fn library_state(app: tauri::AppHandle) -> Result<LibraryState, String> {
+    blocking(app, |state| {
+        let store = state.store.lock().map_err(err)?;
+        Ok(LibraryState {
+            shelves: store.shelves().map_err(err)?,
+            stats: stats_for(state, &store)?,
+            recent: store.recent(12).map_err(err)?,
+        })
     })
+    .await
 }
 
 #[tauri::command]
-fn add_shelf(state: State<'_, AppState>, name: String, path: String) -> Result<Vec<Shelf>, String> {
-    let store = state.store.lock().map_err(err)?;
-    store.add_shelf(&name, &path).map_err(err)?;
-    store.shelves().map_err(err)
+async fn add_shelf(
+    app: tauri::AppHandle,
+    name: String,
+    path: String,
+) -> Result<Vec<Shelf>, String> {
+    let scope = app.asset_protocol_scope();
+    blocking(app, move |state| {
+        let store = state.store.lock().map_err(err)?;
+        store.add_shelf(&name, &path).map_err(err)?;
+        scope.allow_directory(&path, true).map_err(err)?;
+        store.shelves().map_err(err)
+    })
+    .await
 }
 
 #[tauri::command]
-fn remove_shelf(state: State<'_, AppState>, id: i64) -> Result<Vec<Shelf>, String> {
-    let store = state.store.lock().map_err(err)?;
-    store.remove_shelf(id).map_err(err)?;
-    store.shelves().map_err(err)
+async fn remove_shelf(app: tauri::AppHandle, id: i64) -> Result<Vec<Shelf>, String> {
+    blocking(app, move |state| {
+        let store = state.store.lock().map_err(err)?;
+        store.remove_shelf(id).map_err(err)?;
+        store.shelves().map_err(err)
+    })
+    .await
 }
 
 #[tauri::command]
 async fn index_shelf(app: tauri::AppHandle, id: i64) -> Result<IndexOutcome, String> {
-    let (store, indexing, cancel) = {
-        let state = app.state::<AppState>();
-        if state.indexing.swap(true, Ordering::SeqCst) {
-            return Err("An index run is already in progress".into());
-        }
-        state.cancel.store(false, Ordering::SeqCst);
-        (
-            Arc::clone(&state.store),
-            Arc::clone(&state.indexing),
-            Arc::clone(&state.cancel),
-        )
-    };
-
     let emitter = app.clone();
-    let outcome = tauri::async_runtime::spawn_blocking(move || {
-        let store = store.lock().map_err(err)?;
+    // Reserve the run before scheduling so concurrent IPC calls cannot queue it.
+    let busy = BusyGuard::acquire(
+        &app.state::<AppState>().indexing,
+        "An index run is already in progress",
+    )?;
+    app.state::<AppState>()
+        .cancel
+        .store(false, Ordering::SeqCst);
+    blocking(app, move |state| {
+        let _busy = busy;
+        let ocr = state.ocr.read().map_err(err)?.clone();
+        let visual = ensure_visual(state);
+        let store = state.store.lock().map_err(err)?;
         let shelf = store
             .shelf(id)
             .map_err(err)?
             .ok_or_else(|| "Shelf not found".to_string())?;
-        let report = indexer::index_shelf(&store, &shelf, &cancel, |p| {
+        let mut pipeline = indexer::Pipeline::new(&ocr);
+        if let Some(visual) = visual.as_deref() {
+            pipeline = pipeline.with_visual(visual);
+        }
+        let report = indexer::index_shelf(&store, &shelf, &state.cancel, pipeline, |p| {
             let _ = emitter.emit("index://progress", p);
         })
         .map_err(err)?;
-        Ok::<IndexOutcome, String>(IndexOutcome {
+        Ok(IndexOutcome {
             shelf_id: report.shelf_id,
             indexed: report.indexed,
             updated: report.updated,
             skipped: report.skipped,
             removed: report.removed,
             by_kind: report.by_kind,
+            embedded: report.embedded,
             errors: report.errors,
             duration_ms: report.duration_ms,
             cancelled: report.cancelled,
         })
     })
     .await
-    .map_err(err)?;
-
-    indexing.store(false, Ordering::SeqCst);
-    outcome
 }
 
 #[tauri::command]
@@ -111,47 +188,202 @@ fn cancel_index(state: State<'_, AppState>) -> bool {
 }
 
 #[tauri::command]
-fn search(
-    state: State<'_, AppState>,
+async fn search(
+    app: tauri::AppHandle,
     query: String,
     limit: Option<usize>,
+    shelf_id: Option<i64>,
+    kind: Option<String>,
 ) -> Result<Vec<Hit>, String> {
-    let store = state.store.lock().map_err(err)?;
-    store.search(&query, limit.unwrap_or(40)).map_err(err)
+    blocking(app, move |state| {
+        let query_vec = ensure_visual(state).and_then(|v| v.embed_text(&query));
+        let store = state.store.lock().map_err(err)?;
+        store
+            .search_scoped(
+                &query,
+                query_vec.as_deref(),
+                limit.unwrap_or(40),
+                shelf_id,
+                kind.as_deref(),
+            )
+            .map_err(err)
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_card(state: State<'_, AppState>, id: i64) -> Result<Option<CardDetail>, String> {
-    let store = state.store.lock().map_err(err)?;
-    store.card(id).map_err(err)
+async fn get_card(app: tauri::AppHandle, id: i64) -> Result<Option<CardDetail>, String> {
+    blocking(app, move |state| {
+        state.store.lock().map_err(err)?.card(id).map_err(err)
+    })
+    .await
 }
 
 #[tauri::command]
-fn recent_cards(state: State<'_, AppState>, limit: Option<usize>) -> Result<Vec<Card>, String> {
-    let store = state.store.lock().map_err(err)?;
-    store.recent(limit.unwrap_or(40)).map_err(err)
+async fn recent_cards(
+    app: tauri::AppHandle,
+    limit: Option<usize>,
+    shelf_id: Option<i64>,
+) -> Result<Vec<Card>, String> {
+    blocking(app, move |state| {
+        let store = state.store.lock().map_err(err)?;
+        match shelf_id {
+            Some(id) => store.recent_for_shelf(limit.unwrap_or(40), id).map_err(err),
+            None => store.recent(limit.unwrap_or(40)).map_err(err),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn stats(state: State<'_, AppState>) -> Result<Stats, String> {
-    let store = state.store.lock().map_err(err)?;
-    store.stats().map_err(err)
+async fn stats(app: tauri::AppHandle) -> Result<Stats, String> {
+    blocking(app, |state| {
+        let store = state.store.lock().map_err(err)?;
+        stats_for(state, &store)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn model_status(app: tauri::AppHandle) -> Result<ModelStatus, String> {
+    blocking(app, |state| {
+        // Never hold the OCR lock while acquiring the database lock: library
+        // state takes these in the opposite order.
+        let ocr = state.ocr.read().map_err(err)?.clone();
+        let ocr_engine = ocr.active_engine().map(|e| e.as_str().to_string());
+        let engines = ocr
+            .engines()
+            .iter()
+            .map(|e| e.as_str().to_string())
+            .collect();
+        let embedded_images = state
+            .store
+            .lock()
+            .map_err(err)?
+            .visual_count()
+            .map_err(err)?;
+        Ok(ModelStatus {
+            paddle: ocr.engines().iter().any(|e| e.as_str() == "paddleocr"),
+            visual: ensure_visual(state).is_some(),
+            ocr_engine,
+            engines,
+            paddle_bytes: models::total_bytes(models::PADDLE),
+            visual_bytes: models::total_bytes(models::VISUAL),
+            embedded_images,
+        })
+    })
+    .await
+}
+
+/// Download/verify and reload on a worker. Serialize downloads because bundle
+/// files use fixed .part names; two requests must not overwrite each other.
+#[tauri::command]
+async fn download_models(app: tauri::AppHandle, kind: String) -> Result<(), String> {
+    let files = match kind.as_str() {
+        "ocr" => models::PADDLE,
+        "visual" => models::VISUAL,
+        other => return Err(format!("unknown model bundle: {other}")),
+    };
+    let busy = BusyGuard::acquire(
+        &app.state::<AppState>().downloading,
+        "A model download is already in progress",
+    )?;
+    let emitter = app.clone();
+    blocking(app, move |state| {
+        let _busy = busy;
+        models::ensure(&state.models_dir, files, |p| {
+            let _ = emitter.emit("models://progress", p);
+        })
+        .map_err(err)?;
+        if kind == "ocr" {
+            let ocr = Arc::new(Ocr::new(&state.models_dir));
+            if !ocr.engines().iter().any(|e| e.as_str() == "paddleocr") {
+                return Err("OCR models downloaded but the ONNX recognizer could not load".into());
+            }
+            *state.ocr.write().map_err(err)? = ocr;
+        } else {
+            let visual = Visual::load(&state.models_dir)
+                .map(Arc::new)
+                .ok_or_else(|| {
+                    "Visual models downloaded but the ONNX encoder could not load".to_string()
+                })?;
+            let mut slot = state.visual.write().map_err(err)?;
+            *slot = Some(visual);
+            state.visual_loaded.store(true, Ordering::SeqCst);
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Embed older photos with short database lock scopes and cancellation support.
+#[tauri::command]
+async fn visual_index(
+    app: tauri::AppHandle,
+    limit: Option<usize>,
+    shelf_id: Option<i64>,
+) -> Result<usize, String> {
+    let busy = BusyGuard::acquire(
+        &app.state::<AppState>().indexing,
+        "An index run is already in progress",
+    )?;
+    app.state::<AppState>()
+        .cancel
+        .store(false, Ordering::SeqCst);
+    let emitter = app.clone();
+    blocking(app, move |state| {
+        let _busy = busy;
+        let visual = ensure_visual(state)
+            .ok_or_else(|| "visual models are not downloaded or could not load".to_string())?;
+        let cards = state
+            .store
+            .lock()
+            .map_err(err)?
+            .cards_missing_visual_scoped(limit.unwrap_or(5000), shelf_id)
+            .map_err(err)?;
+        let total = cards.len();
+        let mut done = 0usize;
+        let mut processed = 0usize;
+        for (i, card) in cards.iter().enumerate() {
+            if state.cancel.load(Ordering::SeqCst) {
+                break;
+            }
+            if let Some(vec) = visual.embed_image(std::path::Path::new(&card.path)) {
+                state
+                    .store
+                    .lock()
+                    .map_err(err)?
+                    .put_visual(card.id, &vec)
+                    .map_err(err)?;
+                done += 1;
+            }
+            processed = i + 1;
+            if i % 8 == 0 {
+                let _ = emitter.emit(
+                    "visual://progress",
+                    serde_json::json!({ "done": processed, "total": total }),
+                );
+            }
+        }
+        let _ = emitter.emit(
+            "visual://progress",
+            serde_json::json!({ "done": processed, "total": total }),
+        );
+        Ok(done)
+    })
+    .await
 }
 
 #[tauri::command]
 fn open_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener()
-        .open_path(path, None::<&str>)
-        .map_err(|e| e.to_string())
+    app.opener().open_path(path, None::<&str>).map_err(err)
 }
 
 #[tauri::command]
 fn reveal_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener()
-        .reveal_item_in_dir(path)
-        .map_err(|e| e.to_string())
+    app.opener().reveal_item_in_dir(path).map_err(err)
 }
 
 pub fn run() {
@@ -159,20 +391,25 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let dir = app
-                .path()
-                .app_data_dir()
-                .unwrap_or_else(|_| std::path::PathBuf::from("."));
-            std::fs::create_dir_all(&dir).ok();
-            let db = dir.join("library.db");
-            let store = Store::open(&db).unwrap_or_else(|e| {
-                eprintln!("[mnemoteca] could not open {}: {e}", db.display());
-                Store::in_memory().expect("in-memory store must open")
-            });
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let models_dir = dir.join("models");
+            // Surface persistence failures instead of silently losing a library
+            // in an in-memory fallback that looks like a successful startup.
+            let store = Store::open(&dir.join("library.db"))?;
+            for shelf in store.shelves()? {
+                app.asset_protocol_scope()
+                    .allow_directory(&shelf.path, true)?;
+            }
             app.manage(AppState {
                 store: Arc::new(Mutex::new(store)),
                 indexing: Arc::new(AtomicBool::new(false)),
                 cancel: Arc::new(AtomicBool::new(false)),
+                downloading: Arc::new(AtomicBool::new(false)),
+                ocr: RwLock::new(Arc::new(Ocr::new(&models_dir))),
+                visual: RwLock::new(None),
+                visual_loaded: AtomicBool::new(false),
+                models_dir,
             });
             Ok(())
         })
@@ -186,9 +423,28 @@ pub fn run() {
             get_card,
             stats,
             recent_cards,
+            model_status,
+            download_models,
+            visual_index,
             open_path,
             reveal_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn busy_guard_releases_after_error_and_rejects_overlap() {
+        let flag = Arc::new(AtomicBool::new(false));
+        {
+            let _guard = BusyGuard::acquire(&flag, "busy").unwrap();
+            assert!(BusyGuard::acquire(&flag, "busy").is_err());
+        }
+        assert!(BusyGuard::acquire(&flag, "busy").is_ok());
+        assert!(!flag.load(Ordering::SeqCst));
+    }
 }

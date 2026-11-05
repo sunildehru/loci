@@ -1,10 +1,10 @@
 [package]
 name = "mnemoteca"
-version = "0.1.0"
+version = "0.3.0"
 description = "Mnemoteca — a library for your memory"
 authors = ["Sunil Dehru"]
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.92"
 
 [lib]
 name = "mnemoteca_lib"

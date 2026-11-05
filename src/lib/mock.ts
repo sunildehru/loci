@@ -3,13 +3,21 @@
 import type {
   Card,
   CardDetail,
+  DownloadProgress,
   Hit,
   IndexReport,
   LibraryState,
+  Kind,
+  ModelStatus,
   Progress,
   Shelf,
   Stats,
+  VisualProgress,
 } from "./types";
+
+/** Builds a photo's metadata block with EXIF fields. */
+const photo = (o: Record<string, unknown>) =>
+  JSON.stringify({ width: 1200, height: 800, ...o });
 
 const now = () => Math.floor(Date.now() / 1000);
 const H = 3600;
@@ -48,7 +56,17 @@ const seeds: Seed[] = [
     path: "/Users/sunildehru/Pictures/whiteboard-local-first.jpg",
     ext: "jpg",
     kind: "image",
-    meta: '{"width":1200,"height":800,"ocr":true}',
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "iPhone 15 Pro",
+      lens: "Main camera · 24 mm",
+      aperture: "f/1.8",
+      exposure: "1/60 s",
+      iso: 125,
+      taken_at: now() - 9 * H,
+    }),
     size: 208_216,
     excerpt:
       "WHY LOCAL? no cloud · no lock-in · speed · < 50ms · privacy. Sync is a hard problem; ownership is the feature.",
@@ -63,7 +81,7 @@ const seeds: Seed[] = [
     meta: "{}",
     size: 9140,
     excerpt:
-      "WalkDir walks each shelf, skipping hidden folders and build artifacts. Every file becomes a card; images are OCR'd when tesseract is available, binaries are scanned for printable runs.",
+      "WalkDir walks each shelf, skipping hidden folders and build artifacts. Every file becomes a card; photos are read by the first working local OCR engine, binaries are scanned for printable runs.",
     age: 26 * H,
   },
   {
@@ -87,7 +105,7 @@ const seeds: Seed[] = [
     meta: '{"pages":12}',
     size: 6_200_000,
     excerpt:
-      "A library for your memory. Every file on this machine, searchable in milliseconds. No account. No network client in the build. Private by architecture, not by promise.",
+      "A library for your memory. Every file on this machine, searchable in milliseconds. No account. Optional models download only on request. Private by architecture, not by promise.",
     age: 3 * D,
   },
   {
@@ -108,7 +126,18 @@ const seeds: Seed[] = [
     path: "/Users/sunildehru/Pictures/receipts/print-shop-042.jpg",
     ext: "jpg",
     kind: "image",
-    meta: '{"width":1200,"height":800,"ocr":true}',
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "Fujifilm X100V",
+      lens: "23 mm",
+      aperture: "f/2.8",
+      exposure: "1/125 s",
+      iso: 320,
+      taken_at: now() - 5 * D,
+      gps: { lat: 12.9716, lon: 77.5946 },
+    }),
     size: 235_431,
     excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
     age: 5 * D,
@@ -119,7 +148,17 @@ const seeds: Seed[] = [
     path: "/Users/sunildehru/Pictures/library/memory-palace.jpg",
     ext: "jpg",
     kind: "image",
-    meta: '{"width":1200,"height":800,"ocr":true}',
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "Sony A7 IV",
+      lens: "FE 35mm F1.4",
+      aperture: "f/2.0",
+      exposure: "1/200 s",
+      iso: 200,
+      taken_at: now() - 6 * D,
+    }),
     size: 171_693,
     excerpt: "THE MEMORY PALACE — a field guide to remembering everything",
     age: 6 * D,
@@ -130,7 +169,17 @@ const seeds: Seed[] = [
     path: "/Users/sunildehru/Pictures/trips/bengaluru-dusk.jpg",
     ext: "jpg",
     kind: "image",
-    meta: '{"width":1200,"height":800,"ocr":false}',
+    meta: photo({
+      ocr: false,
+      visual: true,
+      camera: "DJI Air 3",
+      lens: "24 mm",
+      aperture: "f/2.8",
+      exposure: "1/500 s",
+      iso: 100,
+      taken_at: now() - 8 * D,
+      gps: { lat: 12.9716, lon: 77.5946 },
+    }),
     size: 67_189,
     excerpt: "Aerial photograph, evening light over the city grid.",
     age: 8 * D,
@@ -234,7 +283,16 @@ const seeds: Seed[] = [
     path: "/Users/sunildehru/Pictures/sketches/retrieval-pipeline.jpg",
     ext: "jpg",
     kind: "image",
-    meta: '{"width":1200,"height":800,"ocr":true}',
+    meta: photo({
+      ocr: true,
+      ocr_engine: "paddleocr",
+      visual: true,
+      camera: "iPhone 15 Pro",
+      aperture: "f/2.2",
+      exposure: "1/30 s",
+      iso: 400,
+      taken_at: now() - 17 * D,
+    }),
     size: 192_364,
     excerpt: "retrieval pipeline — query → FTS5 candidates → sketch re-rank → card",
     age: 17 * D,
@@ -281,7 +339,16 @@ const seeds: Seed[] = [
     path: "/Users/sunildehru/Pictures/people/offsite-portrait.jpg",
     ext: "jpg",
     kind: "image",
-    meta: '{"width":1200,"height":800,"ocr":false}',
+    meta: photo({
+      ocr: false,
+      visual: true,
+      camera: "Sony A7 IV",
+      lens: "FE 85mm F1.8",
+      aperture: "f/1.8",
+      exposure: "1/250 s",
+      iso: 100,
+      taken_at: now() - 21 * D,
+    }),
     size: 130_306,
     excerpt: "Portrait photograph from the team offsite.",
     age: 21 * D,
@@ -324,32 +391,34 @@ function shelfName(id: number) {
   return shelves.find((s) => s.id === id)?.name ?? "";
 }
 
+function photoIds() { return cards.filter(c => c.kind === "image").map(c => c.id); }
+const embedded = new Set(photoIds().slice(0, 4));
+const passages = (c: Card) => c.excerpt.trim() ? 1 : 0;
+const shelfList = () => shelves.map(s => ({...s, cards: cards.filter(c => c.shelf_id === s.id).length}));
+export function addShelf(name: string, path: string): Shelf[] {
+  if (shelves.some(s => s.path === path)) throw new Error('That folder already has a shelf.');
+  shelves.push({id: Math.max(0, ...shelves.map(s => s.id)) + 1, name, path, indexed_at: null, cards: 0});
+  return shelfList();
+}
+export function removeShelf(id: number): Shelf[] {
+  const i = shelves.findIndex(s => s.id === id);
+  if (i >= 0) shelves.splice(i, 1);
+  for (let n = cards.length - 1; n >= 0; n--) if (cards[n].shelf_id === id) { embedded.delete(cards[n].id); cards.splice(n, 1); }
+  return shelfList();
+}
 export function stats(): Stats {
-  const sample: Record<string, number> = {};
-  for (const c of cards) sample[c.kind] = (sample[c.kind] ?? 0) + 1;
-  // Scale the sample's proportions up to the full library so numbers agree.
-  const total = 490;
   const by_kind: Record<string, number> = {};
-  const keys = Object.keys(sample);
-  let assigned = 0;
-  keys.forEach((k, i) => {
-    const n = i === keys.length - 1 ? total - assigned : Math.round((sample[k] / cards.length) * total);
-    by_kind[k] = n;
-    assigned += n;
-  });
+  for (const c of cards) by_kind[c.kind] = (by_kind[c.kind] ?? 0) + 1;
   return {
-    shelves: shelves.length,
-    cards: 490,
-    chunks: 3182,
-    bytes: 1_284_000_000,
-    last_indexed: now() - 2 * H,
-    by_kind,
-    ocr: true,
+    shelves: shelves.length, cards: cards.length, by_kind,
+    chunks: cards.reduce((sum,c) => sum + passages(c), 0), bytes: cards.reduce((sum,c) => sum + c.size, 0),
+    last_indexed: Math.max(0, ...shelves.map(s => s.indexed_at ?? 0)) || null,
+    ocr: true, ocr_engine: "apple-vision", visual: embedded.size,
   };
 }
 
 export function libraryState(): LibraryState {
-  return { shelves, stats: stats(), recent: [...cards].sort((a, b) => b.modified - a.modified) };
+  return { shelves: shelfList(), stats: stats(), recent: recent() };
 }
 
 function markTerms(text: string, terms: string[], window = 220): string {
@@ -371,14 +440,26 @@ function markTerms(text: string, terms: string[], window = 220): string {
   return (start > 0 ? "…" : "") + out + (start + window < text.length ? "…" : "");
 }
 
-export function search(query: string, limit = 40): Hit[] {
+/** Words a vision model would associate with each demo photo. */
+const visualTags: Record<string, string> = {
+  whiteboard: "whiteboard notes diagram sketch local first",
+  receipt: "receipt paper shop purchase print",
+  "memory-palace": "book cover reading shelf",
+  bengaluru: "city aerial skyline dusk bengaluru",
+  "retrieval-pipeline": "diagram sketch pipeline flow",
+  portrait: "portrait person face team",
+};
+
+export function search(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): Hit[] {
   const q = query.trim();
   if (!q) return [];
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const scope = cards.filter(c => (shelfId === null || c.shelf_id === shelfId) && (!kind || c.kind === kind));
   const hits: Hit[] = [];
-  for (const c of cards) {
+  for (const c of scope) {
     const title = c.title.toLowerCase();
-    const body = c.excerpt.toLowerCase();
+    const m = JSON.parse(c.meta);
+    const body = [c.excerpt, m.camera, m.lens, m.exposure, m.aperture].filter(Boolean).join(" ").toLowerCase();
     let score = 0;
     for (const t of terms) {
       if (title.includes(t)) score += 5;
@@ -394,12 +475,76 @@ export function search(query: string, limit = 40): Hit[] {
       ext: c.ext,
       kind: c.kind,
       snippet: markTerms(c.excerpt, terms),
-      score: score + Math.random() * 0.4,
+      score,
+      shelf_id: c.shelf_id,
+      shelf_name: shelfName(c.shelf_id),
+    });
+  }
+  // Visual matches: photos whose look fits the query even without the words.
+  for (const c of scope) {
+    if (!embedded.has(c.id) || hits.some((h) => h.card_id === c.id)) continue;
+    const key = Object.keys(visualTags).find((k) => c.path.includes(k));
+    const tags = key ? visualTags[key] : "";
+    const match = terms.filter((t) => tags.includes(t));
+    if (!match.length) continue;
+    hits.push({
+      card_id: c.id,
+      chunk_id: 0,
+      title: c.title,
+      path: c.path,
+      ext: c.ext,
+      kind: c.kind,
+      snippet: `Visually similar · ${match.join(", ")}`,
+      score: 3.5,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
     });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+export function modelStatus(): ModelStatus {
+  return {
+    paddle: true,
+    visual: true,
+    ocr_engine: "apple-vision",
+    engines: ["apple-vision", "paddleocr"],
+    paddle_bytes: 13_712_535,
+    visual_bytes: 155_845_627,
+    embedded_images: embedded.size,
+  };
+}
+
+export function simulateDownload(
+  kind: "ocr" | "visual",
+  onProgress?: (p: DownloadProgress) => void,
+): Promise<void> {
+  const total = kind === "ocr" ? 13_712_535 : 155_845_627;
+  const name = kind === "ocr" ? "paddle-rec-en.onnx" : "clip-vision.onnx";
+  return new Promise((resolve) => {
+    let done = 0;
+    const timer = window.setInterval(() => {
+      done = Math.min(total, done + total / 24);
+      onProgress?.({ file: name, file_index: 0, file_count: kind === "ocr" ? 2 : 3, done, total });
+      if (done >= total) {
+        window.clearInterval(timer);
+        resolve();
+      }
+    }, 70);
+  });
+}
+
+export function simulateVisualIndex(onProgress?: (p: VisualProgress) => void, shelfId: number | null = null): Promise<number> {
+  const pending = cards.filter(c => c.kind === "image" && (shelfId === null || c.shelf_id === shelfId) && !embedded.has(c.id)).map(c => c.id);
+  return new Promise((resolve) => {
+    if (!pending.length) return resolve(0);
+    let done = 0;
+    const timer = window.setInterval(() => {
+      embedded.add(pending[done++]);
+      onProgress?.({ done, total: pending.length });
+      if (done === pending.length) { window.clearInterval(timer); resolve(done); }
+    }, 180);
+  });
 }
 
 const demoImage = (path: string): string => {
@@ -420,51 +565,29 @@ export function imageFor(path: string): string {
 export function detail(id: number): CardDetail | null {
   const card = cards.find((c) => c.id === id);
   if (!card) return null;
-  const passages = card.kind === "image" || card.kind === "media" ? 1 : Math.max(1, Math.ceil(card.size / 900));
-  const filler =
-    card.kind === "image"
-      ? `${card.excerpt}\n\nRecognised with the system OCR engine. The original photo is untouched — this text lives only in the index.`
-      : `${card.excerpt}\n\nThe index keeps this file as ${passages} passages, so a search returns the paragraph that matched rather than the whole document. Original files are never modified.`;
-  return { card, body: filler, chunks: passages };
+  const resolved = card.kind === 'image' ? { ...card, meta: JSON.stringify({ ...JSON.parse(card.meta), visual: embedded.has(id) }) } : card;
+  return { card: resolved, body: card.excerpt, chunks: passages(card) };
 }
 
-export function recent(limit = 40): Card[] {
-  return [...cards].sort((a, b) => b.modified - a.modified).slice(0, limit);
+export function recent(limit = 40, shelfId: number | null = null): Card[] {
+  return cards.filter(c => shelfId === null || c.shelf_id === shelfId).sort((a, b) => b.modified - a.modified).slice(0, limit).map(c => detail(c.id)!.card);
 }
 
-/** Simulates a native index run so the progress UI can be reviewed in a browser. */
-export function simulateIndex(
-  shelfId: number,
-  onProgress: (p: Progress) => void,
-  done: (report: IndexReport) => void,
-): () => void {
-  const total = 86;
-  let seen = 0;
+/** Browser-only example of an incremental scan; never reads local files. */
+export function simulateIndex(shelfId: number, onProgress: (p: Progress) => void, done: (report: IndexReport) => void): () => void {
+  const shelf = shelves.find(s => s.id === shelfId);
+  const entries = cards.filter(c => c.shelf_id === shelfId);
+  const start = Date.now(); let seen = 0; let settled = false;
+  const finish = (cancelled: boolean) => {
+    if (settled) return;
+    settled = true; window.clearInterval(timer);
+    if (!cancelled && shelf) shelf.indexed_at = now();
+    done({ shelf_id: shelfId, indexed: 0, updated: 0, skipped: seen, removed: 0, by_kind: {}, embedded: 0, errors: [], duration_ms: Date.now() - start, cancelled });
+  };
   const timer = window.setInterval(() => {
-    seen = Math.min(total, seen + 3 + Math.floor(Math.random() * 5));
-    onProgress({
-      seen,
-      indexed: seen,
-      skipped: 0,
-      current: shelves.find((s) => s.id === shelfId)?.path + "/documents/file-" + seen + ".pdf",
-    });
-    if (seen >= total) {
-      window.clearInterval(timer);
-      window.setTimeout(() => {
-        onProgress({ seen: total, indexed: total, skipped: 0, current: "" });
-        done({
-          shelf_id: shelfId,
-          indexed: total,
-          updated: 0,
-          skipped: 0,
-          removed: 0,
-          by_kind: { doc: 20, pdf: 12, image: 30, code: 8, sheet: 6, slide: 4, media: 6 },
-          errors: [],
-          duration_ms: 1840,
-          cancelled: false,
-        });
-      }, 250);
-    }
-  }, 90);
-  return () => window.clearInterval(timer);
+    const c = entries[seen];
+    if (c) { seen++; onProgress({ seen, indexed: 0, skipped: seen, current: c.path }); }
+    if (seen >= entries.length) finish(false);
+  }, 260);
+  return () => finish(true);
 }

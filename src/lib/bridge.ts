@@ -6,11 +6,15 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type {
   CardDetail,
+  DownloadProgress,
   Hit,
+  Kind,
   IndexReport,
   LibraryState,
+  ModelStatus,
   Progress,
   Shelf,
+  VisualProgress,
 } from "./types";
 import * as mock from "./mock";
 
@@ -30,21 +34,21 @@ export async function libraryState(): Promise<LibraryState> {
 }
 
 export async function addShelf(name: string, path: string): Promise<Shelf[]> {
-  if (!isDesktop) return mock.libraryState().shelves;
+  if (!isDesktop) return mock.addShelf(name, path);
   return invoke<Shelf[]>("add_shelf", { name, path });
 }
 
 export async function removeShelf(id: number): Promise<Shelf[]> {
-  if (!isDesktop) return mock.libraryState().shelves;
+  if (!isDesktop) return mock.removeShelf(id);
   return invoke<Shelf[]>("remove_shelf", { id });
 }
 
-export async function search(query: string, limit = 40): Promise<Hit[]> {
+export async function search(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): Promise<Hit[]> {
   if (!isDesktop) {
     await new Promise((r) => setTimeout(r, 90));
-    return mock.search(query, limit);
+    return mock.search(query, limit, shelfId, kind);
   }
-  return invoke<Hit[]>("search", { query, limit });
+  return invoke<Hit[]>("search", { query, limit, shelfId, kind });
 }
 
 export async function getCard(id: number): Promise<CardDetail | null> {
@@ -52,9 +56,9 @@ export async function getCard(id: number): Promise<CardDetail | null> {
   return invoke<CardDetail | null>("get_card", { id });
 }
 
-export async function recentCards(limit = 40) {
-  if (!isDesktop) return mock.recent(limit);
-  return invoke<LibraryState["recent"]>("recent_cards", { limit });
+export async function recentCards(limit = 40, shelfId: number | null = null) {
+  if (!isDesktop) return mock.recent(limit, shelfId);
+  return invoke<LibraryState["recent"]>("recent_cards", { limit, shelfId });
 }
 
 export function openPath(path: string): Promise<void> {
@@ -104,6 +108,52 @@ export function runIndex(
     done: invoke<IndexReport>("index_shelf", { id: shelfId }),
     cancel: () => void cancelIndex(),
   };
+}
+
+export async function modelStatus(): Promise<ModelStatus> {
+  if (!isDesktop) return mock.modelStatus();
+  return invoke<ModelStatus>("model_status");
+}
+
+/** Returns an unsubscribe function for download progress. */
+export function onModelsProgress(handler: (p: DownloadProgress) => void): () => void {
+  return listenOnce<DownloadProgress>("models://progress", handler);
+}
+
+export function onVisualProgress(handler: (p: VisualProgress) => void): () => void {
+  return listenOnce<VisualProgress>("visual://progress", handler);
+}
+
+function listenOnce<T>(event: string, handler: (p: T) => void): () => void {
+  if (!isDesktop) return () => {};
+  let unlisten: (() => void) | null = null;
+  let stopped = false;
+  import("@tauri-apps/api/event").then(({ listen }) => {
+    listen<T>(event, (e) => handler(e.payload)).then((fn) => {
+      if (stopped) fn();
+      else unlisten = fn;
+    });
+  });
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
+export async function downloadModels(
+  kind: "ocr" | "visual",
+  onProgress?: (p: DownloadProgress) => void,
+): Promise<void> {
+  if (!isDesktop) return mock.simulateDownload(kind, onProgress);
+  return invoke<void>("download_models", { kind });
+}
+
+export async function visualIndex(
+  onProgress?: (p: VisualProgress) => void,
+  shelfId: number | null = null,
+): Promise<number> {
+  if (!isDesktop) return mock.simulateVisualIndex(onProgress, shelfId);
+  return invoke<number>("visual_index", { shelfId });
 }
 
 export async function pickFolder(): Promise<string | null> {

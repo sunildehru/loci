@@ -10,10 +10,10 @@ describe("sample library", () => {
     expect(summed).toBe(state.stats.cards);
   });
 
-  it("scales kind counts to the full library", () => {
+  it("uses genuine counts for the explorable sample", () => {
     const s = stats();
-    expect(s.by_kind.image).toBeGreaterThan(50);
-    expect(Object.values(s.by_kind).reduce((a, b) => a + b, 0)).toBe(490);
+    expect(s.by_kind.image).toBe(libraryState().recent.filter(c => c.kind === "image").length);
+    expect(Object.values(s.by_kind).reduce((a, b) => a + b, 0)).toBe(libraryState().recent.length);
   });
 });
 
