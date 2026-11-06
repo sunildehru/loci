@@ -1,15 +1,18 @@
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
+import { BRAND } from "../brand";
+import { platform } from "../lib/bridge";
 import { useState } from "react";
 import { bytes } from "../lib/format";
 import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
 
-export type View = "library" | "search" | "settings";
+export type View = "library" | "search" | "workflows" | "settings";
 
 const nav: { id: View; label: string; icon: IconName; hint: string }[] = [
   { id: "library", label: "Library", icon: "library", hint: "" },
-  { id: "search", label: "Search", icon: "search", hint: "⌘F" },
+  { id: "workflows", label: "Workflows", icon: "layers", hint: "" },
+  { id: "search", label: "Search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F" },
 ];
 
 export function Sidebar({
@@ -32,12 +35,13 @@ export function Sidebar({
   const [hover, setHover] = useState<string | null>(null);
 
   return (
+    <MotionConfig reducedMotion="user">
     <aside className="sidebar">
       <div className="sidebar-brand">
         <span className="brand-mark"><Logo size={26} /></span>
         <div className="brand-text">
-          <span className="brand-name">Mnemoteca</span>
-          <span className="brand-tag">A library for your memory</span>
+          <span className="brand-name">{BRAND.name}</span>
+          <span className="brand-tag">{BRAND.tagline}</span>
         </div>
       </div>
 
@@ -47,6 +51,7 @@ export function Sidebar({
           return (
             <button
               key={item.id}
+              aria-current={active ? "page" : undefined}
               className={`nav-item ${active ? "active" : ""}`}
               onClick={() => onView(item.id)}
               onMouseEnter={() => setHover(item.id)}
@@ -98,7 +103,7 @@ export function Sidebar({
             </button>
           ))}
           {shelves.length === 0 && (
-            <p className="shelf-empty">No shelves yet. Point Mnemoteca at a folder.</p>
+            <p className="shelf-empty">No shelves yet. Point {BRAND.name} at a folder.</p>
           )}
         </div>
       </div>
@@ -108,14 +113,6 @@ export function Sidebar({
           <div className="storage-line">
             <span>On this machine</span>
             <span className="storage-value">{stats ? bytes(stats.bytes) : "—"}</span>
-          </div>
-          <div className="storage-track">
-            <motion.div
-              className="storage-fill"
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.min(92, Math.max(6, ((stats?.bytes ?? 0) / 2_000_000_000) * 100))}%` }}
-              transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-            />
           </div>
           <span className="storage-note">
             {stats?.chunks.toLocaleString() ?? 0} passages · {stats?.shelves ?? 0} shelves
@@ -133,5 +130,6 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+    </MotionConfig>
   );
 }

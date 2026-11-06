@@ -11,6 +11,7 @@ import {
   getCard,
   libraryState,
   onFileDrop,
+  recentCards,
   onIndexProgress,
   openPath,
   removeShelf as bridgeRemoveShelf,
@@ -25,6 +26,7 @@ import type {
   CardDetail,
   Hit,
   Kind,
+  IndexReport,
   LibraryState,
   Progress,
 } from "./lib/types";
@@ -32,7 +34,10 @@ import { LibraryView } from "./views/LibraryView";
 import { SearchView } from "./views/SearchView";
 import { SettingsView } from "./views/SettingsView";
 
-const CRUMB: Record<View, string> = { library: "Library", search: "Search", settings: "Settings" };
+import { WorkflowsView } from "./views/WorkflowsView";
+import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
+
+const CRUMB: Record<View, string> = { library: "Library", search: "Search", settings: "Settings", workflows: "Workflows" };
 
 export default function App() {
   const [state, setState] = useState<LibraryState | null>(null);
@@ -55,6 +60,17 @@ export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [indexingShelf, setIndexingShelf] = useState<number | null>(null);
   const toastId = useRef(0);
+  const activeRun = useRef<ReturnType<typeof runIndex> | null>(null);
+  const detailRequest = useRef(0);
+  const [workflowBusy, setWorkflowBusy] = useState(false);
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [shelfCards, setShelfCards] = useState<{id:number;cards:Card[]} | null>(null);
+  const [saved, setSaved] = useState<SavedSearch[]>(() => { try {return decodeSaved(localStorage.getItem(SAVED_KEY));} catch {return [];} });
+  const [visited, setVisited] = useState({workflows:false, settings:false});
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const closeDetail = useCallback(() => { detailRequest.current++; setOpenCard(null); setDetail(null); }, []);
+
 
   const notify = useCallback((title: string, body?: string, tone?: "ok" | "warn") => {
     toastId.current += 1;
@@ -64,7 +80,9 @@ export default function App() {
   const refresh = useCallback(async () => {
     try {
       setState(await libraryState());
+      setLoadFailed(false);
     } catch (e) {
+      setLoadFailed(true);
       notify("Could not read the library", String(e), "warn");
     }
   }, [notify]);
@@ -75,32 +93,43 @@ export default function App() {
 
   useEffect(() => onIndexProgress(setProgress), []);
 
-  // Debounced search.
   useEffect(() => {
-    if (view !== "search") return;
-    const q = query.trim();
-    if (!q) {
-      setHits([]);
-      setSearching(false);
-      return;
-    }
+    if (shelfFilter === null || view !== "library") return;
+    let live = true;
+    recentCards(32, shelfFilter).then(cards => { if (live) setShelfCards({id:shelfFilter, cards}); })
+      .catch(e => { if (live) notify("Could not read this shelf", String(e), "warn"); });
+    return () => { live = false; };
+  }, [shelfFilter, state, view, notify]);
+
+  // Never allow a slow earlier inference to overwrite a newer query or scope.
+  useEffect(() => {
+    let current = true;
+    if (view !== "search" || !query.trim()) { setHits([]); setSearching(false); return; }
     setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
-        const found = await bridgeSearch(q, 60);
-        const filtered = found.filter(
-          (h) => (!kindFilter || h.kind === kindFilter) && (!shelfFilter || h.shelf_id === shelfFilter),
-        );
-        setHits(filtered);
-        setSelected((prev) => (filtered.some((h) => h.card_id === prev) ? prev : filtered[0]?.card_id ?? null));
-      } finally {
-        setSearching(false);
-      }
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [query, kindFilter, shelfFilter, view]);
+        const found = await bridgeSearch(query.trim(), 60, shelfFilter, kindFilter);
+        if (!current) return;
+        setHits(found);
+        setSelected(prev => found.some(h => h.card_id === prev) ? prev : found[0]?.card_id ?? null);
+      } catch (e) {
+        if (current) { setHits([]); notify("Search could not finish", String(e), "warn"); }
+      } finally { if (current) setSearching(false); }
+    }, 140);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [query, kindFilter, shelfFilter, state, view, notify]);
+
+  const saveSearches = (next: SavedSearch[]) => {
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); setSaved(next); }
+    catch { notify("Could not save this search", "Local storage is unavailable.", "warn"); }
+  };
+  const recallSearch = (s: SavedSearch) => {
+    if (s.shelfId !== null && !state?.shelves.some(sh => sh.id === s.shelfId)) { notify("Shelf no longer available", "Remove this saved search or add the folder again.", "warn"); return; }
+    closeDetail(); setQuery(s.query); setKindFilter(s.kind); setShelfFilter(s.shelfId); setFocusRequest(n=>n+1);
+  };
 
   const openById = useCallback(async (id: number, fallback?: Partial<Card>) => {
+    const request = ++detailRequest.current;
     const placeholder: Card = {
       id,
       shelf_id: fallback?.shelf_id ?? 0,
@@ -118,14 +147,15 @@ export default function App() {
     setDetailLoading(true);
     try {
       const d = await getCard(id);
+      if (request !== detailRequest.current) return;
       if (d) {
         setDetail(d);
         setOpenCard(d.card);
-      }
-    } finally {
-      setDetailLoading(false);
-    }
-  }, []);
+      } else { closeDetail(); notify("This file is no longer indexed"); }
+    } catch (e) {
+      if (request === detailRequest.current) { closeDetail(); notify("Could not read file details", String(e), "warn"); }
+    } finally { if (request === detailRequest.current) setDetailLoading(false); }
+  }, [closeDetail, notify]);
 
   const openHit = useCallback(
     (hit: Hit) =>
@@ -140,33 +170,24 @@ export default function App() {
     [openById],
   );
 
-  const startIndex = useCallback(
-    async (shelfId: number) => {
-      if (indexingShelf !== null) return;
-      setIndexingShelf(shelfId);
-      setProgress({ seen: 0, indexed: 0, skipped: 0, current: "" });
-      const run = runIndex(shelfId, setProgress);
-      try {
-        const report = await run.done;
-        await refresh();
-        if (report.cancelled) {
-          notify("Index run stopped", `Kept ${report.indexed} cards from this pass.`);
-        } else {
-          const kinds = Object.keys(report.by_kind).length;
-          notify(
-            `Read ${report.indexed + report.updated} files`,
-            `${kinds} formats · ${(report.duration_ms / 1000).toFixed(1)}s${report.errors.length ? ` · ${report.errors.length} skipped` : ""}`,
-          );
-        }
-      } catch (e) {
-        notify("Indexing failed", String(e), "warn");
-      } finally {
-        setIndexingShelf(null);
-        setProgress(null);
-      }
-    },
-    [indexingShelf, notify, refresh],
-  );
+  // One owner for native and sample scan lifecycles, shared across views.
+  const runShelf = useCallback(async (shelfId: number): Promise<IndexReport> => {
+    if (activeRun.current) throw new Error("Another shelf is being indexed.");
+    const run = runIndex(shelfId, setProgress); activeRun.current = run;
+    setIndexingShelf(shelfId); setProgress({seen:0,indexed:0,skipped:0,current:""});
+    try { const report = await run.done; await refresh(); return report; }
+    finally { activeRun.current = null; setProgress(null); setIndexingShelf(null); }
+  }, [refresh]);
+  const cancelShelf = useCallback(() => activeRun.current?.cancel(), []);
+  const startIndex = useCallback(async (id: number) => {
+    if (workflowBusy || settingsBusy || activeRun.current) { notify("Another operation is running", "Wait for it to finish before starting a new scan."); return; }
+    try {
+      const r = await runShelf(id);
+      const changed = r.indexed + r.updated;
+      notify(r.cancelled ? "Scan stopped" : changed ? `${changed} file${changed === 1 ? "" : "s"} indexed` : r.errors.length ? "Scan finished with warnings" : "Shelf is up to date",
+        `${r.skipped} skipped · ${r.removed} removed · ${(r.duration_ms/1000).toFixed(1)}s${r.embedded ? ` · ${r.embedded} photos embedded` : ""}${r.errors.length ? ` · ${r.errors.length} warnings` : ""}`, r.errors.length ? "warn" : "ok");
+    } catch (e) { notify("Indexing failed", String(e), "warn"); }
+  }, [runShelf, workflowBusy, settingsBusy, notify]);
 
   const addShelf = useCallback(
     async (name: string, path: string) => {
@@ -182,13 +203,13 @@ export default function App() {
   const removeShelf = useCallback(
     async (id: number) => {
       const shelf = state?.shelves.find((s) => s.id === id);
-      await bridgeRemoveShelf(id);
+      try { await bridgeRemoveShelf(id); } catch (e) { notify("Could not remove this shelf", String(e), "warn"); return; }
       if (shelfFilter === id) setShelfFilter(null);
-      if (openCard?.shelf_id === id) setOpenCard(null);
+      if (openCard?.shelf_id === id) closeDetail();
       await refresh();
       notify(`Removed “${shelf?.name ?? "shelf"}”`, "Your files were not touched.");
     },
-    [openCard, refresh, shelfFilter, state, notify],
+    [closeDetail, openCard, refresh, shelfFilter, state, notify],
   );
 
   // Drag a folder onto the window to shelve it.
@@ -206,18 +227,19 @@ export default function App() {
   // Global keyboard: palette, search focus, navigation.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (dialogOpen || e.isComposing) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       } else if (mod && e.key.toLowerCase() === "f") {
         e.preventDefault();
-        setView("search");
+        setPaletteOpen(false); closeDetail(); setView("search"); setFocusRequest(n=>n+1);
       } else if (e.key === "Escape") {
         if (paletteOpen) setPaletteOpen(false);
-        else if (openCard) setOpenCard(null);
+        else if (openCard) closeDetail();
         else if (query) setQuery("");
-      } else if (view === "search" && hits.length && !paletteOpen && document.activeElement?.tagName === "INPUT") {
+      } else if (view === "search" && hits.length && !searching && !openCard && !paletteOpen && document.activeElement?.tagName === "INPUT") {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           const i = hits.findIndex((h) => h.card_id === selected);
@@ -232,11 +254,13 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [paletteOpen, openCard, query, view, hits, selected, openHit]);
+  }, [dialogOpen, closeDetail, paletteOpen, openCard, query, searching, view, hits, selected, openHit]);
 
   const go = (v: View) => {
     setView(v);
-    if (v !== "search") setOpenCard(null);
+    closeDetail();
+    if (v === "search") setFocusRequest(n=>n+1);
+    if (v === "settings" || v === "workflows") setVisited(prev => ({...prev, [v]: true}));
   };
 
   const activeShelf = state?.shelves.find((s) => s.id === shelfFilter) ?? null;
@@ -262,32 +286,20 @@ export default function App() {
 
           <main className={`main ${openCard ? "has-inspector" : ""}`}>
             {indexingShelf !== null && (
-              <div className="index-strip">
-                <motion.span
-                  className="index-bar"
-                  animate={{ width: progress && progress.seen > 0 ? `${Math.min(96, 8 + progress.seen / 2)}%` : "18%" }}
-                  transition={{ type: "tween", duration: 0.4 }}
-                />
-                <span className="index-text">
-                  Reading shelf… {progress?.indexed ?? 0} files
-                  <span className="index-file mono">{progress?.current ? basename(progress.current) : ""}</span>
-                </span>
+              <div className="run-banner" role="status">
+                <span className="dot pulse"/> Reading shelf · {progress?.seen ?? 0} checked
+                <span className="mono">{progress?.current ? basename(progress.current) : "Starting…"}</span>
+                <button onClick={cancelShelf}>Stop scan</button>
               </div>
             )}
-
+            {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>Library unavailable · Retry</button>}
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={view}
-                className="view-wrap"
-                variants={viewVariants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-              >
+              {(view === "library" || view === "search") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (
                   <LibraryView
                     state={state}
-                    loading={!state}
+                    loading={!state && !loadFailed}
+                    shelfRecent={shelfCards?.id === shelfFilter ? shelfCards.cards : null}
                     activeShelf={shelfFilter}
                     indexingShelf={indexingShelf}
                     onOpenCard={(c) => openById(c.id, c)}
@@ -300,6 +312,14 @@ export default function App() {
                 {view === "search" && (
                   <SearchView
                     query={query}
+                    focusRequest={focusRequest}
+                    saved={saved}
+                    shelfId={shelfFilter}
+                    shelves={state?.shelves ?? []}
+                    onRecall={recallSearch}
+                    onShelf={setShelfFilter}
+                    onSave={s => saveSearches(toggleSaved(saved, s))}
+                    onForget={s => saveSearches(saved.filter(x => searchKey(x) !== searchKey(s)))}
                     onQuery={setQuery}
                     hits={hits}
                     searching={searching}
@@ -312,25 +332,25 @@ export default function App() {
                     onOpen={openHit}
                   />
                 )}
-                {view === "settings" && (
-                  <SettingsView
-                    stats={state?.stats ?? null}
-                    shelves={state?.shelves ?? []}
-                    onAddShelf={() => setDialogOpen(true)}
-                    onRemoveShelf={removeShelf}
-                    onIndexShelf={startIndex}
-                    indexingShelf={indexingShelf}
-                  />
-                )}
-              </motion.div>
+              </motion.div>}
             </AnimatePresence>
+            {visited.workflows && <div className="view-wrap" hidden={view !== "workflows"}>
+              <WorkflowsView state={state} active={view === "workflows"} progress={progress} externalBusy={settingsBusy}
+                onRefresh={refresh} onOpenCard={openById} onSettings={() => go("settings")} indexingShelf={indexingShelf}
+                onRunShelf={runShelf} onCancelShelf={cancelShelf} onBusyChange={setWorkflowBusy} />
+            </div>}
+            {visited.settings && <div className="view-wrap" hidden={view !== "settings"}>
+              <SettingsView stats={state?.stats ?? null} shelves={state?.shelves ?? []} onAddShelf={() => setDialogOpen(true)}
+                onRemoveShelf={removeShelf} onIndexShelf={startIndex} indexingShelf={indexingShelf}
+                active={view === "settings"} externalBusy={workflowBusy} onBusyChange={setSettingsBusy} onRefresh={refresh} />
+            </div>}
           </main>
 
           <Inspector
             card={openCard}
             detail={detail}
             loading={detailLoading}
-            onClose={() => setOpenCard(null)}
+            onClose={closeDetail}
             onOpen={(c) => openPath(c.path).catch(() => notify("Could not open that file", c.path, "warn"))}
             onReveal={(c) => revealPath(c.path).catch(() => notify("Could not reveal that file", c.path, "warn"))}
           />
