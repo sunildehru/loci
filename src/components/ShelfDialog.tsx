@@ -1,7 +1,8 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useFocusTrap } from "../lib/useFocusTrap";
-import { pickFolder } from "../lib/bridge";
+import { BRAND } from "../brand";
+import { isDesktop, platform, pickFolder } from "../lib/bridge";
 import { Icon } from "./Icons";
 
 export function ShelfDialog({
@@ -32,7 +33,9 @@ export function ShelfDialog({
   }, [open]);
 
   const browse = async () => {
-    const picked = await pickFolder();
+    setError(null);
+    let picked: string | null;
+    try { picked = await pickFolder(); } catch (e) { setError(String(e)); return; }
     if (picked) {
       setPath(picked);
       if (!name) {
@@ -45,13 +48,14 @@ export function ShelfDialog({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !busy) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, busy]);
 
   const submit = async () => {
+    if (busy) return;
     if (!name.trim() || !path.trim()) {
       setError("A shelf needs a name and a folder.");
       return;
@@ -68,7 +72,7 @@ export function ShelfDialog({
   };
 
   return (
-    <AnimatePresence>
+    <MotionConfig reducedMotion="user"><AnimatePresence>
       {open && (
         <motion.div
           className="palette-scrim"
@@ -76,25 +80,27 @@ export function ShelfDialog({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          onMouseDown={onClose}
+          onMouseDown={() => !busy && onClose()}
         >
           <motion.div
             ref={panel}
             className="dialog"
             role="dialog"
             aria-modal="true"
+            aria-labelledby="shelf-dialog-title"
             initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 6 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
             onMouseDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); void submit(); } }}
           >
             <div className="dialog-head">
               <div>
-                <h2>Add a shelf</h2>
-                <p>A folder Mnemoteca can read. Everything inside becomes searchable.</p>
+                <h2 id="shelf-dialog-title">Add a shelf</h2>
+                <p>{isDesktop ? `A folder ${BRAND.name} can read. Everything inside becomes searchable.` : "Sample library preview. Local folders can be added in the desktop app."}</p>
               </div>
-              <button className="icon-btn" onClick={onClose} aria-label="Close">
+              <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Close">
                 <Icon name="close" size={16} />
               </button>
             </div>
@@ -116,10 +122,10 @@ export function ShelfDialog({
                 <input
                   value={path}
                   onChange={(e) => setPath(e.target.value)}
-                  placeholder="/Users/you/Research"
+                  placeholder={platform() === "windows" ? "C:\\Users\\you\\Research" : platform() === "mac" ? "/Users/you/Research" : "/home/you/Research"}
                   spellCheck={false}
                 />
-                <button className="btn ghost" onClick={browse} type="button">
+                <button className="btn ghost" onClick={browse} type="button" disabled={busy || !isDesktop} title={!isDesktop ? "Folder browsing is available in the desktop app" : undefined}>
                   <Icon name="folder" size={14} /> Browse
                 </button>
               </div>
@@ -130,10 +136,10 @@ export function ShelfDialog({
               <span>Read-only. Files are indexed in place and never moved or modified.</span>
             </div>
 
-            {error && <div className="dialog-error">{error}</div>}
+            {error && <div className="dialog-error" role="alert">{error}</div>}
 
             <div className="dialog-foot">
-              <button className="btn ghost" onClick={onClose}>Cancel</button>
+              <button className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
               <button className="btn primary" onClick={submit} disabled={busy}>
                 {busy ? <span className="spinner" /> : <Icon name="plus" size={15} />}
                 {busy ? "Adding…" : "Add shelf"}
@@ -142,6 +148,6 @@ export function ShelfDialog({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence></MotionConfig>
   );
 }

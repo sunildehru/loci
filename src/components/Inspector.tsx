@@ -1,9 +1,10 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { imageSrc } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
+import { cameraDate } from "../lib/story";
 import { inspector } from "../lib/motion";
-import { KIND_LABEL, parseMeta, type Card, type CardDetail } from "../lib/types";
+import { ENGINE_LABEL, KIND_LABEL, parseMeta, type Card, type CardDetail } from "../lib/types";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
 
@@ -38,11 +39,12 @@ export function Inspector({
     }
   };
 
-  const body = detail?.body ?? card?.excerpt ?? "";
+  const currentDetail = detail?.card.id === card?.id ? detail : null;
+  const body = currentDetail?.body ?? card?.excerpt ?? "";
   const paragraphs = body.split(/\n\n+/).filter(Boolean).slice(0, 12);
 
   return (
-    <AnimatePresence>
+    <MotionConfig reducedMotion="user"><AnimatePresence>
       {card && (
         <motion.aside
           className="inspector"
@@ -72,7 +74,7 @@ export function Inspector({
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               >
                 <img src={imageSrc(card.path)} alt={card.title} draggable={false} />
-                {meta.width && (
+                {meta.width && meta.height && (
                   <span className="photo-badge">{meta.width} × {meta.height}</span>
                 )}
               </motion.div>
@@ -90,16 +92,75 @@ export function Inspector({
               <span className="chip">{bytes(card.size)}</span>
               <span className="chip">{relative(card.modified)}</span>
               {meta.pages ? <span className="chip">{meta.pages} pages</span> : null}
-              {meta.ocr ? <span className="chip chip-accent">OCR</span> : null}
-              {meta.scanned ? <span className="chip chip-warn">No text layer</span> : null}
+              {meta.ocr ? (
+                <span className="chip chip-accent">
+                  OCR{meta.ocr_engine ? ` · ${ENGINE_LABEL[meta.ocr_engine] ?? meta.ocr_engine}` : ""}
+                </span>
+              ) : null}
+              {meta.visual ? <span className="chip chip-visual">Visual index</span> : null}
+              {meta.scanned && card.kind !== "image" ? <span className="chip chip-warn">No text layer</span> : null}
               {meta.author ? <span className="chip">{meta.author}</span> : null}
               {meta.entries ? <span className="chip">{meta.entries} entries</span> : null}
             </div>
 
-            <div className="inspector-section">
+            {card.kind === "image" && (meta.camera || meta.lens || meta.aperture || meta.exposure || meta.iso || meta.focal || meta.taken_at || meta.gps || meta.width || meta.height) && (
+              <div className="exif-card">
+                <div className="exif-head">
+                  <span className="exif-title">Photograph</span>
+                  {meta.taken_at && (
+                    <span className="exif-date">
+                      {cameraDate(meta.taken_at)}
+                    </span>
+                  )}
+                </div>
+                <dl className="exif-grid">
+                  {meta.camera && (
+                    <>
+                      <dt>Camera</dt>
+                      <dd>{meta.camera}</dd>
+                    </>
+                  )}
+                  {meta.lens && (
+                    <>
+                      <dt>Lens</dt>
+                      <dd>{meta.lens}</dd>
+                    </>
+                  )}
+                  {(meta.aperture || meta.exposure) && (
+                    <>
+                      <dt>Exposure</dt>
+                      <dd>{[meta.aperture, meta.exposure].filter(Boolean).join(" · ")}</dd>
+                    </>
+                  )}
+                  {(meta.iso || meta.focal) && (
+                    <>
+                      <dt>Settings</dt>
+                      <dd>{[meta.focal, meta.iso ? `ISO ${meta.iso}` : null].filter(Boolean).join(" · ")}</dd>
+                    </>
+                  )}
+                  {meta.gps && (
+                    <>
+                      <dt>Location</dt>
+                      <dd className="exif-gps">
+                        <Icon name="pin" size={12} />
+                        {meta.gps.lat.toFixed(3)}, {meta.gps.lon.toFixed(3)}
+                      </dd>
+                    </>
+                  )}
+                  {(meta.width || meta.height) && (
+                    <>
+                      <dt>Dimensions</dt>
+                      <dd>{meta.width ?? "—"} × {meta.height ?? "—"}</dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+            )}
+
+            {(card.kind !== "image" || meta.ocr) && <div className="inspector-section">
               <div className="inspector-label">
                 <span>{card.kind === "image" ? "Extracted text" : "Text"}</span>
-                <span className="inspector-meta">{detail ? `${detail.chunks} passage${detail.chunks === 1 ? "" : "s"}` : "—"}</span>
+                <span className="inspector-meta">{currentDetail ? `${currentDetail.chunks} passage${currentDetail.chunks === 1 ? "" : "s"}` : "—"}</span>
               </div>
               {loading ? (
                 <div className="skeleton-stack">
@@ -110,12 +171,14 @@ export function Inspector({
                 </div>
               ) : (
                 <div className="inspector-body">
+                  {paragraphs.length === 0 && <p className="inspector-empty">No readable text was extracted from this file. Open the original to view its contents.</p>}
                   {paragraphs.map((p, i) => (
                     <p key={i}>{p}</p>
                   ))}
                 </div>
               )}
-            </div>
+            </div>}
+            {card.kind === "image" && !meta.ocr && <p className="inspector-image-note">{meta.visual ? "Indexed by appearance. This photograph has no extracted text." : "No text was extracted from this image."}</p>}
           </div>
 
           <div className="inspector-foot">
@@ -128,6 +191,6 @@ export function Inspector({
           </div>
         </motion.aside>
       )}
-    </AnimatePresence>
+    </AnimatePresence></MotionConfig>
   );
 }

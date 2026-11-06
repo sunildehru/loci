@@ -1,5 +1,6 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BRAND } from "../brand";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { palette } from "../lib/motion";
 import type { Card, Shelf } from "../lib/types";
@@ -56,6 +57,7 @@ export function CommandPalette({
     const base: Action[] = [
       { id: "go-library", group: "Go to", label: "Library", icon: "library", run: () => onView("library") },
       { id: "go-search", group: "Go to", label: "Search your library", icon: "search", run: () => onView("search") },
+      { id: "go-workflows", group: "Go to", label: "Workflows", sub: "Local routines and saved searches", icon: "layers", run: () => onView("workflows") },
       { id: "go-settings", group: "Go to", label: "Settings", icon: "settings", run: () => onView("settings") },
       { id: "add-shelf", group: "Go to", label: "Add a shelf…", icon: "plus", run: onAddShelf },
     ];
@@ -96,7 +98,7 @@ export function CommandPalette({
         onClose();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setIndex((i) => Math.min(actions.length - 1, i + 1));
+        setIndex((i) => Math.max(0, Math.min(actions.length - 1, i + 1)));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setIndex((i) => Math.max(0, i - 1));
@@ -120,7 +122,7 @@ export function CommandPalette({
   let lastGroup = "";
 
   return (
-    <AnimatePresence>
+    <MotionConfig reducedMotion="user"><AnimatePresence>
       {open && (
         <motion.div
           className="palette-scrim"
@@ -135,6 +137,7 @@ export function CommandPalette({
             className="palette"
             role="dialog"
             aria-modal="true"
+            aria-label="Command palette"
             variants={palette}
             initial="initial"
             animate="animate"
@@ -147,6 +150,7 @@ export function CommandPalette({
                 ref={input}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search commands, shelves and files"
                 placeholder="Search files, shelves, or jump somewhere…"
                 spellCheck={false}
               />
@@ -191,11 +195,11 @@ export function CommandPalette({
             <div className="palette-foot">
               <span><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate</span>
               <span><Kbd>↵</Kbd> open</span>
-              <span className="palette-brand"><Icon name="sparkle" size={12} /> Mnemoteca</span>
+              <span className="palette-brand"><Icon name="sparkle" size={12} /> {BRAND.name}</span>
             </div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence></MotionConfig>
   );
 }
