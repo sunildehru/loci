@@ -1,7 +1,7 @@
 {
   "name": "mnemoteca",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Mnemoteca \u2014 a library for your memory. Local-first desktop search for everything you have read, saved, written and coded.",
   "scripts": {

@@ -2,8 +2,8 @@
 export const BRAND = {
   name: "Mnemoteca",
   tagline: "A library for your memory",
-  version: "0.2.0",
-  user: "Sunil Dehru",
+  version: "0.3.0",
+  demoUser: "Sunil Dehru",
   origin: "mnēmē (memory) + thēkē (repository) — Greek",
   positioning:
     "The private library for everything you have read, saved, written and photographed. Every file, every format, on your machine.",

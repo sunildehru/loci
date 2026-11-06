@@ -1,35 +1,52 @@
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
+import "../room.css";
 import { BRAND, GREETING } from "../brand";
 import { CountUp } from "../components/Bits";
 import { EmptyState } from "../components/Feedback";
 import { Icon } from "../components/Icons";
 import { KindIcon } from "../components/KindIcon";
-import { bytes, compact, homeShort, relative } from "../lib/format";
+import { imageSrc, isDesktop } from "../lib/bridge";
+import { bytes, homeShort, relative } from "../lib/format";
+import { cameraDate, dailyMemory, modifiedNewest, shelfShare } from "../lib/story";
 import { listStagger, rowIn } from "../lib/motion";
 import {
+  ENGINE_LABEL,
   KIND_LABEL,
-  KINDS,
+  parseMeta,
   type Card,
   type LibraryState,
   type Shelf,
 } from "../lib/types";
 
-const kindColor: Record<string, string> = {
-  doc: "#A9824B",
-  code: "#4A6B8A",
-  pdf: "#7A2E2E",
-  image: "#5B7A5E",
-  sheet: "#5E6B4A",
-  slide: "#A45A3A",
-  media: "#6B5B8A",
-  archive: "#8A8578",
-  file: "#6B6F76",
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+
+const dayLabel = (ts: number): string => {
+  const d = new Date(ts * 1000);
+  const today = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(today) - startOf(d)) / 86400000);
+  if (diff <= 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
+  return d.toLocaleDateString(undefined, { month: "long", day: "numeric" });
 };
+
+const initials = (title: string): string =>
+  title
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+
+const clock = (ts: number): string =>
+  new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 export function LibraryView({
   state,
   loading,
   activeShelf,
+  shelfRecent,
   indexingShelf,
   onOpenCard,
   onAddShelf,
@@ -40,6 +57,7 @@ export function LibraryView({
   state: LibraryState | null;
   loading: boolean;
   activeShelf: number | null;
+  shelfRecent?: Card[] | null;
   indexingShelf: number | null;
   onOpenCard: (c: Card) => void;
   onAddShelf: () => void;
@@ -49,248 +67,403 @@ export function LibraryView({
 }) {
   const now = new Date();
   const shelf = state?.shelves.find((s) => s.id === activeShelf) ?? null;
-  const recent = (state?.recent ?? []).filter((c) => !shelf || c.shelf_id === shelf.id).slice(0, 8);
   const stats = state?.stats;
+  const allRecent = state?.recent ?? [];
+  const source = activeShelf !== null && shelfRecent != null ? shelfRecent : allRecent;
+  const recent = modifiedNewest(source.filter((c) => activeShelf === null || c.shelf_id === activeShelf));
+  const lead = dailyMemory(recent, now);
+  const timeline = recent.filter((c) => c.id !== lead?.id).slice(0, 8);
+  const totalFiles = (state?.shelves ?? []).reduce((sum, s) => sum + s.cards, 0);
 
-  const total = stats ? KINDS.reduce((n, k) => n + (stats.by_kind[k] ?? 0), 0) : 0;
+  const groups: { label: string; items: Card[] }[] = [];
+  for (const c of timeline) {
+    const label = dayLabel(c.modified);
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(c);
+    else groups.push({ label, items: [c] });
+  }
+
+  const latest = stats?.last_indexed ? relative(stats.last_indexed) : "never";
 
   return (
-    <div className="view">
-      <header className="page-head">
-        <div>
-          <motion.div className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            {now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-          </motion.div>
-          <motion.h1
-            initial={{ opacity: 0, y: 8 }}
+    <MotionConfig reducedMotion="user">
+    <div className="view story">
+      <header className="masthead">
+        <div className="masthead-top">
+          <motion.span
+            className="eyebrow masthead-date"
+            initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.35 }}
           >
-            {shelf ? shelf.name : `${GREETING(now.getHours())}, ${BRAND.user}.`}
-          </motion.h1>
-          <motion.p className="lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.08 }}>
-            {shelf ? (
-              <>
-                {shelf.cards} files in <span className="mono">{homeShort(shelf.path)}</span>
-                {shelf.indexed_at ? ` · indexed ${relative(shelf.indexed_at)}` : " · not indexed yet"}
-              </>
-            ) : stats ? (
-              <>
-                {stats.cards.toLocaleString()} files across {stats.shelves} shelves · indexed{" "}
-                {relative(stats.last_indexed)}
-              </>
-            ) : (
-              "Reading your library…"
+            {now.toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </motion.span>
+          <div className="page-actions">
+            {shelf && (
+              <button className="btn ghost" onClick={onClearShelf}>
+                <Icon name="close" size={14} /> All shelves
+              </button>
             )}
-          </motion.p>
-        </div>
-        <div className="page-actions">
-          {shelf && (
-            <button className="btn ghost" onClick={onClearShelf}>
-              <Icon name="close" size={14} /> All shelves
+            <button className="btn primary" onClick={onAddShelf}>
+              <Icon name="plus" size={15} /> Add a shelf
             </button>
-          )}
-          <button className="btn primary" onClick={onAddShelf}>
-            <Icon name="plus" size={15} /> Add a shelf
-          </button>
+          </div>
         </div>
+
+        <motion.h1
+          className="masthead-title"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {shelf ? (
+            <>
+              {shelf.name}
+              <span className="masthead-period">.</span>
+            </>
+          ) : (
+            <>
+              {GREETING(now.getHours())}{isDesktop ? "." : <>, <em>{BRAND.demoUser}.</em></>}
+            </>
+          )}
+        </motion.h1>
+
+        <motion.p
+          className="masthead-lede"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.08, duration: 0.4 }}
+        >
+          {shelf ? (
+            <>
+              {shelf.cards.toLocaleString()} files in <span className="mono">{homeShort(shelf.path)}</span>.
+              {shelf.indexed_at ? ` Last read ${relative(shelf.indexed_at)}.` : " Waiting for its first pass."}
+            </>
+          ) : stats ? (
+            <>
+              You keep {stats.cards.toLocaleString()} files across {stats.shelves}{" "}
+              {stats.shelves === 1 ? "shelf" : "shelves"}.{" "}
+              {lead ? `Most recently modified ${relative(recent[0].modified)}.` : "Nothing here yet."}
+            </>
+          ) : (
+            "Opening the reading room…"
+          )}
+        </motion.p>
+
+        <motion.div
+          className="masthead-rule"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          style={{ originX: 0 }}
+        />
+        <motion.div
+          className="masthead-meta"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.2 }}
+        >
+          <span>{stats ? `${stats.chunks.toLocaleString()} passages` : "—"}</span>
+          <span className="rule-dot" />
+          <span>{bytes(stats?.bytes ?? 0)} on disk</span>
+          <span className="rule-dot" />
+          <span>Indexed {latest}</span>
+        </motion.div>
       </header>
 
-      <motion.section
-        className="stats"
-        initial="initial"
-        animate="animate"
-        variants={listStagger}
-      >
-        {[
-          { label: "Files", value: shelf ? shelf.cards : stats?.cards ?? 0, note: "on the shelves" },
-          { label: "Passages", value: stats?.chunks ?? 0, note: "searchable chunks" },
-          { label: "Shelves", value: stats?.shelves ?? 0, note: "folders watched" },
-          { label: "On disk", value: null, text: bytes(stats?.bytes ?? 0), note: "never uploaded" },
-        ].map((s, i) => (
-          <motion.div className="stat" key={s.label} variants={rowIn}>
-            <span className="stat-label">{s.label}</span>
-            <span className="stat-value">
-              {s.value === null ? s.text : <CountUp value={s.value} duration={700 + i * 120} />}
-            </span>
-            <span className="stat-note">{s.note}</span>
-          </motion.div>
-        ))}
-      </motion.section>
+      {loading ? (
+        <LeadSkeleton />
+      ) : lead ? (
+        <LeadStory card={lead} onOpen={() => onOpenCard(lead)} />
+      ) : (
+        <EmptyState
+          title="The shelves are waiting"
+          body={`Point ${BRAND.name} at any folder. Documents, photos, slides, code, archives — everything inside becomes searchable.`}
+          action={
+            <button className="btn primary" onClick={onAddShelf}>
+              <Icon name="plus" size={15} /> Add a shelf
+            </button>
+          }
+        />
+      )}
 
-      <motion.section
-        className="panel distribution"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="panel-head">
-          <h2>The shape of your library</h2>
-          <span className="panel-note">{compact(total)} indexed files</span>
-        </div>
-        <div className="dist-bar" role="img" aria-label="Files by type">
-          {total > 0 &&
-            KINDS.filter((k) => (stats?.by_kind[k] ?? 0) > 0).map((k) => (
-              <motion.span
-                key={k}
-                className="dist-seg"
-                style={{ background: kindColor[k] }}
-                initial={{ width: 0 }}
-                animate={{ width: `${((stats!.by_kind[k] ?? 0) / total) * 100}%` }}
-                transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                title={`${KIND_LABEL[k]}: ${stats!.by_kind[k]}`}
+      {(state?.shelves.length ?? 0) > 0 && (
+        <section className="chapters-section">
+          <div className="story-label">
+            <span>Chapters</span>
+            <span className="story-label-note">
+              {shelf ? "Your other shelves" : "The folders you keep"}
+            </span>
+            <button className="story-label-action" onClick={onAddShelf}>
+              <Icon name="plus" size={12} /> New chapter
+            </button>
+          </div>
+          <div className="chapters">
+            {(state?.shelves ?? []).map((s, i) => (
+              <ChapterCard
+                key={s.id}
+                shelf={s}
+                index={i}
+                totalFiles={totalFiles}
+                active={s.id === activeShelf}
+                indexing={s.id === indexingShelf}
+                thumbs={allRecent.filter((c) => c.shelf_id === s.id).slice(0, 3)}
+                onFilter={() => onFilter(s.id)}
+                onIndex={() => onIndexShelf(s.id)}
               />
             ))}
-        </div>
-        <div className="dist-legend">
-          {KINDS.filter((k) => (stats?.by_kind[k] ?? 0) > 0).map((k) => (
-            <span className="legend-item" key={k}>
-              <span className="legend-dot" style={{ background: kindColor[k] }} />
-              {KIND_LABEL[k]}
-              <span className="legend-count">{stats!.by_kind[k]}</span>
-            </span>
-          ))}
-        </div>
-      </motion.section>
+          </div>
+        </section>
+      )}
 
-      <section className="block">
-        <div className="block-head">
-          <h2>Shelves</h2>
-          <span className="block-note">{shelf ? "Filtered" : "Click a shelf to filter"}</span>
-        </div>
-        <div className="shelf-grid">
-          {(state?.shelves ?? []).map((s, i) => (
-            <ShelfCard
-              key={s.id}
-              shelf={s}
-              index={i}
-              active={s.id === activeShelf}
-              indexing={s.id === indexingShelf}
-              onFilter={() => onFilter(s.id)}
-              onIndex={() => onIndexShelf(s.id)}
-            />
-          ))}
-          <motion.button
-            className="shelf-card add"
-            onClick={onAddShelf}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 + (state?.shelves.length ?? 0) * 0.05 }}
-          >
-            <span className="add-icon"><Icon name="plus" size={18} /></span>
-            <span className="add-title">Add a shelf</span>
-            <span className="add-note">Point at any folder</span>
-          </motion.button>
-        </div>
-      </section>
-
-      <section className="block">
-        <div className="block-head">
-          <h2>Recently added</h2>
-          <span className="block-note">{recent.length} of {shelf ? shelf.cards : stats?.cards ?? 0}</span>
-        </div>
-        {loading ? (
-          <div className="recent-list">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div className="recent-row" key={i}>
-                <div className="skeleton" style={{ width: 34, height: 34, borderRadius: 9 }} />
-                <div className="skeleton-stack" style={{ flex: 1 }}>
-                  <div className="skeleton" style={{ width: "38%" }} />
-                  <div className="skeleton" style={{ width: "58%", height: 8 }} />
-                </div>
+      {timeline.length > 0 && (
+        <section className="timeline-section">
+          <div className="story-label">
+            <span>Recently modified</span>
+            <span className="story-label-note">File modification dates · {timeline.length} entries</span>
+          </div>
+          <div className="timeline">
+            {groups.map((g, gi) => (
+              <div className="timeline-group" key={`${g.label}-${gi}`}>
+                <motion.div
+                  className="timeline-day"
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.05 * gi }}
+                >
+                  <span>{g.label}</span>
+                  <span className="timeline-count">{g.items.length}</span>
+                </motion.div>
+                <motion.div className="timeline-items" initial="initial" animate="animate" variants={listStagger}>
+                  {g.items.map((c) => (
+                    <motion.button
+                      key={c.id}
+                      className="timeline-row"
+                      variants={rowIn}
+                      onClick={() => onOpenCard(c)}
+                      whileHover={{ x: 3 }}
+                      transition={{ duration: 0.18 }}
+                    >
+                      <span className="timeline-time mono">{clock(c.modified)}</span>
+                      <span className="timeline-thumb">
+                        <KindIcon kind={c.kind} path={c.path} size={38} thumb />
+                      </span>
+                      <span className="timeline-text">
+                        <span className="timeline-title">{c.title}</span>
+                        <span className="timeline-sub">
+                          {KIND_LABEL[c.kind]} <span className="dot-sep">·</span> {homeShort(c.path)}
+                        </span>
+                      </span>
+                      <span className="timeline-size mono">{bytes(c.size)}</span>
+                      <Icon name="chevron-right" size={13} />
+                    </motion.button>
+                  ))}
+                </motion.div>
               </div>
             ))}
           </div>
-        ) : recent.length === 0 ? (
-          <EmptyState
-            title="Nothing on this shelf yet"
-            body="Add a folder and Mnemoteca will read every file inside — documents, photos, slides, code."
-            action={<button className="btn primary" onClick={onAddShelf}><Icon name="plus" size={15} /> Add a shelf</button>}
-          />
-        ) : (
-          <motion.div className="recent-list" initial="initial" animate="animate" variants={listStagger}>
-            {recent.map((c) => (
-              <motion.button
-                key={c.id}
-                className="recent-row"
-                variants={rowIn}
-                onClick={() => onOpenCard(c)}
-                whileHover={{ x: 2 }}
-                transition={{ duration: 0.18 }}
-              >
-                <KindIcon kind={c.kind} path={c.path} size={34} thumb />
-                <span className="recent-text">
-                  <span className="recent-title">{c.title}</span>
-                  <span className="recent-sub">{homeShort(c.path)}</span>
-                </span>
-                <span className="recent-kind">{KIND_LABEL[c.kind]}</span>
-                <span className="recent-size">{bytes(c.size)}</span>
-                <span className="recent-time">{relative(c.modified)}</span>
-              </motion.button>
-            ))}
-          </motion.div>
-        )}
-      </section>
+        </section>
+      )}
+
+      {stats && (
+        <footer className="ledger">
+          {[
+            { label: "Files", value: <CountUp value={stats.cards} /> },
+            { label: "Passages", value: <CountUp value={stats.chunks} /> },
+            { label: "On disk", value: bytes(stats.bytes) },
+            {
+              label: "Recognizer",
+              value: stats.ocr_engine ? ENGINE_LABEL[stats.ocr_engine] ?? stats.ocr_engine : "Not installed",
+            },
+            { label: "Photos by look", value: <CountUp value={stats.visual} /> },
+          ].map((item, i) => (
+            <motion.div
+              className="ledger-item"
+              key={item.label}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 + i * 0.05 }}
+            >
+              <span className={`ledger-value ${i === 3 ? "ledger-text" : ""}`}>{item.value}</span>
+              <span className="ledger-label">{item.label}</span>
+            </motion.div>
+          ))}
+        </footer>
+      )}
     </div>
+    </MotionConfig>
   );
 }
 
-function ShelfCard({
+function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
+  const meta = parseMeta(card);
+  const isPhoto = card.kind === "image";
+  const hasExcerpt = Boolean(card.excerpt.trim());
+  const details = [
+    meta.camera,
+    meta.lens,
+    meta.focal,
+    meta.aperture,
+    meta.exposure,
+    meta.iso ? `ISO ${meta.iso}` : null,
+  ].filter(Boolean) as string[];
+
+  return (
+    <motion.section
+      className="lead"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
+    >
+      <button className="lead-frame" onClick={onOpen} aria-label={`Open ${card.title}`}>
+        {isPhoto ? (
+          <img src={imageSrc(card.path)} alt={card.title} draggable={false} />
+        ) : (
+          <span className="lead-typographic">
+            <span className="lead-kicker">{KIND_LABEL[card.kind]}</span>
+            <span className="lead-document-mark"><KindIcon kind={card.kind} path={card.path} size={42} /></span>
+            <span className="lead-lines">{card.title}</span>
+            <span className="lead-document-note">A page from your library</span>
+          </span>
+        )}
+        {isPhoto && meta.taken_at && <span className="lead-photo-note"><span>From the camera roll</span><strong>{cameraDate(meta.taken_at)}</strong></span>}
+        <span className="lead-caption">
+          <KindIcon kind={card.kind} path={card.path} size={16} />
+          <span>{card.ext.toUpperCase()}</span>
+          <span className="rule-dot" />
+          <span>Modified {relative(card.modified)}</span>
+        </span>
+      </button>
+
+      <div className="lead-copy">
+        <span className="story-label lead-label">
+          <span>Memory of the day</span>
+        </span>
+        <h2 className="lead-title">{card.title}</h2>
+        <p className="lead-excerpt">{hasExcerpt ? card.excerpt : isPhoto ? "A photograph from your own shelves. Open it to explore its details, or find it again by what it shows." : "Open this file to explore its contents and indexed passages."}</p>
+        {(details.length > 0 || meta.gps) && (
+          <div className="lead-details">
+            {details.map((d) => (
+              <span className="lead-detail" key={d}>
+                {d}
+              </span>
+            ))}
+            {meta.gps && (
+              <span className="lead-detail">
+                <Icon name="pin" size={11} /> {meta.gps.lat.toFixed(2)}, {meta.gps.lon.toFixed(2)}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="lead-foot">
+          <button className="btn primary" onClick={onOpen}>
+            {isPhoto ? "Explore photograph" : "Read it"} <Icon name="arrow-right" size={14} />
+          </button>
+          <span className="lead-path mono">{homeShort(card.path)}</span>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+function ChapterCard({
   shelf,
   index,
+  totalFiles,
   active,
   indexing,
+  thumbs,
   onFilter,
   onIndex,
 }: {
   shelf: Shelf;
   index: number;
+  totalFiles: number;
   active: boolean;
   indexing: boolean;
+  thumbs: Card[];
   onFilter: () => void;
   onIndex: () => void;
 }) {
+  const main = thumbs[0] ?? null;
   return (
     <motion.div
-      className={`shelf-card ${active ? "active" : ""}`}
-      onClick={onFilter}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onFilter()}
-      initial={{ opacity: 0, y: 12 }}
+      className={`chapter ${active ? "active" : ""}`}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.05 + index * 0.06, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ delay: 0.08 + index * 0.05, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ y: -3 }}
     >
-      <div className="shelf-top">
-        <span className="shelf-icon"><Icon name="folder" size={18} /></span>
-        <span className="shelf-card-name">{shelf.name}</span>
-        {indexing ? <span className="dot pulse bronze" /> : null}
+      <button className="chapter-open" onClick={onFilter} aria-pressed={active} aria-label={`Open ${shelf.name} shelf`} />
+      <div className="chapter-mosaic" aria-hidden="true">
+        <span className="mosaic-back b1" />
+        <span className="mosaic-back b2" />
+        {main ? (
+          main.kind === "image" ? (
+            <img className="mosaic-main" src={imageSrc(main.path)} alt="" draggable={false} />
+          ) : (
+            <span className="mosaic-main mosaic-paper">
+              <KindIcon kind={main.kind} path={main.path} size={20} />
+              <em>{initials(main.title)}</em>
+            </span>
+          )
+        ) : (
+          <span className="mosaic-main mosaic-paper">
+            <Icon name="folder" size={20} />
+          </span>
+        )}
       </div>
-      <div className="shelf-path mono">{homeShort(shelf.path)}</div>
-      <span className="shelf-meter">
+      <div className="chapter-top">
+        <span className="chapter-num">{ROMAN[index] ?? index + 1}</span>
+        {indexing ? <span className="dot pulse bronze" /> : null}
+        <button
+          className="chapter-index"
+          onClick={(e) => {
+            e.stopPropagation();
+            onIndex();
+          }}
+          disabled={indexing}
+          title={indexing ? "Reading this shelf…" : "Index this shelf"}
+          aria-label={`Index ${shelf.name} shelf`}
+        >
+          <Icon name="refresh" size={13} />
+        </button>
+      </div>
+      <span className="chapter-name">{shelf.name}</span>
+      <span className="chapter-path mono">{homeShort(shelf.path)}</span>
+      <span className="chapter-meter" role="meter" aria-label={`${shelf.name}: share of library files`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shelfShare(shelf.cards, totalFiles)} aria-valuetext={`${shelf.cards} of ${totalFiles} files`}>
         <motion.span
           initial={{ width: 0 }}
-          animate={{ width: `${Math.min(100, Math.max(6, (shelf.cards / 220) * 100))}%` }}
-          transition={{ duration: 0.7, delay: 0.15 + index * 0.05, ease: [0.22, 1, 0.36, 1] }}
+          animate={{ width: `${shelfShare(shelf.cards, totalFiles)}%` }}
+          transition={{ duration: 0.8, delay: 0.2 + index * 0.05, ease: [0.22, 1, 0.36, 1] }}
         />
       </span>
-      <div className="shelf-bottom">
-        <span className="shelf-files">{shelf.cards} files</span>
-        <span className="shelf-when">{shelf.indexed_at ? relative(shelf.indexed_at) : "not indexed"}</span>
-      </div>
-      <button
-        className={`shelf-index ${indexing ? "busy" : ""}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onIndex();
-        }}
-        disabled={indexing}
-        title={indexing ? "Reading this shelf…" : "Index this shelf"}
-        aria-label="Index this shelf"
-      >
-        <Icon name="refresh" size={13} />
-      </button>
+      <span className="chapter-bottom">
+        <span>{shelf.cards.toLocaleString()} files</span>
+        <span>{shelf.indexed_at ? relative(shelf.indexed_at) : "not indexed"}</span>
+      </span>
     </motion.div>
+  );
+}
+
+function LeadSkeleton() {
+  return (
+    <div className="lead lead-skeleton">
+      <div className="lead-frame skeleton" />
+      <div className="lead-copy">
+        <div className="skeleton" style={{ width: 120, height: 10 }} />
+        <div className="skeleton" style={{ width: "86%", height: 34, marginTop: 18 }} />
+        <div className="skeleton" style={{ width: "64%", height: 34, marginTop: 8 }} />
+        <div className="skeleton-stack" style={{ marginTop: 18 }}>
+          <div className="skeleton" style={{ width: "92%" }} />
+          <div className="skeleton" style={{ width: "84%" }} />
+        </div>
+      </div>
+    </div>
   );
 }

@@ -37,7 +37,9 @@ export type IconName =
   | "keyboard"
   | "info"
   | "stop"
-  | "sort";
+  | "sort"
+  | "pin"
+  | "download";
 
 const paths: Record<IconName, JSX.Element> = {
   library: (
@@ -61,6 +63,13 @@ const paths: Record<IconName, JSX.Element> = {
   plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   "arrow-right": <path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5" />,
+  pin: (
+    <>
+      <path d="M12 21s6.5-5.4 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15.6 12 21 12 21z" />
+      <circle cx="12" cy="10.4" r="2.3" />
+    </>
+  ),
+  download: <path d="M12 4v10m-4.5-4.5L12 14l4.5-4.5M5 19h14" />,
   "arrow-up": <path d="M12 19V5m-6 6 6-6 6 6" />,
   "arrow-down": <path d="M12 5v14m-6-6 6 6 6-6" />,
   enter: (

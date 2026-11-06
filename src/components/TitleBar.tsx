@@ -1,55 +1,46 @@
-import { motion } from "framer-motion";
-import { win } from "../lib/bridge";
+import { MotionConfig, motion } from "framer-motion";
+import { BRAND } from "../brand";
+import { isDesktop, platform, win } from "../lib/bridge";
 import { Icon } from "./Icons";
 import { Kbd } from "./Bits";
+import "../room.css";
 
-export function TitleBar({
-  crumb,
-  indexing,
-  onPalette,
-}: {
+export function TitleBar({ crumb, indexing, onPalette }: {
   crumb: string;
   indexing: boolean;
   onPalette: () => void;
 }) {
-  const lights = (
-    <div className="traffic">
-      <button className="light red" onClick={() => win.close()} title="Close">
-        <svg viewBox="0 0 12 12"><path d="M3.5 3.5l5 5m0-5l-5 5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
-      </button>
-      <button className="light amber" onClick={() => win.minimize()} title="Minimize">
-        <svg viewBox="0 0 12 12"><path d="M3 6h6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
-      </button>
-      <button className="light green" onClick={() => win.toggleMaximize()} title="Maximize">
-        <svg viewBox="0 0 12 12"><path d="M3.6 8.4V3.6h4.8M8.4 3.6v4.8H3.6" stroke="currentColor" strokeWidth="1.1" fill="none" /></svg>
-      </button>
+  const mac = platform() === "mac";
+  const controls = (
+    <div className={mac ? "traffic" : "window-controls"} aria-label="Window controls">
+      {mac ? <>
+        <button className="light red" onClick={() => void win.close()} title="Close" aria-label="Close window"><Icon name="close" size={10} /></button>
+        <button className="light amber" onClick={() => void win.minimize()} title="Minimize" aria-label="Minimize window"><svg viewBox="0 0 12 12"><path d="M3 6h6" stroke="currentColor" /></svg></button>
+        <button className="light green" onClick={() => void win.toggleMaximize()} title="Toggle maximize" aria-label="Toggle maximize"><svg viewBox="0 0 12 12"><path d="M3 8V3h5M8 3v5H3" stroke="currentColor" fill="none" /></svg></button>
+      </> : <>
+        <button onClick={() => void win.minimize()} title="Minimize" aria-label="Minimize window"><svg viewBox="0 0 16 16"><path d="M3 11h10" /></svg></button>
+        <button onClick={() => void win.toggleMaximize()} title="Toggle maximize" aria-label="Toggle maximize"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" /></svg></button>
+        <button className="window-close" onClick={() => void win.close()} title="Close" aria-label="Close window"><Icon name="close" size={16} /></button>
+      </>}
     </div>
   );
-
   return (
-    <header className="titlebar" data-tauri-drag-region>
-      {lights}
-      <div className="titlebar-center" data-tauri-drag-region>
-        <span className="titlebar-app">Mnemoteca</span>
-        <span className="titlebar-sep">/</span>
-        <span className="titlebar-crumb">{crumb}</span>
-      </div>
-      <div className="titlebar-right">
-        {indexing && (
-          <motion.span
-            className="index-pill"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <span className="dot pulse" /> Reading shelf
-          </motion.span>
-        )}
-        <button className="tb-button" onClick={onPalette} title="Command palette">
-          <Icon name="search" size={14} />
-          <span>Search</span>
-          <Kbd>⌘K</Kbd>
-        </button>
-      </div>
-    </header>
+    <MotionConfig reducedMotion="user">
+      <header className={`titlebar ${isDesktop ? mac ? "native-mac" : "native-other" : "browser-titlebar"}`} data-tauri-drag-region>
+        {isDesktop && mac ? controls : !isDesktop ? <span className="sample-badge" title="Browser preview uses sample files, not your local library">Sample library</span> : <span />}
+        <div className="titlebar-center" data-tauri-drag-region>
+          <span className="titlebar-app">{BRAND.name}</span>
+          <span className="titlebar-sep">/</span>
+          <span className="titlebar-crumb">{crumb}</span>
+        </div>
+        <div className="titlebar-right">
+          {indexing && <motion.span className="index-pill" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}><span className="dot pulse" /> Reading shelf</motion.span>}
+          <button className="tb-button" onClick={onPalette} title={`Command palette (${mac ? "Cmd" : "Ctrl"}+K)`} aria-label="Open command palette">
+            <Icon name="search" size={14} /><span>Search</span><Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
+          </button>
+          {isDesktop && !mac && controls}
+        </div>
+      </header>
+    </MotionConfig>
   );
 }
