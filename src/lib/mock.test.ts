@@ -73,5 +73,18 @@ describe("metadata", () => {
   it("parses valid JSON and survives corrupt rows", () => {
     expect(parseMeta({ meta: '{"width":1200,"ocr":true}' }).width).toBe(1200);
     expect(parseMeta({ meta: "not json" })).toEqual({});
+    expect(parseMeta({ meta: "null" })).toEqual({});
+    expect(parseMeta({ meta: '{"gps":{"lat":"12","lon":200},"camera":{"a":3}}' })).toEqual({});
+  });
+});
+
+describe('recognition and scopes', () => {
+  it('matches a nonlexical image concept and keeps the visual provenance', () => {
+    const [hit] = search('skyline'); expect(hit.kind).toBe('image'); expect(hit.snippet).toContain('Visually similar');
+    expect(search('skyline', 1, null, 'pdf')).toHaveLength(0);
+    expect(search('skyline', 1, 1, 'image')).toHaveLength(0);
+  });
+  it('matches camera text independently of the visual model', () => {
+    expect(search('Fujifilm', 1, 4, 'image')[0]?.title).toContain('Receipt');
   });
 });
