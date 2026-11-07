@@ -1,0 +1,5 @@
+Mnemoteca — browser sample library
+
+These local demonstration assets and sample metadata are used by the browser preview (`pnpm dev`). The offsite portrait and evening cityscape are generated illustrations; the remaining images are sample fixtures.
+
+In the desktop app, results, camera metadata, previews, and embeddings come solely from the folders you add.

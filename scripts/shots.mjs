@@ -1,63 +1,77 @@
-// Captures review screenshots of the browser preview at desktop size.
+// Capture the actual browser mock at desktop size (1440 × 900 PNG).
+// Run: node scripts/shots.mjs. BASE, OUT and CHROMIUM are optional.
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 
-const BASE = process.env.BASE ?? "http://localhost:4173/?v=6";
-const OUT = "/home/ubuntu/shots";
+const BASE = process.env.BASE ?? "http://localhost:4173/";
+const OUT = resolve(process.env.OUT ?? "docs/screenshots");
 mkdirSync(OUT, { recursive: true });
-
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--no-sandbox", "--force-device-scale-factor=2"],
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--no-sandbox"],
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-await page.goto(BASE, { waitUntil: "networkidle" });
-await page.evaluate(() => document.fonts.ready);
-await page.waitForTimeout(1200);
-await page.screenshot({ path: `${OUT}/01-library.png` });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const wait = (ms) => page.waitForTimeout(ms);
+const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, scale: "css" });
+try {
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".chapter").first().waitFor({ state: "visible" });
+  await wait(1400);
+  await shot("01-library");
 
-// search
-await page.getByRole("button", { name: "Search", exact: true }).click();
-await page.waitForTimeout(500);
-await page.locator(".search-field input").fill("battery");
-await page.waitForTimeout(700);
-await page.screenshot({ path: `${OUT}/02-search.png` });
+  // A phrase matching a photograph by appearance rather than filename text.
+  await page.keyboard.press("Control+f");
+  await page.locator(".search-field input").fill("skyline");
+  await page.locator(".result-tag.visual").waitFor({ state: "visible" });
+  await wait(800);
+  await shot("02-search");
+  await page.keyboard.press("Enter");
+  await page.locator(".exif-card").waitFor({ state: "visible" });
+  await wait(1000);
+  await shot("03-inspector");
 
-// inspector
-await page.locator(".result").first().click();
-await page.waitForTimeout(900);
-await page.screenshot({ path: `${OUT}/03-inspector.png` });
+  // Document opened from the keyboard.
+  await page.keyboard.press("Escape");
+  await page.locator(".search-field input").fill("battery");
+  await page.locator(".result-title").first().filter({ hasText: /battery/i }).waitFor({ state: "visible" });
+  await wait(700);
+  await page.keyboard.press("Enter");
+  await page.locator(".inspector-title").filter({ hasText: /battery/i }).waitFor({ state: "visible" });
+  await wait(1000);
+  await shot("04-document");
 
-// image inspector
-await page.keyboard.press("Escape");
-await page.locator(".search-field input").fill("whiteboard");
-await page.waitForTimeout(700);
-await page.locator(".result").first().click();
-await page.waitForTimeout(900);
-await page.screenshot({ path: `${OUT}/04-image.png` });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.locator(".palette input").waitFor({ state: "visible" });
+  await page.locator(".palette input").fill("white");
+  await page.locator(".palette-item").filter({ hasText: /whiteboard/i }).waitFor({ state: "visible" });
+  await wait(700);
+  await shot("05-palette");
+  await page.keyboard.press("Escape");
+  await page.locator(".palette").waitFor({ state: "hidden" });
 
-// palette
-await page.keyboard.press("Escape");
-await page.keyboard.press("Control+k");
-await page.waitForTimeout(500);
-await page.keyboard.type("white");
-await page.waitForTimeout(400);
-await page.screenshot({ path: `${OUT}/05-palette.png` });
-await page.keyboard.press("Escape");
+  await page.locator("aside.sidebar").getByRole("button", { name: "Library", exact: true }).click();
+  await wait(700);
+  await page.locator(".chapter").first().hover();
+  await page.locator(".chapter-index").first().click();
+  await page.locator(".run-banner").waitFor({ state: "visible" });
+  await shot("06-indexing");
+  await page.locator(".run-banner").waitFor({ state: "hidden" });
+  await page.locator(".toast").waitFor({ state: "hidden" });
 
-// library + indexing
-await page.getByRole("button", { name: "Library", exact: true }).click();
-await page.waitForTimeout(600);
-await page.locator(".shelf-card").first().hover();
-await page.locator(".shelf-index").first().click();
-await page.waitForTimeout(700);
-await page.screenshot({ path: `${OUT}/06-indexing.png` });
-await page.waitForTimeout(2400);
+  await page.locator("aside.sidebar").getByRole("button", { name: "Settings", exact: true }).click();
+  await wait(800);
+  await shot("07-settings");
 
-// settings
-await page.getByRole("button", { name: "Settings", exact: true }).click();
-await page.waitForTimeout(700);
-await page.screenshot({ path: `${OUT}/07-settings.png` });
-
-await browser.close();
-console.log("shots done");
+  await page.locator("aside.sidebar").getByRole("button", { name: "Workflows", exact: true }).click();
+  await page.locator("#wf-shelf").waitFor({ state: "visible" });
+  await page.locator("#wf-shelf").selectOption("1");
+  await page.locator(".wf-run-bar").scrollIntoViewIfNeeded();
+  await wait(800);
+  await shot("08-workflows");
+} finally {
+  await browser.close();
+}
+console.log(`Eight browser-mock screenshots saved to ${OUT}`);
