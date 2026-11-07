@@ -51,17 +51,19 @@ jobs:
 
   desktop:
     name: Desktop shell (Tauri)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            crates/mnemoteca-core
       - name: System libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb python3-pil fonts-dejavu-core
       - uses: pnpm/action-setup@v4
         with:
           version: 11
@@ -72,3 +74,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Type-check the shell
         run: cargo check --manifest-path src-tauri/Cargo.toml
+      - name: Format native shell
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Native unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+      - name: Build ONNX-enabled Linux installer
+        run: src-tauri/scripts/package-linux.sh "$RUNNER_TEMP/mnemoteca-release"
+      - name: Verify executable dependencies
+        run: |
+          test -x src-tauri/target/release/mnemoteca
+          ldd src-tauri/target/release/mnemoteca | tee native-dependencies.txt
+          ! grep -q 'not found' native-dependencies.txt
+          # The default ort download is statically linked. A dynamically linked
+          # runtime would require explicit bundling and loader-path handling.
+          ! grep -qi 'libonnxruntime' native-dependencies.txt
+      - name: Real desktop IPC and scoped workflow smoke test
+        run: xvfb-run -a python3 src-tauri/scripts/native-smoke.py src-tauri/target/release/mnemoteca --output "$RUNNER_TEMP/native-smoke"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mnemoteca-linux-x86_64
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            native-dependencies.txt
+            ${{ runner.temp }}/native-smoke/native-smoke.json
+            ${{ runner.temp }}/native-smoke/native-desktop.png
+          if-no-files-found: error
