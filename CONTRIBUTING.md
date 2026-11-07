@@ -2,7 +2,7 @@
 
 Mnemoteca is a local-first desktop app. Two rules shape every change:
 
-1. **Nothing leaves the machine.** No network calls, no telemetry, no remote fonts or assets.
+1. **Nothing leaves the machine.** Indexing and search run locally; optional PaddleOCR/CLIP weights download only on explicit request. No telemetry, no remote fonts or assets.
 2. **Every file is a card.** New formats must degrade gracefully — a file with no readable text is
    still indexed by name and metadata.
 
@@ -16,16 +16,16 @@ pnpm tauri dev      # the real window
 ```
 
 Linux system packages: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev build-essential`.
-Photo OCR needs `tesseract-ocr`; the app detects it at runtime.
+Photo OCR uses Apple Vision (macOS), Windows Media OCR, optional PaddleOCR weights, or system `tesseract-ocr`.
 
 ## Before opening a pull request
 
 ```bash
-pnpm test                                    # 19 interface unit tests
+pnpm test
 pnpm build                                   # tsc --noEmit + vite build
 cargo fmt --manifest-path crates/mnemoteca-core/Cargo.toml
 cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path crates/mnemoteca-core/Cargo.toml   # 22 engine tests
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
 
@@ -43,7 +43,7 @@ machine with the GTK libraries installed.
 
 ## Adding a screen or component
 
-- Use the tokens in `src/styles.css`; never hard-code a colour.
+- Prefer the shared tokens in `src/styles.css` for surfaces and typography.
 - Motion comes from `src/lib/motion.ts`. Every animation needs a reason — explain it in the PR.
 - Overlays must trap focus (`useFocusTrap`) and close on `Escape`.
 - Add copy to `src/brand.ts` rather than scattering strings.

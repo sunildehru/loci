@@ -1,86 +1,149 @@
-# Mnemoteca — brand guide
+# Mnemoteca — brand guide, 0.3
 
 > *mnēmē* (memory) + *thēkē* (repository). The suffix is the one in *bibliothēkē* — a library.
 
 **Tagline:** A library for your memory.
-**Alternates:** Remember everything. Find anything. / Your archive, finally navigable.
 
-## Positioning
+**Alternate:** Your archive, finally navigable.
 
-Mnemoteca is the private library for everything a person has read, saved, written and coded. It is
-local-first, offline and calm — a librarian's index, not a chatbot. It competes with "second brain"
-apps on a single promise: *nothing leaves your machine, and you can still find anything.*
+## Positioning and claims
+
+Mnemoteca is a private, local-first library for files you choose to index. It is a librarian’s index,
+not a chatbot: read documents, rediscover photographs and return to the source. The 0.3 story is
+**a personal reading room with local recognition**, not “everything understood automatically”.
+
+Say “index files in your connected folders” rather than “reads every file on your machine”. A card
+can be searchable by filename without readable content. Explain skipped files, unsupported formats
+and model requirements where they matter. “Offline indexing and search” is accurate; “no network
+client” is not, because explicit optional model downloads contact public hosts.
+
+Photo OCR prefers native OS recognition, then optional downloaded Paddle weights (about 13 MiB,
+English recognition), then system Tesseract. The code ships with the app; Paddle weights do not.
+CLIP photo similarity is a real optional model route (about 149 MiB), separate from deterministic
+text-search sketches. Do not call document search a learned sentence transformer, or similarity
+retrieval guaranteed understanding. Scanned-PDF OCR, transcription, encrypted storage and live
+file watching are not 0.3 features.
+
+“Private” describes local processing and the absence of account/sync/telemetry, not encryption or
+redaction. EXIF capture time and GPS are retained in the local index; rounded display is not GPS
+anonymization. Avoid “nothing leaves your machine” as an unconditional claim: model requests reveal
+normal connection metadata, and opening a source launches an external application.
 
 ## Voice
 
 - The curator, not the assistant. Precise, unhurried, quietly confident.
-- Concrete nouns. No hype words ("revolutionary", "supercharge", "AI-powered").
-- "You" and "your library" — never "users" or "solutions".
-- Errors explain what happened and what to do next.
+- Concrete nouns; no “revolutionary”, “supercharge” or generic “AI-powered” language.
+- Address “you” and “your library”, not “users” or “solutions”.
+- Separate “indexed”, “text recognized” and “visually embedded”. These are different states.
+- Errors explain what happened, which step failed and what can be tried next.
+- Demo animations and test badges illustrate fixture coverage rather than real-library accuracy.
 
-## Name usage
+## Name and vocabulary
 
 | Context | Form |
 |---|---|
-| Product, app window, docs | **Mnemoteca** |
-| Never | Mnemoteca™, MNEMOTECA, "the Mnemoteca app" |
-| Command line | `mno` (e.g. `mno find "outage prediction"`) |
-| Repository / org | `mnemoteca` |
+| Product, window and docs | **Mnemoteca** |
+| Repository and package identifiers | `mnemoteca` |
+| Avoid | Mnemoteca™, MNEMOTECA, “the Mnemoteca app” |
 
-## Vocabulary
+There is no standalone CLI shipped in 0.3.
 
 | Term | Meaning |
 |---|---|
-| **Shelf** | A connected source folder |
-| **Card** | One indexed item (a document, note, or file) |
-| **Passage** | A chunk of a card — the unit of search |
-| **Call** | A retrieval: a result or an assembled answer (roadmap) |
-| **Margin** | A note you attach to a card (roadmap) |
+| **Shelf** | A connected source folder, indexed on demand. Not automatically watched. |
+| **Chapter** | The story UI’s visual presentation of a shelf, not another storage entity. |
+| **Card** | One indexed file; its content may be extracted or filename-only. |
+| **Passage** | A searchable chunk, including fallback filename/metadata text. |
+| **Memory of the day** | Deterministic day-based lead selected from recent cards. |
+| **Workflow** | A fixed local recipe you run on demand, with operation-backed step states. |
+| **Saved search** | A locally retained phrase with its shelf scope and file type. |
+| **Visual index** | Stored CLIP image embeddings, not OCR text. |
+| **Call** / **Margin** | Answer-with-citations / attached note concepts on the roadmap, not shipped views. |
 
-## Colour
+## Story UI
+
+The library is an editorial reading room rather than a metrics dashboard. A dated masthead and
+large greeting introduce a lead file; shelf chapters and a restrained timeline invite browsing;
+a ledger keeps counts available without dominating the page. Photographs can lead with real imagery
+and EXIF, while document leads use excerpts and typography. Do not imply that excerpts are generated
+summaries. The recent timeline reflects file modification timestamps, not proven acquisition time.
+The featured lead deterministically prefers annotated/excerpt-bearing photographs in the current
+recent-card set for the local calendar day, falling back to the newest modified file when there are
+no photos. It is not an exhaustive whole-library selection or background daily job. The current
+browser greeting name is a fixed sample string; the native greeting has no sample name. Neither
+is an account or identity feature.
+
+Workflows are on-demand recipes, not schedules, bots or a general-purpose automation editor.
+Show pending/running/completed/failed/cancelled/skipped steps according to actual operations, not
+timers masquerading as successful native work. Recent runs are local metadata, not resumable jobs.
+Saved searches retain scope/type as well as phrases; never silently broaden a missing shelf.
+
+Search and inspectors remain utilitarian: clear filenames, source paths, engine badges, metadata
+and visible actions. Keep a legible distinction between real native status and browser fixture
+status. The browser demo uses hand-authored visual tags and simulated indexing/model operations,
+not live OCR or CLIP inference. Fictional demo photographs and illustrative EXIF must not be
+presented as verified capture provenance.
+
+## Color
+
+The current tokens live in `src/styles.css`; use them rather than historical palette values.
 
 | Token | Hex | Use |
 |---|---|---|
-| Ink | `#14213D` | Text, primary buttons, logo tile |
-| Parchment | `#F7F5F0` | App background |
-| Paper | `#FFFDF8` | Cards, panels, inputs |
-| Bronze | `#B08D57` | Accents, highlights, active states |
-| Oxblood | `#7A2E2E` | Errors, destructive actions |
-| Stone | `#8A8578` | Secondary text, metadata |
+| Ink | `#15181D` | Primary text and buttons |
+| Secondary ink | `#3A3F47` | Supporting text |
+| Muted ink | `#6A6F78` | Metadata |
+| Canvas | `#F4F1E9` | Warm parchment background |
+| Paper | `#FBF9F4` | Working surface |
+| Card | `#FFFDF8` | Card backgrounds |
+| Line | `#E7E1D4` | Hairline separators |
+| Bronze | `#A9824B` | Accents and selection |
+| Deep bronze | `#866237` | Stronger accent text |
+| Bronze soft | `#F1E7D4` | Selected/highlight surfaces |
+| Oxblood | `#7A2E2E` | Errors and destructive actions |
+| Moss | `#5B7A5E` | Positive status |
 
-Contrast: Ink on Parchment 13.6:1, Stone on Parchment 4.6:1, Bronze on Paper 3.1:1 (large text and
-accents only), Oxblood on Paper 7.4:1.
+Check text and focus contrast directly on translucent glass surfaces. Bronze is primarily an accent; do not assume every tint is safe for
+small text. Color must not be the only indication of selection, recognition or errors.
 
-## Typography
+## Typography and logo
 
-- **Display:** EB Garamond — headlines, card titles, numerals in stats.
-- **Interface:** Inter — labels, body, metadata.
-- **Code and paths:** system monospace (`ui-monospace`, SF Mono, Menlo).
+**EB Garamond** supplies headlines, featured titles and display numerals. **Inter Variable / Inter**
+handles body text, controls and metadata. Use system monospace for paths, code and times. Display
+serifs should feel editorial, not ornamental; long paths need truncation with a way to inspect or
+copy the original.
 
-## Logo
+The logo is a shelf of book spines, one leaning, resting on a shelf line, in bronze on an ink rounded
+square. Preserve clear space equal to one spine’s width and inspect small-size legibility.
+Source icon: `src-tauri/icons/icon.png`, with platform icons alongside it.
 
-A shelf of four book spines, one leaning, resting on a shelf line, in bronze on an ink rounded
-square. It reads at 16 px and at 1024 px. Clear space equals the width of one spine.
+## Light-glass surfaces
 
-Files: `src-tauri/icons/icon.png` (1024), plus the generated platform icons.
+Light glass means **translucent parchment**, not a glossy dark dashboard. The shared tokens use
+white-to-warm-white gradients, a lit top edge, a quiet bronze-gray border, soft shadow and a
+`blur(20px) saturate(1.35)` backdrop. Strong surfaces use greater opacity for readable controls.
+Retain paper-like cards and hairlines; use glass to establish hierarchy around navigation, panels
+and overlays rather than burying every surface under blur.
 
-## Surfaces
-
-Parchment background, paper surfaces, 1 px hairlines in `#E3DDCD`, 10 px radii, and shadows that
-stay under 14% opacity. A 3.5% paper grain sits over the whole window.
+Radius tokens range from 5 to 14 px. Maintain whitespace, restrained depth and a stable reading
+surface behind animations. Check how glass degrades when backdrop filtering is unavailable.
 
 ## Motion
 
-Motion explains cause and effect; it never decorates. Every transition has one job:
+Motion explains cause and effect rather than decorating the archive. Shared presets in
+`src/lib/motion.ts` include a 320 ms view entrance, 35 ms list stagger, spring inspector
+(stiffness 380, damping 34, mass 0.9), and a soft-spring palette entering from scale 0.97.
+Story sections use restrained rises/fades; count-ups and progress show changing state.
 
-- **Navigation** — the view fades and rises 8 px (320 ms). The sidebar's active pill slides between
-  destinations with a spring, so location feels continuous.
-- **Inspector** — slides in from the right on a spring (380/34); content crossfades behind it.
-- **Lists** — children enter in a 35 ms stagger, 12 px rise.
-- **Selection** — filter pills and the result accent share a layout animation, so the highlight
-  travels rather than jumping.
-- **Palette** — scales from 0.97 with a soft spring over a blurred scrim; closes in 150 ms.
-- **Feedback** — count-ups ease out over ~0.9 s, progress bars tween, toasts spring from the bottom.
+Respect `prefers-reduced-motion`: Framer Motion is wrapped in `MotionConfig reducedMotion="user"`
+and CSS includes a reduced-motion override. Confirm the result manually; do not promise every
+transition is literally instantaneous. Animation must never be the sole evidence that indexing,
+a download or model inference actually completed.
 
-Springs settle in 250–450 ms. Nothing loops except the indexing pulse and the empty-state rings.
-`prefers-reduced-motion` collapses every animation to an instant state change.
+## Review assets
+
+The browser capture set is `docs/screenshots/01-library.png`, `02-search.png`, `03-inspector.png`,
+`04-document.png`, `05-palette.png`, `06-indexing.png`, `07-settings.png` and the workflows review
+`08-workflows.png` (visual layout board in `docs/brand-board.png`). Keep the sequence aligned with `scripts/shots.mjs`. `docs/demo.mp4` is a browser
+sample interaction recording. Use sanitized data in captures; real paths and EXIF/GPS can disclose
+private information. Native behavior requires the separate QA pass in `docs/TESTING.md`.

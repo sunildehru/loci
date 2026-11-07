@@ -1,64 +1,281 @@
-# Testing strategy
+# Testing strategy — 0.3
 
-Mnemoteca has two very different halves — a filesystem/SQLite engine and an interactive desktop
-interface — so they are tested differently. The rule: **test behaviour at the cheapest layer that
-can prove it**, and keep a short manual pass for everything that only a real window can show.
+Test behavior at the cheapest layer that covers it. Mnemoteca’s browser demo, filesystem/SQLite
+engine, and native desktop shell run in separate environments, so verify each layer directly.
 
-## Layers
+## Automated checks
 
-| Layer | Tool | What it proves | Count today |
-|---|---|---|---|
-| Engine unit | `cargo test` | Extraction, chunking, ranking, indexing, cancellation | 22 |
-| Interface unit | `vitest` | Formatting, path handling, search behaviour, metadata parsing | 19 |
-| Types | `tsc --noEmit` | Every command payload matches between Rust and TypeScript | build gate |
-| Shell type-check | `cargo check` (src-tauri) | The desktop crate compiles against the engine | CI |
-| Lint | `cargo clippy -D warnings`, `cargo fmt --check` | No known Rust footguns; consistent style | CI |
-| Manual QA | checklist below | Motion, focus, window chrome, real files | each release |
+Run from the repository root:
 
-## What the engine tests cover
+```bash
+pnpm test
+pnpm build
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml
+cargo check --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
+cargo fmt --manifest-path crates/mnemoteca-core/Cargo.toml -- --check
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+```
 
-- **Formats:** plain text, Markdown headings, real `.docx` built as a ZIP in the test, RTF control
-  words, HTML stripping, printable-run recovery from binaries, image classification.
-- **Chunking:** target size, overlap, paragraph boundaries, hard splits, short text survival.
-- **Storage:** insert, update in place without duplication, deletion sweep, per-kind statistics.
-- **Retrieval:** BM25 hit + snippet markers, prefix stemming (`predict` → `prediction`), substring
-  fallback for symbols, de-duplication per card.
-- **Indexer:** folder walks, hidden/build directory pruning, unknown files indexed by name,
-  cancellation mid-run, forgetting deleted files.
+| Layer | What it can establish | What it does not establish |
+|---|---|---|
+| Engine unit tests | Selected format extraction, chunking, SQLite operations/retrieval, indexing/cancellation, EXIF parsing and OCR/vector helper behavior. | Complete format compatibility, native OCR behavior, model quality across a real library, release packaging. |
+| Vitest | Utility formatting, metadata parsing, saved-search decoding/scope, daily-photo selection and browser sample/search consistency covered by the checked-in tests. | Native filesystem access, ONNX inference or a real desktop window. |
+| TypeScript build | Type-checks the frontend and builds Vite assets. | Rust/TypeScript IPC contract equivalence; there is no generated shared schema check. |
+| Desktop `cargo check` | The Tauri crate compiles against the engine for the host target. | Other OS targets, runtime commands, installer behavior or file-opening integrations. |
+| Rust format/Clippy | Style and lint gates for the selected crate/targets. | Correctness or runtime privacy guarantees. |
+| Browser capture scripts | Visual review of sample interactions. | An assertion-based end-to-end test or native engine validation. |
 
-**Not yet covered:** OCR itself (depends on a system binary; the code path degrades to "no text"),
-PDF text extraction (third-party parser), and the Tauri command layer (thin wrappers — verified by
-`cargo check` and manual QA).
+Record the exact revision, OS, toolchain, commands, summary, and any failures when testing a
+release. The CI workflow runs Rust format/Clippy/tests, frontend tests/build, Linux desktop
+compile/native unit tests, and a Linux `.deb` build with dependency checks; it does not provide
+OCR/CLIP weights or test Apple Vision/Windows OCR.
 
-## What the interface tests cover
+## Optional model-enabled checks
 
-- Byte formatting across units; relative timestamps; home-directory shortening; path separators on
-  Windows and POSIX.
-- The sample library stays internally consistent (kind counts sum to the card total).
-- Search matches titles, body text and paths, marks matches for highlighting, is case-insensitive,
-  and returns nothing for nonsense.
-- Image cards resolve to the right demo asset; photos count as one passage.
-- Corrupt metadata rows parse to `{}` instead of crashing a card.
+The normal suite should not require model downloads. The two inference tests return early when
+their environment variable is missing. Consequently, a “passed” default test summary can include
+a skipped inference path. When a variable is set, the requested models must load or the test fails.
+Run with `--nocapture`, inspect for “skipping”, and treat an early return as **not verified**, even
+when the runner exits successfully.
 
-## Manual QA checklist
+Download models through **native Settings → Recognition** first. Model weights are not in the
+installer. Paddle’s bundle is 13,712,535 bytes (about 13 MiB): PP-OCRv4 detection plus English
+PP-OCRv3 recognition. CLIP’s bundle is 155,845,627 bytes (about 149 MiB): quantized ViT-B/32 vision
+and text ONNX files plus the tokenizer. The test variables below are not desktop runtime settings
+and do not perform downloads.
 
-Run before tagging a release, on at least one macOS and one Windows machine:
+Expected files in the model directory:
 
-1. **Window** — drag by the title bar, minimise, maximise, close; window keeps its minimum size.
-2. **Add a shelf** — browse, create, watch the progress strip, confirm the toast counts; then drag a
-   folder from Finder/Explorer onto the window and confirm it is shelved and indexed.
-3. **Every format** — put one `.md`, `.docx`, `.pptx`, `.xlsx`, `.pdf`, `.jpg` (with text),
-   `.jpg` (photo), `.zip` and an unknown `.bin` in a folder; confirm each appears with the right
-   icon and that search finds text inside the Office files.
-4. **Search** — type, use ↑/↓/↵, open a card, `Esc` back; confirm highlights and shelf names.
-5. **Inspector** — photo preview, dimensions, OCR badge, copy path, Open file, Show in folder.
-6. **Palette** — `⌘K`, search, jump to a shelf, open a recent file; Tab stays inside the overlay.
-7. **Settings** — reindex a shelf, remove a shelf (files untouched), verify counts update.
-8. **Privacy** — with the app running, confirm no outbound connections (Little Snitch / `lsof -i`).
-9. **Reduced motion** — enable the OS setting and confirm transitions collapse to instant states.
+```text
+paddle-det.onnx
+paddle-rec-en.onnx
+clip-vision.onnx
+clip-text.onnx
+clip-tokenizer.json
+```
 
-## Growing coverage
+```bash
+export MNEMOTECA_PADDLE_DIR="/absolute/path/to/app-data/models"
+export MNEMOTECA_CLIP_DIR="$MNEMOTECA_PADDLE_DIR"
 
-The Playwright scripts in `scripts/` already drive the browser build for screenshots and a recorded
-demo. The next step is promoting them into assertions: an end-to-end smoke test that adds a shelf,
-indexes it and searches for a known phrase, run against `pnpm dev` in CI with a headless Chromium.
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml \
+  reads_rendered_text_when_models_are_present -- --nocapture
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml \
+  matching_caption_scores_higher_than_unrelated_text -- --nocapture
+
+# Optional: run the whole engine suite with both model variables set.
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml -- --nocapture
+```
+
+The Paddle test reads a rendered “HELLO” image. The CLIP test compares a rendered receipt’s matching
+caption against an unrelated landscape caption. These are narrow sanity checks, not OCR accuracy
+benchmarks or proof of reliable semantic retrieval. They also use the bundled Inter font fixtures.
+
+Downloads verify newly fetched bytes against pinned SHA-256 hashes before renaming partial files.
+Cached readiness also verifies expected file size and SHA-256 before declaring the bundle ready.
+Include failed/interrupted downloads and a damaged cache in manual QA. No download-cancellation UI
+is promised.
+
+## Native manual QA
+
+Before a release, perform and **record** a pass on macOS, Windows and Linux where supported. A Linux
+compile does not validate the platform-gated native OCR modules. Use a disposable shelf and app-data
+profile so destructive/privacy checks do not affect a real library.
+
+### Window and interaction
+
+1. Launch with `pnpm tauri dev`, then repeat essential checks in a packaged build. Verify title-bar
+   dragging, minimize/maximize/close, minimum size and scrolling at narrow desktop sizes.
+2. Add a shelf through the native folder picker and by dragging a folder onto the window. Confirm
+   progress, counts, errors and the resulting cards. Cancel a larger run; inspect partial updates
+   and confirm missing-file deletion was not swept on cancellation.
+3. Reindex after changing and deleting fixture files. Confirm no duplicated cards/passages and that
+   a completed pass removes absent cards. Remove a shelf and confirm its active records disappear
+   while original files remain untouched. File changes are not watched automatically.
+4. Search a known document phrase and filename-only fixture; exercise result arrows, Enter, Escape,
+   shelf/kind filters and the command palette (`⌘K` / `Ctrl+K`). Test keyboard focus and overlay
+   dismissal; do not assume a type-check proves accessibility.
+5. Open photo and document inspectors: check previews, OCR engine, visual badge, source path,
+   metadata, text, copy path, Open file and Show in folder. The reading pane is a preview, not a
+   full-fidelity document renderer.
+6. Enable OS reduced motion; check both Framer Motion and CSS transitions. Check visible focus,
+   readable contrast on glass surfaces, loading/error states and missing/broken image previews.
+
+### Extraction and exact coverage
+
+Use fixtures containing a known unique phrase in `.md`, `.docx`, `.pptx`, `.xlsx`, `.odt`, `.epub`,
+RTF, HTML and a text-layer PDF. Verify content search, not just a card/icon. Include a scanned PDF:
+it must not appear to have been OCR’d. Include CSV/TSV, SVG, unknown text-like data, a printable-string
+binary, an opaque binary, audio/video and a ZIP with known entry names. ZIP search should find member
+names, not text inside members. TAR/7z/RAR should not be represented as parsed archives.
+
+Test files just above/below the 24 MiB ordinary-file and 64 MiB image limits; over-limit files can
+be skipped entirely. Test an Office content entry over 12 MiB, hidden files/folders, known skipped
+build/system directories, symlinks and a file below the depth-16 traversal limit. Account for walk
+and permissions failures separately from format support. Card totals are not raw filesystem totals;
+passage totals can include fallback names; source-byte totals are not database/model disk usage.
+
+### OCR tier matrix
+
+| Environment | Required check |
+|---|---|
+| macOS | With Paddle weights absent and Tesseract unavailable, read a clear English text image through Apple Vision. Check the actual per-card engine badge. Test an installed supported non-English language, undecodable/no-text input and orientation. Record OS/runtime availability. |
+| Windows | With Paddle weights absent and Tesseract unavailable, read through Windows Media OCR. Test profile language-pack availability, non-ASCII paths, worker-thread execution, rotated/high-resolution photos and a recognition failure. Restart after language-pack changes. |
+| Linux | There is no native tier. With no weights or Tesseract, index a text image as a filename/metadata card without a false OCR badge. Download Paddle and reindex; verify actual English text search and `paddleocr` metadata. |
+| Tesseract fallback | On a test profile without a successful earlier tier, install a system `tesseract` plus English data and verify a real `tesseract` result. The command uses `-l eng --psm 3`. Repeat with missing executable/language data and verify graceful no-text behavior. |
+
+The facade attempts native → loaded Paddle → system Tesseract and keeps the first nonempty usable
+text. A preferred engine shown in Settings is not proof that it read a specific file. Native
+availability and successful recognition differ. Where a native engine is ready, the current UI
+hides the Paddle download button; when only Tesseract is ready, absent Paddle weights can still be
+downloaded explicitly. There is no user-facing forced-engine selector or OCR toggle.
+Use controlled test profiles/direct engine tests for tier isolation rather than claiming an
+unimplemented setting. Model installation alone does not backfill OCR; reindex the shelf.
+
+Built-in raster decoding covers JPEG/PNG/GIF/WebP/BMP/TIFF. Check HEIC/HEIF, AVIF and ICO separately:
+image classification does not guarantee built-in dimensions, Paddle recognition, CLIP or preview;
+native codec behavior may differ. OCR output is not an accuracy guarantee.
+
+### CLIP and EXIF
+
+1. Before downloading CLIP, verify native Settings reports it absent and new photos do not receive
+   invented visual vectors. Download with progress, then embed existing image cards. Verify real
+   stored vectors, the inspector’s visual badge and the embedded count. The backfill default is at
+   most 5,000 missing images per invocation; repeat if needed.
+2. Use a receipt photo and a landscape with unrelated filenames; query visual phrases that cannot
+   match fixture text. Confirm similarity results genuinely come from CLIP, not filename hits.
+   Repeat offline after restart. Record ambiguous/failed matches rather than promising accuracy.
+3. Add another decodable image and reindex after CLIP is installed; confirm it is embedded. Test an
+   unsupported/damaged image and a removed source path during backfill without counting them as
+   successful embeddings. CLIP center-crops and limits queries to 77 tokens.
+4. Use a JPEG with camera/lens, ISO, shutter/aperture/focal length, capture time, GPS and orientation.
+   Compare dimensions and metadata against the fixture. Camera/exposure words should be searchable;
+   GPS/capture time are stored/displayed, not dedicated geographic/date search fields. Verify a
+   photo without EXIF remains usable and malformed metadata does not crash the run.
+
+### Privacy and persistence
+
+Check outbound traffic during native startup, indexing and searching with no download requested;
+then explicitly request a model and verify the expected Hugging Face/redirect download traffic.
+Repeat indexing/search offline with cached models. This is a measured QA observation, not a claim
+that the application contains no network client. The optional downloader is a network client.
+
+Confirm original-file contents/metadata remain unchanged. Inspect `library.db` and WAL/SHM files:
+extracted text, absolute paths, EXIF capture time/GPS and embeddings are local but unencrypted.
+Rounded on-screen coordinates do not redact stored GPS. There is no EXIF opt-out or secure deletion
+guarantee; protect captures, database copies and backups. Shelf removal is logical deletion, not
+forensic erasure. Check persistence after restart, and distinguish it from the browser fixture’s
+simulated state.
+
+## Browser visual review and demo capture
+
+`pnpm dev` / `pnpm preview` use a sample library. Search uses fixture text and hand-authored visual
+tags, not CLIP; native folder/file operations, downloads, indexing and embedding are not executed.
+Review the demo for accurate sample counts and explicit simulated status. Demo photo/EXIF fixtures
+may be fictional and illustrative, not verified capture provenance. Do not describe the screencast
+as native engine evidence.
+
+For the screenshot script (Chromium defaults to `/usr/bin/chromium`; override with `CHROMIUM`):
+
+```bash
+pnpm build
+pnpm preview --host 0.0.0.0  # keep running in a separate terminal
+BASE="http://localhost:4173/" OUT="$PWD/docs/screenshots" node scripts/shots.mjs
+```
+
+The capture sequence uses `01-library.png`, `02-search.png`, `03-inspector.png`,
+`04-document.png`, `05-palette.png`, `06-indexing.png` and `07-settings.png`; the workflow review is
+`08-workflows.png`. Keep filenames aligned with `scripts/shots.mjs` as the sequence evolves.
+[`demo.mp4`](demo.mp4) is the published browser interaction recording; keep the recording script
+and encoding step aligned with current selectors when refreshing it. Screenshots and video are
+visual review assets, while automated assertions live in `pnpm test:ui` and `native-smoke.py`.
+Broader real-file, model-quality, and cross-platform end-to-end coverage remain future work.
+
+## Saved searches, workflows and daily-photo QA
+
+In the **native app**, create two indexed shelves containing the same phrase and different file
+kinds. Save a phrase with a shelf and type filter, restart, then recall it: all three values must
+survive and results must stay inside the chosen scope. Repeat with the same phrase under another
+scope/type; these are distinct saved searches. Remove a referenced shelf and verify a warning,
+not silent fallback to all shelves. Exercise corrupt/unavailable local storage and forgetting a
+search. Saved phrases themselves are local sensitive data, unlike the intended query-free history.
+
+For each workflow, explicitly choose the shelf; nothing should run just by opening the workspace.
+Inspect pending/running/completed/failed/cancelled/skipped steps against the real operation result.
+Refresh should report new/updated/skipped/removed/error counts, support cancellation during the
+scan and reload partial state. Navigate away while a run is active and return: this is the same
+in-session operation, not a new run or automatic restart. Reload/relaunch with a stored “running”
+entry: history should mark it interrupted and **not resume it**.
+
+Find must preserve shelf/type scope and per-file result order; confirm empty results are a valid
+completion. Build a photo index must require an **already installed** CLIP model, run only on the
+selected shelf and leave the other shelf’s missing vectors untouched. Already embedded photos are
+not recomputed by this backfill; zero newly embedded is valid. Settings’ **Embed photos** remains
+library-wide. Backfill defaults to at most 5,000 missing cards per pass. Workflows have no photo/find
+cancel control and never download weights or create schedules. Test operation conflicts and failure
+outcomes and inspect step results directly.
+
+Run history keeps the most recent 12 metadata entries in webview local storage: recipe, shelf
+identity, timestamps, status and summary. It does not persist result bodies or intentionally persist
+queries/paths, but failure summaries may include error details; inspect this before sharing a
+profile. History is not an encrypted/redacted audit log or a persistent job executor. Verify local
+storage warnings and distinguish session-only history from durable records.
+
+For daily selection, use the same recent-card set on the same local day in different order: the
+featured photo should be stable. Confirm preference for photos with excerpts/annotations, the
+newest-modified fallback when no photos exist, and that shelf selection changes the candidate set.
+This is rendered day-based selection, not a background daily task; it is limited to cards supplied
+by the recent-card APIs, not every photo in the library. Check camera dates near midnight separately
+from local file-modified dates; EXIF wall-clock dates must not drift by viewer timezone.
+
+## Assertion-based browser smoke test
+
+With a current build and preview server already running:
+
+```bash
+pnpm build
+# Separate terminal: pnpm preview --host 0.0.0.0
+BASE="http://localhost:4173/" pnpm test:ui
+# Optional executable override:
+CHROMIUM="/absolute/path/to/chromium" BASE="http://localhost:4173/" pnpm test:ui
+```
+
+`pnpm test:ui` runs `scripts/ui-smoke.mjs`. It asserts sample disclosure, saved scope/type recall,
+visual-result provenance/EXIF, workflow prerequisites, cancel/find/photo backfill/no-op behavior,
+navigation during a run, persisted local history and layouts at 980 px and 390 px. These are real
+client state-machine assertions **in sample mode**, not native index/OCR/CLIP tests. A 390 px browser
+layout check does not imply a mobile app or override the native window’s minimum size. Record the
+actual command output rather than inferring a passing result from the script’s presence.
+
+## Linux native binary and packaging smoke
+
+`src-tauri/scripts/package-linux.sh` builds a `.deb`, verifies executable dependencies with `ldd`,
+checks for unresolved/dynamic ONNX Runtime dependencies and copies release artifacts with checksums.
+It assumes the default statically linked ONNX build; leave `ORT_SKIP_DOWNLOAD` and
+`ORT_LIB_LOCATION` unset. This packages the runtime, **not** the optional OCR/CLIP model weights.
+
+```bash
+bash src-tauri/scripts/package-linux.sh /absolute/path/to/release-output
+```
+
+`src-tauri/scripts/native-smoke.py` launches a real Linux Tauri binary through WebKit WebDriver and
+asserts native commands, scoped search, image asset loading and error recovery. With verified cached
+models supplied, it additionally exercises runtime model reload, backfill, visual retrieval and a
+webview heartbeat during inference. It isolates app data and fixtures under its output directory.
+It requires a display/Xvfb, `WebKitWebDriver` (Debian/Ubuntu: `webkit2gtk-driver`), Python Pillow,
+and the system DejaVu font fixture; it is not a macOS/Windows native OCR pass.
+
+```bash
+xvfb-run -a python3 src-tauri/scripts/native-smoke.py \
+  src-tauri/target/release/mnemoteca \
+  --output /absolute/path/to/new-native-smoke-output \
+  --models /absolute/path/to/verified-models
+```
+
+Use a fresh output directory for each run; omit `--models` for the no-model command smoke. The
+optional `--download-ocr` flag makes a real outbound download attempt and records its outcome;
+it is not required for a cached/offline smoke, and a failed network attempt must not be reported
+as successful download coverage. Inspect `native-smoke.json`, `native-desktop.png` and
+`webdriver.log`, including skipped/optional branches. These fixtures complement, rather than
+replace, the full native UI/manual QA above.
