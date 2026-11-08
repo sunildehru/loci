@@ -89,10 +89,30 @@ impl Store {
         Self::from_connection(Connection::open_in_memory()?)
     }
 
-    fn from_connection(conn: Connection) -> Result<Self> {
-        conn.pragma_update(None, "journal_mode", "WAL")?;
+    /// A second connection to an existing library that can only read. In WAL
+    /// mode it sees committed data while a writer is mid-run, so searches
+    /// never queue behind indexing. It never migrates: the writer owns schema.
+    pub fn open_reader(path: &Path) -> Result<Self> {
+        let conn = Connection::open(path).map_err(|e| Error::Open(e.to_string()))?;
+        Self::tune(&conn)?;
+        conn.pragma_update(None, "query_only", "ON")?;
+        Ok(Self {
+            conn,
+            embedder: HashedEmbedder::new(),
+        })
+    }
+
+    fn tune(conn: &Connection) -> Result<()> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
+        conn.pragma_update(None, "temp_store", "MEMORY")?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        Ok(())
+    }
+
+    fn from_connection(conn: Connection) -> Result<Self> {
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        Self::tune(&conn)?;
         let store = Self {
             conn,
             embedder: HashedEmbedder::new(),

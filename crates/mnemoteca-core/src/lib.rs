@@ -9,6 +9,7 @@
 pub mod exif;
 pub mod extract;
 pub mod indexer;
+pub mod library;
 pub mod models;
 pub mod ocr;
 pub mod semantic;
@@ -18,6 +19,7 @@ pub mod visual;
 
 pub use extract::{Category, Extracted, Format};
 pub use indexer::{index_shelf, IndexReport, Pipeline, Progress};
+pub use library::Library;
 pub use ocr::{Engine, Ocr};
 pub use store::{Card, CardDetail, Hit, Shelf, Stats, Store};
 pub use visual::Visual;
