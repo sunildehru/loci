@@ -211,3 +211,30 @@ fn opening_legacy_library_cleans_ghost_fts_rows_even_if_ids_were_reused() {
     assert!(s.search("ghostbody", 10).unwrap().is_empty());
     assert_eq!(s.search("currentbody", 10).unwrap().len(), 1);
 }
+
+#[test]
+fn migrations_record_the_schema_version_and_reopen_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    {
+        let s = Store::open(&db).unwrap();
+        assert_eq!(s.schema_version().unwrap(), crate::store::SCHEMA_VERSION);
+        s.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.shelves().unwrap().len(), 1);
+}
+
+#[test]
+fn refuses_a_library_from_a_newer_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.pragma_update(None, "user_version", 999).unwrap();
+    }
+    let error = Store::open(&db)
+        .err()
+        .expect("newer schema must be rejected");
+    assert!(error.to_string().contains("newer Mnemoteca"));
+}

@@ -68,6 +68,12 @@ pub struct Stats {
     pub visual: i64,
 }
 
+/// Latest schema version; equals `MIGRATIONS.len()`.
+pub const SCHEMA_VERSION: i64 = 1;
+
+type Migration = fn(&Store) -> Result<()>;
+const MIGRATIONS: &[Migration] = &[Store::migration_1];
+
 pub struct Store {
     conn: Connection,
     embedder: HashedEmbedder,
@@ -121,7 +127,40 @@ impl Store {
         Ok(store)
     }
 
+    /// Bring the schema up to [`SCHEMA_VERSION`], one numbered step at a time.
+    /// `PRAGMA user_version` records the last applied step; each step runs in
+    /// its own transaction so a failure leaves the previous version intact.
     fn migrate(&self) -> Result<()> {
+        let current: i64 = self
+            .conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if current > SCHEMA_VERSION {
+            return Err(Error::Open(format!(
+                "this library was created by a newer Mnemoteca (schema {current},                  this build understands {SCHEMA_VERSION})"
+            )));
+        }
+        for (i, step) in MIGRATIONS.iter().enumerate() {
+            let version = i as i64 + 1;
+            if version <= current {
+                continue;
+            }
+            let tx = self.conn.unchecked_transaction()?;
+            step(self)?;
+            self.conn.pragma_update(None, "user_version", version)?;
+            tx.commit()?;
+        }
+        self.repair()
+    }
+
+    pub fn schema_version(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))?)
+    }
+
+    /// v1: the v0.3 schema. Idempotent, because pre-versioned libraries
+    /// (user_version 0) may already contain any subset of it.
+    fn migration_1(&self) -> Result<()> {
         self.conn.execute_batch(
             r#"
             CREATE TABLE IF NOT EXISTS shelves (
@@ -175,8 +214,17 @@ impl Store {
         self.ensure_column("cards", "meta", "TEXT NOT NULL DEFAULT '{}'")?;
         self.conn.execute_batch(
             "CREATE INDEX IF NOT EXISTS cards_by_kind ON cards(kind);
-             CREATE INDEX IF NOT EXISTS cards_by_modified ON cards(modified DESC);
-             DELETE FROM chunks_fts WHERE NOT EXISTS (
+             CREATE INDEX IF NOT EXISTS cards_by_modified ON cards(modified DESC);",
+        )?;
+        Ok(())
+    }
+
+    /// Consistency repair that runs on every open, independent of schema
+    /// version: drop FTS rows whose chunk is gone or was rewritten, which
+    /// older builds could leave behind when ids were reused.
+    fn repair(&self) -> Result<()> {
+        self.conn.execute_batch(
+            "DELETE FROM chunks_fts WHERE NOT EXISTS (
                  SELECT 1 FROM chunks ch WHERE ch.id = chunks_fts.chunk_id
                  AND ch.card_id = chunks_fts.card_id AND ch.body = chunks_fts.body
              );",
