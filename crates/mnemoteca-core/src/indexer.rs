@@ -43,17 +43,36 @@ const SKIP_DIRS: &[&str] = &[
 pub struct Pipeline<'a> {
     pub ocr: &'a Ocr,
     pub visual: Option<&'a Visual>,
+    /// Worker threads for extraction, OCR and embedding. Writes stay on the
+    /// calling thread, so this never adds database contention.
+    pub threads: usize,
 }
 
 impl<'a> Pipeline<'a> {
     pub fn new(ocr: &'a Ocr) -> Self {
-        Self { ocr, visual: None }
+        Self {
+            ocr,
+            visual: None,
+            threads: default_threads(),
+        }
     }
 
     pub fn with_visual(mut self, visual: &'a Visual) -> Self {
         self.visual = Some(visual);
         self
     }
+
+    pub fn with_threads(mut self, threads: usize) -> Self {
+        self.threads = threads.max(1);
+        self
+    }
+}
+
+/// Leave one core for the interface and the writer.
+pub fn default_threads() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get().saturating_sub(1).clamp(1, 8))
+        .unwrap_or(2)
 }
 
 // Bump when extraction/preprocessing changes. Model-set changes also invalidate
@@ -88,6 +107,9 @@ pub struct Progress {
     pub seen: usize,
     pub indexed: usize,
     pub skipped: usize,
+    /// Files the walk sent for (re)processing; known once the walk ends.
+    pub queued: usize,
+    pub failed: usize,
     pub current: String,
 }
 
@@ -130,8 +152,35 @@ fn should_descend(entry: &DirEntry) -> bool {
     !is_hidden(entry)
 }
 
+/// A file the walk decided must be (re)processed.
+struct Job {
+    path: std::path::PathBuf,
+    path_str: String,
+    format: extract::Format,
+    category: extract::Category,
+    size: u64,
+    modified: i64,
+    stamp: Option<String>,
+    signature: String,
+}
+
+/// Everything about a file that can be computed without the database.
+struct Prepared {
+    job: Job,
+    title: String,
+    body: String,
+    chunks: Vec<String>,
+    meta_json: String,
+    ocr_ok: bool,
+    embedding: Option<Vec<f32>>,
+}
+
 /// Index every file under `shelf.path`, replacing chunks in place and
 /// forgetting cards whose files have disappeared.
+///
+/// Three stages: a sequential walk that skips unchanged files, a parallel
+/// prepare stage (extraction, OCR, CLIP) on `pipeline.threads` workers, and
+/// sequential writes on the calling thread, in whatever order files finish.
 pub fn index_shelf<F>(
     store: &Store,
     shelf: &Shelf,
@@ -161,6 +210,7 @@ where
     let image_signature = recognition_signature(pipeline, &engines);
     let mut progress = Progress::default();
     let mut keep: Vec<String> = Vec::new();
+    let mut jobs: Vec<Job> = Vec::new();
 
     let walker = WalkDir::new(root)
         .max_depth(16)
@@ -168,6 +218,7 @@ where
         .into_iter()
         .filter_entry(should_descend);
 
+    // Stage 1: walk. Cheap per file, so it stays sequential.
     let mut traversal_failed = false;
     for entry in walker {
         let entry = match entry {
@@ -222,127 +273,78 @@ where
             if store.index_unchanged(shelf.id, &path_str, meta.len() as i64, stamp, signature)? {
                 report.skipped += 1;
                 progress.skipped += 1;
-                if progress.seen % 10 == 0 {
+                if progress.seen % 25 == 0 {
                     progress.current = path_str;
                     on_progress(progress.clone());
                 }
                 continue;
             }
         }
-
-        let extracted = match extract::extract(path, format, pipeline.ocr) {
-            Ok(e) => e,
-            Err(e) => {
-                report.errors.push(format!("{path_str}: {e}"));
-                continue;
-            }
-        };
-
-        // Text-free files (photos without OCR, video, empty archives) are still
-        // cards: their name and kind become the searchable body.
-        let mut body = extracted.text.clone().unwrap_or_default();
-        let name_text = extract::name_tokens(path);
-        // EXIF words ("Canon EOS R6", "f/2.8", a capture date) are searchable
-        // even when the photo has no recognizable text.
-        let exif_text = exif_summary(&extracted.meta);
-        if body.trim().is_empty() {
-            body = format!(
-                "{name_text}\n\n{} file · {} · {}\n{path_str}\n{exif_text}",
-                category.as_str(),
-                human_size(meta.len()),
-                category.as_str(),
-            );
-        } else if category == extract::Category::Image {
-            // Keep the file name and camera details alongside the OCR text.
-            body = format!("{name_text}\n\n{body}\n{exif_text}");
-        }
-        let chunks = crate::text::chunk(&body);
-        if chunks.is_empty() {
-            report.skipped += 1;
-            continue;
-        }
-
-        let title = if category == extract::Category::Image || category == extract::Category::Media
-        {
-            pretty_name(path)
-        } else {
-            crate::text::title_for(path, &body)
-        };
         let modified = meta
             .modified()
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        let extracted_meta = extracted.meta.clone();
-        // put_visual records availability only once the vector is persisted.
-        let embedding = match (pipeline.visual, category) {
-            (Some(visual), extract::Category::Image) => visual.embed_image(path),
-            _ => None,
-        };
-        let meta_json = serde_json::to_string(&extracted_meta).unwrap_or_else(|_| "{}".into());
-
-        match store.put_card(
-            shelf.id,
-            &path_str,
-            &title,
-            &extract::extension(path),
-            category.as_str(),
-            &meta_json,
-            meta.len() as i64,
+        jobs.push(Job {
+            path: path.to_path_buf(),
+            path_str,
+            format,
+            category,
+            size: meta.len(),
             modified,
-            &body,
-            &chunks,
-        ) {
-            Ok((new, card_id)) => {
-                if new {
-                    report.indexed += 1;
-                    progress.indexed += 1;
-                    *report.by_kind.entry(category.as_str().into()).or_default() += 1;
-                } else {
-                    report.updated += 1;
-                    progress.indexed += 1;
-                }
-                let mut retry = format == extract::Format::Image
-                    && !engines.is_empty()
-                    && extracted_meta.ocr != Some(true);
-                if category == extract::Category::Image
-                    && pipeline.visual.is_some()
-                    && embedding.is_none()
-                {
-                    retry = true;
-                }
-                if let Some(vec) = &embedding {
-                    match store.put_visual(card_id, vec) {
-                        Ok(()) => report.embedded += 1,
-                        Err(e) => {
-                            retry = true;
-                            report.errors.push(format!("{path_str}: {e}"));
+            stamp,
+            signature: signature.to_string(),
+        });
+    }
+    progress.queued = jobs.len();
+    on_progress(progress.clone());
+
+    // Cheap text formats first, so most of the library is searchable early;
+    // photos (OCR, CLIP) trail behind.
+    jobs.sort_by_key(|j| j.category == extract::Category::Image);
+
+    // Stages 2 and 3: prepare in parallel, write here as results arrive.
+    if !report.cancelled && !jobs.is_empty() {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(pipeline.threads)
+            .thread_name(|i| format!("mnemoteca-index-{i}"))
+            .build()
+            .map_err(|e| crate::Error::Invalid(format!("could not start indexing workers: {e}")))?;
+        let (tx, rx) = std::sync::mpsc::sync_channel::<std::result::Result<Prepared, String>>(64);
+        std::thread::scope(|scope| -> Result<()> {
+            scope.spawn(move || {
+                use rayon::prelude::*;
+                pool.install(|| {
+                    jobs.into_par_iter().for_each_with(tx, |tx, job| {
+                        if extract::check_cancel(cancel) {
+                            return;
                         }
-                    }
+                        let _ = tx.send(prepare(job, pipeline));
+                    });
+                });
+            });
+            for prepared in rx {
+                match prepared {
+                    Ok(prepared) => write_prepared(
+                        store,
+                        shelf,
+                        prepared,
+                        pipeline,
+                        &engines,
+                        &mut report,
+                        &mut progress,
+                    ),
+                    Err(e) => report.errors.push(e),
                 }
-                // Never certify a snapshot if the file changed while being
-                // read, or if its high-resolution timestamp is unavailable.
-                if let (Some(stamp), Ok(after)) = (&stamp, std::fs::metadata(path)) {
-                    if after.len() == meta.len() && modified_ns(&after).as_ref() == Some(stamp) {
-                        if let Err(e) = store.put_index_fingerprint(
-                            card_id,
-                            meta.len() as i64,
-                            stamp,
-                            signature,
-                            retry,
-                        ) {
-                            report.errors.push(format!("{path_str}: {e}"));
-                        }
-                    }
+                if (progress.indexed + progress.failed) % 10 == 0 {
+                    on_progress(progress.clone());
                 }
             }
-            Err(e) => report.errors.push(format!("{path_str}: {e}")),
-        }
-
-        if progress.seen % 10 == 0 {
-            progress.current = path_str;
-            on_progress(progress.clone());
+            Ok(())
+        })?;
+        if extract::check_cancel(cancel) {
+            report.cancelled = true;
         }
     }
 
@@ -357,6 +359,141 @@ where
     on_progress(progress);
     report.duration_ms = started.elapsed().as_millis();
     Ok(report)
+}
+
+/// Extraction, OCR and embedding for one file. Touches no database state.
+fn prepare(job: Job, pipeline: Pipeline<'_>) -> std::result::Result<Prepared, String> {
+    let path = job.path.as_path();
+    let category = job.category;
+    let extracted = extract::extract(path, job.format, pipeline.ocr)
+        .map_err(|e| format!("{}: {e}", job.path_str))?;
+
+    // Text-free files (photos without OCR, video, empty archives) are still
+    // cards: their name and kind become the searchable body.
+    let mut body = extracted.text.clone().unwrap_or_default();
+    let name_text = extract::name_tokens(path);
+    // EXIF words ("Canon EOS R6", "f/2.8", a capture date) are searchable
+    // even when the photo has no recognizable text.
+    let exif_text = exif_summary(&extracted.meta);
+    if body.trim().is_empty() {
+        body = format!(
+            "{name_text}\n\n{} file · {} · {}\n{}\n{exif_text}",
+            category.as_str(),
+            human_size(job.size),
+            category.as_str(),
+            job.path_str,
+        );
+    } else if category == extract::Category::Image {
+        // Keep the file name and camera details alongside the OCR text.
+        body = format!("{name_text}\n\n{body}\n{exif_text}");
+    }
+    let chunks = crate::text::chunk(&body);
+
+    let title = if category == extract::Category::Image || category == extract::Category::Media {
+        pretty_name(path)
+    } else {
+        crate::text::title_for(path, &body)
+    };
+    // put_visual records availability only once the vector is persisted.
+    let embedding = match (pipeline.visual, category) {
+        (Some(visual), extract::Category::Image) => visual.embed_image(path),
+        _ => None,
+    };
+    let meta_json = serde_json::to_string(&extracted.meta).unwrap_or_else(|_| "{}".into());
+    Ok(Prepared {
+        title,
+        body,
+        chunks,
+        meta_json,
+        ocr_ok: extracted.meta.ocr == Some(true),
+        embedding,
+        job,
+    })
+}
+
+fn write_prepared(
+    store: &Store,
+    shelf: &Shelf,
+    prepared: Prepared,
+    pipeline: Pipeline<'_>,
+    engines: &[crate::ocr::Engine],
+    report: &mut IndexReport,
+    progress: &mut Progress,
+) {
+    let Prepared {
+        job,
+        title,
+        body,
+        chunks,
+        meta_json,
+        ocr_ok,
+        embedding,
+    } = prepared;
+    let path = job.path.as_path();
+    let category = job.category;
+    progress.current = job.path_str.clone();
+    if chunks.is_empty() {
+        report.skipped += 1;
+        progress.skipped += 1;
+        return;
+    }
+    match store.put_card(
+        shelf.id,
+        &job.path_str,
+        &title,
+        &extract::extension(path),
+        category.as_str(),
+        &meta_json,
+        job.size as i64,
+        job.modified,
+        &body,
+        &chunks,
+    ) {
+        Ok((new, card_id)) => {
+            progress.indexed += 1;
+            if new {
+                report.indexed += 1;
+                *report.by_kind.entry(category.as_str().into()).or_default() += 1;
+            } else {
+                report.updated += 1;
+            }
+            let mut retry = job.format == extract::Format::Image && !engines.is_empty() && !ocr_ok;
+            if category == extract::Category::Image
+                && pipeline.visual.is_some()
+                && embedding.is_none()
+            {
+                retry = true;
+            }
+            if let Some(vec) = &embedding {
+                match store.put_visual(card_id, vec) {
+                    Ok(()) => report.embedded += 1,
+                    Err(e) => {
+                        retry = true;
+                        report.errors.push(format!("{}: {e}", job.path_str));
+                    }
+                }
+            }
+            // Never certify a snapshot if the file changed while being
+            // read, or if its high-resolution timestamp is unavailable.
+            if let (Some(stamp), Ok(after)) = (&job.stamp, std::fs::metadata(path)) {
+                if after.len() == job.size && modified_ns(&after).as_ref() == Some(stamp) {
+                    if let Err(e) = store.put_index_fingerprint(
+                        card_id,
+                        job.size as i64,
+                        stamp,
+                        &job.signature,
+                        retry,
+                    ) {
+                        report.errors.push(format!("{}: {e}", job.path_str));
+                    }
+                }
+            }
+        }
+        Err(e) => {
+            progress.failed += 1;
+            report.errors.push(format!("{}: {e}", job.path_str));
+        }
+    }
 }
 
 /// Human-readable EXIF line(s) for the searchable body.
@@ -464,6 +601,51 @@ mod tests {
         let hits = store.search("strange", 5).unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].kind, "file");
+    }
+
+    #[test]
+    fn parallel_workers_index_every_file_exactly_once() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..120 {
+            std::fs::write(
+                dir.path().join(format!("note-{i}.md")),
+                format!(
+                    "# Note {i}
+
+marker{i} shared body text"
+                ),
+            )
+            .unwrap();
+        }
+        let store = Store::in_memory().unwrap();
+        store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+        let shelf = store.shelf(1).unwrap().unwrap();
+        let mut last = Progress::default();
+        let report = index_shelf(
+            &store,
+            &shelf,
+            &AtomicBool::new(false),
+            Pipeline::new(&Ocr::disabled()).with_threads(4),
+            |p| last = p,
+        )
+        .unwrap();
+        assert_eq!(report.indexed, 120);
+        assert_eq!(last.queued, 120);
+        assert_eq!(last.indexed, 120);
+        assert_eq!(store.stats().unwrap().cards, 120);
+        assert_eq!(store.search("marker77", 5).unwrap().len(), 1);
+
+        // A second pass finds nothing to do.
+        let again = index_shelf(
+            &store,
+            &shelf,
+            &AtomicBool::new(false),
+            Pipeline::new(&Ocr::disabled()).with_threads(4),
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(again.skipped, 120);
+        assert_eq!(again.indexed + again.updated, 0);
     }
 
     #[test]
