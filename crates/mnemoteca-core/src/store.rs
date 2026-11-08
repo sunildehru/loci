@@ -495,6 +495,35 @@ impl Store {
         Ok(Some(CardDetail { card, body, chunks }))
     }
 
+    /// The on-disk path of a card, only if it still resolves to a location
+    /// inside its shelf. The interface asks to open cards, never raw paths,
+    /// so a compromised webview cannot open arbitrary files.
+    pub fn card_path_in_shelf(&self, card_id: i64) -> Result<std::path::PathBuf> {
+        let (path, root): (String, String) = self
+            .conn
+            .query_row(
+                "SELECT c.path, s.path FROM cards c JOIN shelves s ON s.id = c.shelf_id
+                 WHERE c.id = ?1",
+                params![card_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(|| Error::Invalid("that card is no longer in the library".into()))?;
+        let canonical = |p: &str| {
+            std::fs::canonicalize(p).map_err(|source| Error::Io {
+                path: p.to_string(),
+                source,
+            })
+        };
+        let file = canonical(&path)?;
+        if !file.starts_with(canonical(&root)?) {
+            return Err(Error::Invalid(
+                "that file now resolves outside its shelf".into(),
+            ));
+        }
+        Ok(file)
+    }
+
     pub fn recent(&self, limit: usize) -> Result<Vec<Card>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, shelf_id, title, path, ext, kind, meta, size, modified, excerpt

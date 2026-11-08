@@ -238,3 +238,24 @@ fn refuses_a_library_from_a_newer_build() {
         .expect("newer schema must be rejected");
     assert!(error.to_string().contains("newer Mnemoteca"));
 }
+
+#[test]
+fn card_paths_resolve_only_inside_their_shelf() {
+    let shelf = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let inside_file = shelf.path().join("note.md");
+    std::fs::write(&inside_file, "inside").unwrap();
+    let outside_file = outside.path().join("secret.md");
+    std::fs::write(&outside_file, "outside").unwrap();
+
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", shelf.path().to_str().unwrap()).unwrap();
+    let good = put(&s, 1, inside_file.to_str().unwrap(), "doc", "inside");
+    // A card row pointing outside its shelf (e.g. a tampered database).
+    let bad = put(&s, 1, outside_file.to_str().unwrap(), "doc", "outside");
+
+    let resolved = s.card_path_in_shelf(good).unwrap();
+    assert_eq!(resolved, std::fs::canonicalize(&inside_file).unwrap());
+    assert!(s.card_path_in_shelf(bad).is_err());
+    assert!(s.card_path_in_shelf(9999).is_err());
+}

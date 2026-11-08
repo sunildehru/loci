@@ -61,14 +61,15 @@ export async function recentCards(limit = 40, shelfId: number | null = null) {
   return invoke<LibraryState["recent"]>("recent_cards", { limit, shelfId });
 }
 
-export function openPath(path: string): Promise<void> {
+/** Open a card's file. The shell resolves and confines the path itself. */
+export function openCard(id: number): Promise<void> {
   if (!isDesktop) return Promise.resolve();
-  return invoke("open_path", { path });
+  return invoke("open_card", { id });
 }
 
-export function revealPath(path: string): Promise<void> {
+export function revealCard(id: number): Promise<void> {
   if (!isDesktop) return Promise.resolve();
-  return invoke("reveal_path", { path });
+  return invoke("reveal_card", { id });
 }
 
 export function cancelIndex(): Promise<boolean> {

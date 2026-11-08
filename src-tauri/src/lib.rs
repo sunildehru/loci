@@ -366,16 +366,31 @@ async fn visual_index(
     .await
 }
 
+/// Open a card's file with the system default app. The webview sends a card
+/// id; the path is resolved and confined to the card's shelf here.
 #[tauri::command]
-fn open_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+async fn open_card(app: tauri::AppHandle, id: i64) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener().open_path(path, None::<&str>).map_err(err)
+    let opener = app.clone();
+    let path = blocking(app, move |state| {
+        state.library.read().card_path_in_shelf(id).map_err(err)
+    })
+    .await?;
+    opener
+        .opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(err)
 }
 
 #[tauri::command]
-fn reveal_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+async fn reveal_card(app: tauri::AppHandle, id: i64) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener().reveal_item_in_dir(path).map_err(err)
+    let opener = app.clone();
+    let path = blocking(app, move |state| {
+        state.library.read().card_path_in_shelf(id).map_err(err)
+    })
+    .await?;
+    opener.opener().reveal_item_in_dir(path).map_err(err)
 }
 
 pub fn run() {
@@ -418,8 +433,8 @@ pub fn run() {
             model_status,
             download_models,
             visual_index,
-            open_path,
-            reveal_path
+            open_card,
+            reveal_card
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");
