@@ -204,7 +204,7 @@ pub(crate) mod tests {
         use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
         let font_data = std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../public/fonts/Inter-Regular.otf"
+            "/tests/fixtures/fonts/Inter-Regular.otf"
         ))
         .expect("bundled Inter font");
         let font = FontVec::try_from_vec(font_data).unwrap();
