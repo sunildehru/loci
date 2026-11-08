@@ -1,13 +1,15 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, RwLock};
 
-use mnemoteca_core::{indexer, models, Card, CardDetail, Hit, Ocr, Shelf, Stats, Store, Visual};
+use mnemoteca_core::{
+    indexer, models, Card, CardDetail, Hit, Library, Ocr, Shelf, Stats, Store, Visual,
+};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
 pub struct AppState {
-    store: Arc<Mutex<Store>>,
+    library: Arc<Library>,
     indexing: Arc<AtomicBool>,
     cancel: Arc<AtomicBool>,
     downloading: Arc<AtomicBool>,
@@ -101,7 +103,7 @@ fn stats_for(state: &AppState, store: &Store) -> Result<Stats, String> {
 #[tauri::command]
 async fn library_state(app: tauri::AppHandle) -> Result<LibraryState, String> {
     blocking(app, |state| {
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.read();
         Ok(LibraryState {
             shelves: store.shelves().map_err(err)?,
             stats: stats_for(state, &store)?,
@@ -119,7 +121,7 @@ async fn add_shelf(
 ) -> Result<Vec<Shelf>, String> {
     let scope = app.asset_protocol_scope();
     blocking(app, move |state| {
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.write();
         store.add_shelf(&name, &path).map_err(err)?;
         scope.allow_directory(&path, true).map_err(err)?;
         store.shelves().map_err(err)
@@ -130,7 +132,7 @@ async fn add_shelf(
 #[tauri::command]
 async fn remove_shelf(app: tauri::AppHandle, id: i64) -> Result<Vec<Shelf>, String> {
     blocking(app, move |state| {
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.write();
         store.remove_shelf(id).map_err(err)?;
         store.shelves().map_err(err)
     })
@@ -152,7 +154,7 @@ async fn index_shelf(app: tauri::AppHandle, id: i64) -> Result<IndexOutcome, Str
         let _busy = busy;
         let ocr = state.ocr.read().map_err(err)?.clone();
         let visual = ensure_visual(state);
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.write();
         let shelf = store
             .shelf(id)
             .map_err(err)?
@@ -197,7 +199,7 @@ async fn search(
 ) -> Result<Vec<Hit>, String> {
     blocking(app, move |state| {
         let query_vec = ensure_visual(state).and_then(|v| v.embed_text(&query));
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.read();
         store
             .search_scoped(
                 &query,
@@ -213,10 +215,7 @@ async fn search(
 
 #[tauri::command]
 async fn get_card(app: tauri::AppHandle, id: i64) -> Result<Option<CardDetail>, String> {
-    blocking(app, move |state| {
-        state.store.lock().map_err(err)?.card(id).map_err(err)
-    })
-    .await
+    blocking(app, move |state| state.library.read().card(id).map_err(err)).await
 }
 
 #[tauri::command]
@@ -226,7 +225,7 @@ async fn recent_cards(
     shelf_id: Option<i64>,
 ) -> Result<Vec<Card>, String> {
     blocking(app, move |state| {
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.read();
         match shelf_id {
             Some(id) => store.recent_for_shelf(limit.unwrap_or(40), id).map_err(err),
             None => store.recent(limit.unwrap_or(40)).map_err(err),
@@ -238,7 +237,7 @@ async fn recent_cards(
 #[tauri::command]
 async fn stats(app: tauri::AppHandle) -> Result<Stats, String> {
     blocking(app, |state| {
-        let store = state.store.lock().map_err(err)?;
+        let store = state.library.read();
         stats_for(state, &store)
     })
     .await
@@ -256,12 +255,7 @@ async fn model_status(app: tauri::AppHandle) -> Result<ModelStatus, String> {
             .iter()
             .map(|e| e.as_str().to_string())
             .collect();
-        let embedded_images = state
-            .store
-            .lock()
-            .map_err(err)?
-            .visual_count()
-            .map_err(err)?;
+        let embedded_images = state.library.read().visual_count().map_err(err)?;
         Ok(ModelStatus {
             paddle: ocr.engines().iter().any(|e| e.as_str() == "paddleocr"),
             visual: ensure_visual(state).is_some(),
@@ -336,9 +330,8 @@ async fn visual_index(
         let visual = ensure_visual(state)
             .ok_or_else(|| "visual models are not downloaded or could not load".to_string())?;
         let cards = state
-            .store
-            .lock()
-            .map_err(err)?
+            .library
+            .read()
             .cards_missing_visual_scoped(limit.unwrap_or(5000), shelf_id)
             .map_err(err)?;
         let total = cards.len();
@@ -350,9 +343,8 @@ async fn visual_index(
             }
             if let Some(vec) = visual.embed_image(std::path::Path::new(&card.path)) {
                 state
-                    .store
-                    .lock()
-                    .map_err(err)?
+                    .library
+                    .write()
                     .put_visual(card.id, &vec)
                     .map_err(err)?;
                 done += 1;
@@ -396,13 +388,13 @@ pub fn run() {
             let models_dir = dir.join("models");
             // Surface persistence failures instead of silently losing a library
             // in an in-memory fallback that looks like a successful startup.
-            let store = Store::open(&dir.join("library.db"))?;
-            for shelf in store.shelves()? {
+            let library = Library::open(&dir.join("library.db"), 3)?;
+            for shelf in library.read().shelves()? {
                 app.asset_protocol_scope()
                     .allow_directory(&shelf.path, true)?;
             }
             app.manage(AppState {
-                store: Arc::new(Mutex::new(store)),
+                library: Arc::new(library),
                 indexing: Arc::new(AtomicBool::new(false)),
                 cancel: Arc::new(AtomicBool::new(false)),
                 downloading: Arc::new(AtomicBool::new(false)),
