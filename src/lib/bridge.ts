@@ -192,3 +192,45 @@ export function onFileDrop(handler: (paths: string[]) => void): () => void {
     unlisten?.();
   };
 }
+
+export type Diagnostics = {
+  version: string;
+  os: string;
+  arch: string;
+  schema: number;
+  shelves: number;
+  cards: number;
+  chunks: number;
+  embedded_images: number;
+  ocr_engines: string[];
+  visual_model: boolean;
+  index_threads: number;
+  logs_dir: string;
+};
+
+/** Redacted capability/version report for bug reports. */
+export async function diagnostics(): Promise<Diagnostics> {
+  if (!isDesktop) {
+    const s = mock.libraryState().stats;
+    return {
+      version: "0.4.0-sample",
+      os: "browser",
+      arch: "n/a",
+      schema: 0,
+      shelves: s.shelves,
+      cards: s.cards,
+      chunks: s.chunks,
+      embedded_images: s.visual,
+      ocr_engines: [],
+      visual_model: false,
+      index_threads: 1,
+      logs_dir: "(sample library: no logs)",
+    };
+  }
+  return invoke<Diagnostics>("diagnostics");
+}
+
+export function openLogs(): Promise<void> {
+  if (!isDesktop) return Promise.resolve();
+  return invoke("open_logs");
+}

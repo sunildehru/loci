@@ -125,6 +125,11 @@ where
         }
         let target = path_for(dir, file);
         let part = target.with_extension("part");
+        tracing::info!(
+            model = file.name,
+            bytes = file.bytes,
+            "downloading model file"
+        );
         let response = ureq::get(file.url)
             .call()
             .map_err(|e| crate::Error::Invalid(format!("could not download {}: {e}", file.name)))?;

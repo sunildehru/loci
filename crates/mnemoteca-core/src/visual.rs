@@ -102,14 +102,24 @@ impl Visual {
 }
 
 fn session(path: &Path) -> Option<Session> {
-    Session::builder(crate::ocr::paddle::environment())
-        .ok()?
-        .with_optimization_level(GraphOptimizationLevel::Level3)
-        .ok()?
-        .with_intra_threads(2)
-        .ok()?
-        .commit_from_file(path)
-        .ok()
+    // Each builder step returns its own error type; flatten them to text.
+    let built = (|| -> std::result::Result<Session, String> {
+        Session::builder(crate::ocr::paddle::environment())
+            .map_err(|e| e.to_string())?
+            .with_optimization_level(GraphOptimizationLevel::Level3)
+            .map_err(|e| e.to_string())?
+            .with_intra_threads(2)
+            .map_err(|e| e.to_string())?
+            .commit_from_file(path)
+            .map_err(|e| e.to_string())
+    })();
+    match built {
+        Ok(session) => Some(session),
+        Err(error) => {
+            tracing::warn!(model = %path.display(), %error, "could not load ONNX model");
+            None
+        }
+    }
 }
 
 fn to_rgb(img: &DynamicImage) -> RgbImage {

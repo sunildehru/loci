@@ -17,6 +17,9 @@ pub struct AppState {
     ocr: RwLock<Arc<Ocr>>,
     visual: RwLock<Option<Arc<Visual>>>,
     visual_loaded: AtomicBool,
+    logs_dir: PathBuf,
+    // Flushes buffered log lines on shutdown; must outlive the app.
+    _log_guard: Option<tracing_appender::non_blocking::WorkerGuard>,
 }
 
 #[derive(Serialize)]
@@ -393,6 +396,83 @@ async fn reveal_card(app: tauri::AppHandle, id: i64) -> Result<(), String> {
     opener.opener().reveal_item_in_dir(path).map_err(err)
 }
 
+/// Local, rotating log files in `<app data>/logs` (7 days kept). Nothing is
+/// sent anywhere. `MNEMOTECA_LOG` overrides the filter (e.g. `debug`).
+fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking::WorkerGuard> {
+    use tracing_subscriber::{fmt, prelude::*, EnvFilter};
+    let appender = tracing_appender::rolling::Builder::new()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("mnemoteca")
+        .filename_suffix("log")
+        .max_log_files(7)
+        .build(dir)
+        .ok()?;
+    let (writer, guard) = tracing_appender::non_blocking(appender);
+    let filter = EnvFilter::try_from_env("MNEMOTECA_LOG")
+        .unwrap_or_else(|_| EnvFilter::new("info,ort=warn"));
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt::layer().with_writer(writer).with_ansi(false))
+        .try_init()
+        .ok()?;
+    Some(guard)
+}
+
+#[derive(Serialize)]
+struct Diagnostics {
+    version: &'static str,
+    os: &'static str,
+    arch: &'static str,
+    schema: i64,
+    shelves: i64,
+    cards: i64,
+    chunks: i64,
+    embedded_images: i64,
+    ocr_engines: Vec<String>,
+    visual_model: bool,
+    index_threads: usize,
+    logs_dir: String,
+}
+
+/// A redacted system report for bug reports: versions, capabilities and
+/// counts only. No paths inside shelves, no queries, no file names.
+#[tauri::command]
+async fn diagnostics(app: tauri::AppHandle) -> Result<Diagnostics, String> {
+    blocking(app, |state| {
+        let ocr = state.ocr.read().map_err(err)?.clone();
+        let store = state.library.read();
+        let stats = store.stats().map_err(err)?;
+        Ok(Diagnostics {
+            version: env!("CARGO_PKG_VERSION"),
+            os: std::env::consts::OS,
+            arch: std::env::consts::ARCH,
+            schema: store.schema_version().map_err(err)?,
+            shelves: stats.shelves,
+            cards: stats.cards,
+            chunks: stats.chunks,
+            embedded_images: stats.visual,
+            ocr_engines: ocr
+                .engines()
+                .iter()
+                .map(|e| e.as_str().to_string())
+                .collect(),
+            visual_model: state.visual_loaded.load(Ordering::SeqCst)
+                && state.visual.read().map(|v| v.is_some()).unwrap_or(false),
+            index_threads: indexer::default_threads(),
+            logs_dir: state.logs_dir.display().to_string(),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+fn open_logs(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(state.logs_dir.to_string_lossy(), None::<&str>)
+        .map_err(err)
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -401,6 +481,10 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let models_dir = dir.join("models");
+            let logs_dir = dir.join("logs");
+            std::fs::create_dir_all(&logs_dir)?;
+            let log_guard = init_logging(&logs_dir);
+            tracing::info!(version = env!("CARGO_PKG_VERSION"), "Mnemoteca starting");
             // Surface persistence failures instead of silently losing a library
             // in an in-memory fallback that looks like a successful startup.
             let library = Library::open(&dir.join("library.db"), 3)?;
@@ -417,6 +501,8 @@ pub fn run() {
                 visual: RwLock::new(None),
                 visual_loaded: AtomicBool::new(false),
                 models_dir,
+                logs_dir,
+                _log_guard: log_guard,
             });
             Ok(())
         })
@@ -434,7 +520,9 @@ pub fn run() {
             download_models,
             visual_index,
             open_card,
-            reveal_card
+            reveal_card,
+            diagnostics,
+            open_logs
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");

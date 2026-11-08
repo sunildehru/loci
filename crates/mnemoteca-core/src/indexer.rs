@@ -204,6 +204,11 @@ where
         shelf_id: shelf.id,
         ..Default::default()
     };
+    tracing::info!(
+        shelf = shelf.id,
+        threads = pipeline.threads,
+        "index run started"
+    );
     // Resolve availability (including a recovered Paddle load) once per run.
     // Include all fallback engines, not just the preferred recognizer.
     let engines = pipeline.ocr.engines();
@@ -358,6 +363,22 @@ where
     progress.current.clear();
     on_progress(progress);
     report.duration_ms = started.elapsed().as_millis();
+    tracing::info!(
+        shelf = shelf.id,
+        indexed = report.indexed,
+        updated = report.updated,
+        skipped = report.skipped,
+        removed = report.removed,
+        embedded = report.embedded,
+        errors = report.errors.len(),
+        cancelled = report.cancelled,
+        threads = pipeline.threads,
+        ms = report.duration_ms as u64,
+        "index run finished"
+    );
+    for error in report.errors.iter().take(20) {
+        tracing::debug!(shelf = shelf.id, %error, "index error");
+    }
     Ok(report)
 }
 
