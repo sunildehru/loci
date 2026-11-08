@@ -13,9 +13,9 @@ import {
   onFileDrop,
   recentCards,
   onIndexProgress,
-  openCard,
+  openCard as openCardFile,
   removeShelf as bridgeRemoveShelf,
-  revealCard,
+  revealCard as revealCardFile,
   runIndex,
   search as bridgeSearch,
 } from "./lib/bridge";
@@ -351,8 +351,8 @@ export default function App() {
             detail={detail}
             loading={detailLoading}
             onClose={closeDetail}
-            onOpen={(c) => openCard(c.id).catch(() => notify("Could not open that file", c.path, "warn"))}
-            onReveal={(c) => revealCard(c.id).catch(() => notify("Could not reveal that file", c.path, "warn"))}
+            onOpen={(c) => openCardFile(c.id).catch(() => notify("Could not open that file", c.path, "warn"))}
+            onReveal={(c) => revealCardFile(c.id).catch(() => notify("Could not reveal that file", c.path, "warn"))}
           />
         </div>
 
