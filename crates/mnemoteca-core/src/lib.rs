@@ -48,3 +48,10 @@ pub fn now() -> i64 {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
 }
+
+/// A folder that exists on every platform, for tests whose shelf root only
+/// needs to pass the existence check (`/tmp` does not exist on Windows).
+#[cfg(test)]
+pub(crate) fn test_root() -> String {
+    std::env::temp_dir().to_string_lossy().into_owned()
+}

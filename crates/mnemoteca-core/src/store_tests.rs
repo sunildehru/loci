@@ -26,7 +26,7 @@ fn vector() -> Vec<f32> {
 #[test]
 fn refresh_replaces_fts_metadata_and_visual_vectors() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "obsoletecamera");
     s.put_visual(id, &vector()).unwrap();
     assert!(s.has_visual(id).unwrap());
@@ -69,7 +69,7 @@ fn refresh_replaces_fts_metadata_and_visual_vectors() {
 #[test]
 fn failed_refresh_rolls_back_card_chunks_fts_and_visual() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "oldbody");
     s.put_visual(id, &vector()).unwrap();
     s.conn.execute_batch("CREATE TRIGGER fail_chunk BEFORE INSERT ON chunks BEGIN SELECT RAISE(ABORT, 'test failure'); END;").unwrap();
@@ -96,7 +96,7 @@ fn failed_refresh_rolls_back_card_chunks_fts_and_visual() {
 #[test]
 fn visual_insert_is_atomic_and_rejects_invalid_vectors() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "photo");
     for v in [vec![1.0; 2], vec![0.0; 512], vec![f32::NAN; 512]] {
         assert!(s.put_visual(id, &v).is_err());
@@ -156,7 +156,7 @@ fn scoped_search_filters_all_channels_before_candidate_limits() {
 #[test]
 fn deletion_cascades_vectors_and_cleans_fts() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "photo");
     s.put_visual(id, &vector()).unwrap();
     assert_eq!(s.forget_missing(1, &[]).unwrap(), 1);
@@ -190,7 +190,7 @@ fn backfill_scope_is_applied_before_limit() {
 #[test]
 fn opening_legacy_library_cleans_ghost_fts_rows_even_if_ids_were_reused() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/photo.png", "image", "currentbody");
     let chunk_id: i64 = s
         .conn

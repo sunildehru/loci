@@ -799,7 +799,7 @@ mod tests {
 
     fn seeded() -> Store {
         let s = Store::in_memory().unwrap();
-        s.add_shelf("Research", "/tmp").unwrap();
+        s.add_shelf("Research", &crate::test_root()).unwrap();
         s.put_card(
             1,
             "/tmp/outage.md",

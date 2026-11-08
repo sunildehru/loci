@@ -1,7 +1,7 @@
 # Mnemoteca
 
 [![CI](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml/badge.svg)](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-15181d.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-15181d.svg)](LICENSE)
 
 **A library for your memory.**
 
@@ -256,4 +256,9 @@ Third-party notices that accompany the bundled frontend and engine are under [`p
 
 ## License
 
-MIT
+Licensed under the [Apache License, Version 2.0](LICENSE); see also [NOTICE](NOTICE). Versions up
+to 0.3 were released under the MIT licence. Third-party notices for everything the app bundles are
+in [`public/licenses`](public/licenses).
+
+"Mnemoteca" and the Mnemoteca mark identify this project; the licence does not grant permission to use them
+for other products (Apache-2.0, section 6).

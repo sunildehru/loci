@@ -57,3 +57,9 @@ Short imperative subjects, a body when the *why* is not obvious. One logical cha
 
 Include the platform, the file type involved, whether OCR is installed, and the index report from
 the last run (Settings → Shelves shows file counts and timestamps).
+
+## Licence
+
+Mnemoteca is licensed under the Apache License, Version 2.0. Unless you say otherwise, anything you
+submit for inclusion is offered under the same licence (section 5 of the licence), with no extra
+terms or conditions.
