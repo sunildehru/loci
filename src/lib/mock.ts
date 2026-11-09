@@ -586,7 +586,7 @@ export function simulateIndex(shelfId: number, onProgress: (p: Progress) => void
   };
   const timer = window.setInterval(() => {
     const c = entries[seen];
-    if (c) { seen++; onProgress({ seen, indexed: 0, skipped: seen, current: c.path }); }
+    if (c) { seen++; onProgress({ seen, indexed: 0, skipped: seen, queued: entries.length, failed: 0, current: c.path }); }
     if (seen >= entries.length) finish(false);
   }, 260);
   return () => finish(true);

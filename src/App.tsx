@@ -174,7 +174,7 @@ export default function App() {
   const runShelf = useCallback(async (shelfId: number): Promise<IndexReport> => {
     if (activeRun.current) throw new Error("Another shelf is being indexed.");
     const run = runIndex(shelfId, setProgress); activeRun.current = run;
-    setIndexingShelf(shelfId); setProgress({seen:0,indexed:0,skipped:0,current:""});
+    setIndexingShelf(shelfId); setProgress({seen:0,indexed:0,skipped:0,queued:0,failed:0,current:""});
     try { const report = await run.done; await refresh(); return report; }
     finally { activeRun.current = null; setProgress(null); setIndexingShelf(null); }
   }, [refresh]);
