@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Shelf {
     pub id: i64,
     pub name: String,
@@ -18,6 +19,7 @@ pub struct Shelf {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Card {
     pub id: i64,
     pub shelf_id: i64,
@@ -32,6 +34,7 @@ pub struct Card {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CardDetail {
     pub card: Card,
     pub body: String,
@@ -39,6 +42,7 @@ pub struct CardDetail {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Hit {
     pub card_id: i64,
     pub chunk_id: i64,
@@ -53,6 +57,7 @@ pub struct Hit {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Stats {
     pub shelves: i64,
     pub cards: i64,

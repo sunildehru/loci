@@ -103,6 +103,7 @@ fn modified_ns(meta: &std::fs::Metadata) -> Option<String> {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Progress {
     pub seen: usize,
     pub indexed: usize,
@@ -114,6 +115,7 @@ pub struct Progress {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct IndexReport {
     pub shelf_id: i64,
     pub indexed: usize,

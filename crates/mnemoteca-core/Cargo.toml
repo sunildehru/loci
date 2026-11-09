@@ -21,6 +21,11 @@ ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] 
 sha2 = "0.10"
 rayon = "1.10"
 tracing = "0.1"
+ts-rs = { version = "12", optional = true }
+
+[features]
+# Generate TypeScript bindings for the IPC types: `cargo test --features ts`.
+ts = ["dep:ts-rs"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

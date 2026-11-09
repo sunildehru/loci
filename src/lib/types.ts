@@ -1,3 +1,17 @@
+// Wire types come from the Rust structs (ts-rs, `cargo test --features ts`
+// in crates/mnemoteca-core); CI fails if they drift. Only narrowing, such as
+// `kind` as a union, and UI-only types are written by hand here.
+import type { Card as RawCard } from "./generated/Card";
+import type { CardDetail as RawCardDetail } from "./generated/CardDetail";
+import type { Hit as RawHit } from "./generated/Hit";
+export type { Shelf } from "./generated/Shelf";
+export type { Stats } from "./generated/Stats";
+export type { DownloadProgress } from "./generated/DownloadProgress";
+export type { Progress } from "./generated/Progress";
+export type { IndexReport } from "./generated/IndexReport";
+import type { Shelf } from "./generated/Shelf";
+import type { Stats } from "./generated/Stats";
+
 export type Kind =
   | "doc"
   | "code"
@@ -21,6 +35,10 @@ export const KINDS: Kind[] = [
   "file",
 ];
 
+export type Card = Omit<RawCard, "kind"> & { kind: Kind };
+export type Hit = Omit<RawHit, "kind"> & { kind: Kind };
+export type CardDetail = Omit<RawCardDetail, "card"> & { card: Card };
+
 export const KIND_LABEL: Record<Kind, string> = {
   doc: "Documents",
   code: "Code",
@@ -33,52 +51,6 @@ export const KIND_LABEL: Record<Kind, string> = {
   file: "Other files",
 };
 
-export interface Card {
-  id: number;
-  shelf_id: number;
-  title: string;
-  path: string;
-  ext: string;
-  kind: Kind;
-  meta: string;
-  size: number;
-  modified: number;
-  excerpt: string;
-}
-
-export interface Hit {
-  card_id: number;
-  chunk_id: number;
-  title: string;
-  path: string;
-  ext: string;
-  kind: Kind;
-  snippet: string;
-  score: number;
-  shelf_id: number;
-  shelf_name: string;
-}
-
-export interface Shelf {
-  id: number;
-  name: string;
-  path: string;
-  cards: number;
-  indexed_at: number | null;
-}
-
-export interface Stats {
-  shelves: number;
-  cards: number;
-  chunks: number;
-  bytes: number;
-  last_indexed: number | null;
-  by_kind: Record<string, number>;
-  ocr: boolean;
-  ocr_engine: string | null;
-  visual: number;
-}
-
 export interface ModelStatus {
   paddle: boolean;
   visual: boolean;
@@ -87,14 +59,6 @@ export interface ModelStatus {
   paddle_bytes: number;
   visual_bytes: number;
   embedded_images: number;
-}
-
-export interface DownloadProgress {
-  file: string;
-  file_index: number;
-  file_count: number;
-  done: number;
-  total: number;
 }
 
 export interface VisualProgress {
@@ -106,32 +70,6 @@ export interface LibraryState {
   shelves: Shelf[];
   stats: Stats;
   recent: Card[];
-}
-
-export interface CardDetail {
-  card: Card;
-  body: string;
-  chunks: number;
-}
-
-export interface Progress {
-  seen: number;
-  indexed: number;
-  skipped: number;
-  current: string;
-}
-
-export interface IndexReport {
-  shelf_id: number;
-  indexed: number;
-  updated: number;
-  skipped: number;
-  removed: number;
-  by_kind: Record<string, number>;
-  embedded: number;
-  errors: string[];
-  duration_ms: number;
-  cancelled: boolean;
 }
 
 export interface Meta {

@@ -20,6 +20,7 @@ pub struct ModelFile {
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct DownloadProgress {
     pub file: String,
     pub file_index: usize,
