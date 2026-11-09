@@ -12,6 +12,7 @@ pub mod indexer;
 pub mod library;
 pub mod models;
 pub mod ocr;
+pub mod query;
 pub mod semantic;
 pub mod store;
 pub mod text;
