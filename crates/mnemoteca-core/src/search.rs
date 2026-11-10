@@ -183,12 +183,19 @@ impl Store {
             relaxed: false,
             suggestion: None,
         };
-        if q.is_empty() && !q.has_filters() {
+        if input.trim().is_empty() {
             return Ok(result);
         }
 
         let mut lists: Vec<(&'static str, f64, Vec<Candidate>)> = Vec::new();
-        if q.is_empty() {
+        if q.is_empty() && !q.has_filters() {
+            // No words at all ("::", "=>"): only a literal scan can help.
+            lists.push((
+                "lexical",
+                W_LEXICAL,
+                self.substring(input.trim(), &q, &filter, pool)?,
+            ));
+        } else if q.is_empty() {
             // Filters only ("kind:image after:2024"): browse, newest first.
             lists.push(("filter", W_LEXICAL, self.browse(&filter, pool)?));
         } else {
@@ -570,8 +577,8 @@ fn edit_distance(a: &str, b: &str) -> usize {
     for (i, row) in d.iter_mut().enumerate() {
         row[0] = i;
     }
-    for j in 0..=m {
-        d[0][j] = j;
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
     }
     for i in 1..=n {
         for j in 1..=m {
