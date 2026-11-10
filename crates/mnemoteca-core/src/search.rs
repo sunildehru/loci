@@ -35,8 +35,9 @@ const W_VISUAL: f64 = 0.8;
 /// not offered as a "visual" result at all.
 pub const VISUAL_FLOOR: f32 = 0.22;
 const VISUAL_TOP: usize = 12;
-/// Learned text-embedding cosine floor (normalised bge/MiniLM vectors).
-pub const SEMANTIC_FLOOR: f32 = 0.45;
+/// Learned text-embedding cosine floor. bge-small scores run high: an
+/// unrelated recipe scored 0.44 against an invoice query, the invoice 0.72.
+pub const SEMANTIC_FLOOR: f32 = 0.60;
 
 /// Optional query vectors, computed by the caller from loaded models.
 #[derive(Default, Clone, Copy)]

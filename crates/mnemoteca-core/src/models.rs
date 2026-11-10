@@ -67,6 +67,24 @@ pub const VISUAL: &[ModelFile] = &[
     },
 ];
 
+/// BAAI bge-small-en-v1.5 (MIT), int8-quantised ONNX export by Xenova.
+/// 384-d sentence embeddings for meaning-based passage retrieval.
+pub const TEXT: &[ModelFile] = &[
+    ModelFile {
+        name: "text-bge-small.onnx",
+        url:
+            "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/onnx/model_quantized.onnx",
+        sha256: "6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4",
+        bytes: 34_014_426,
+    },
+    ModelFile {
+        name: "text-bge-tokenizer.json",
+        url: "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/tokenizer.json",
+        sha256: "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+        bytes: 711_396,
+    },
+];
+
 pub fn path_for(dir: &Path, file: &ModelFile) -> PathBuf {
     dir.join(file.name)
 }
