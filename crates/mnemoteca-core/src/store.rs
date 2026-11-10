@@ -74,10 +74,10 @@ pub struct Stats {
 }
 
 /// Latest schema version; equals `MIGRATIONS.len()`.
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 type Migration = fn(&Store) -> Result<()>;
-const MIGRATIONS: &[Migration] = &[Store::migration_1];
+const MIGRATIONS: &[Migration] = &[Store::migration_1, Store::migration_2];
 
 pub struct Store {
     conn: Connection,
@@ -224,6 +224,57 @@ impl Store {
         Ok(())
     }
 
+    /// v2 (0.4): curation and learned retrieval. Tags, notes and collections
+    /// hang off cards and cascade with them; notes get their own FTS table so
+    /// they survive re-extraction. chunk_vectors holds learned text vectors.
+    fn migration_2(&self) -> Result<()> {
+        self.conn.execute_batch(
+            r#"
+            CREATE TABLE card_tags (
+                card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+                tag TEXT NOT NULL,
+                PRIMARY KEY (card_id, tag)
+            ) WITHOUT ROWID;
+            CREATE INDEX card_tags_by_tag ON card_tags(tag);
+            CREATE TABLE card_notes (
+                card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+                body TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE VIRTUAL TABLE notes_fts USING fts5(
+                body,
+                card_id UNINDEXED,
+                tokenize = 'unicode61 remove_diacritics 2'
+            );
+            CREATE TABLE collections (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                query TEXT,
+                created_at INTEGER NOT NULL
+            );
+            CREATE TABLE collection_cards (
+                collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+                added_at INTEGER NOT NULL,
+                PRIMARY KEY (collection_id, card_id)
+            ) WITHOUT ROWID;
+            CREATE TABLE chunk_vectors (
+                chunk_id INTEGER PRIMARY KEY REFERENCES chunks(id) ON DELETE CASCADE,
+                vec BLOB NOT NULL
+            );
+            CREATE TABLE shelf_rules (
+                shelf_id INTEGER PRIMARY KEY REFERENCES shelves(id) ON DELETE CASCADE,
+                rules TEXT NOT NULL
+            );
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            "#,
+        )?;
+        Ok(())
+    }
+
     /// Consistency repair that runs on every open, independent of schema
     /// version: drop FTS rows whose chunk is gone or was rewritten, which
     /// older builds could leave behind when ids were reused.
@@ -232,7 +283,8 @@ impl Store {
             "DELETE FROM chunks_fts WHERE NOT EXISTS (
                  SELECT 1 FROM chunks ch WHERE ch.id = chunks_fts.chunk_id
                  AND ch.card_id = chunks_fts.card_id AND ch.body = chunks_fts.body
-             );",
+             );
+             DELETE FROM notes_fts WHERE card_id NOT IN (SELECT card_id FROM card_notes);",
         )?;
         Ok(())
     }
@@ -894,6 +946,10 @@ fn dedupe(hits: Vec<Hit>, limit: usize) -> Vec<Hit> {
     out.truncate(limit);
     out
 }
+
+#[path = "curation.rs"]
+mod curation;
+pub use curation::{Collection, ShelfRules};
 
 #[cfg(test)]
 mod tests {

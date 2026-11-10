@@ -22,7 +22,7 @@ pub use extract::{Category, Extracted, Format};
 pub use indexer::{index_shelf, IndexReport, Pipeline, Progress};
 pub use library::Library;
 pub use ocr::{Engine, Ocr};
-pub use store::{Card, CardDetail, Hit, Shelf, Stats, Store};
+pub use store::{Card, CardDetail, Collection, Hit, Shelf, ShelfRules, Stats, Store};
 pub use visual::Visual;
 
 /// Errors surfaced to the UI. Every variant has a human-readable message that
