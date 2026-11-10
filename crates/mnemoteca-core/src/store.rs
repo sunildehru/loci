@@ -54,6 +54,10 @@ pub struct Hit {
     pub score: f64,
     pub shelf_id: i64,
     pub shelf_name: String,
+    /// Retrieval channels that found this card: lexical, sketch, semantic,
+    /// visual or filter. Drives the "why this result" hint.
+    #[serde(default)]
+    pub channels: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -599,11 +603,8 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
-    /// Hybrid retrieval: FTS5 BM25 for candidates, then a vector-sketch cosine
-    /// blended in, then de-duplicated per card. Results carry the best snippet
-    /// from their highest-scoring chunk.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        self.search_with_visual(query, None, limit)
+        self.search_scoped(query, None, limit, None, None)
     }
 
     /// Text search, optionally blended with visual similarity. `query_vec` is
@@ -615,128 +616,6 @@ impl Store {
         limit: usize,
     ) -> Result<Vec<Hit>> {
         self.search_scoped(query, query_vec, limit, None, None)
-    }
-
-    /// Scope every retrieval channel before applying its candidate limit.
-    pub fn search_scoped(
-        &self,
-        query: &str,
-        query_vec: Option<&[f32]>,
-        limit: usize,
-        shelf_id: Option<i64>,
-        kind: Option<&str>,
-    ) -> Result<Vec<Hit>> {
-        let cleaned = query.trim();
-        if cleaned.is_empty() {
-            return Ok(Vec::new());
-        }
-        let limit = limit.clamp(1, 200);
-        let pool = (limit * 6).max(60);
-
-        let mut hits: Vec<Hit> = Vec::new();
-        if let Some(fts_query) = fts_query(cleaned) {
-            let mut stmt = self.conn.prepare(
-                "SELECT c.id, f.card_id, c.title, c.path, c.ext, c.kind, s.id, s.name,
-                        snippet(chunks_fts, 0, '«', '»', '…', 16) AS snip,
-                        bm25(chunks_fts) AS rank,
-                        f.chunk_id, ch.vec
-                 FROM chunks_fts f
-                 JOIN chunks ch ON ch.id = f.chunk_id
-                 JOIN cards c ON c.id = f.card_id
-                 JOIN shelves s ON s.id = c.shelf_id
-                 WHERE chunks_fts MATCH ?1
-                   AND (?3 IS NULL OR c.shelf_id = ?3)
-                   AND (?4 IS NULL OR c.kind = ?4)
-                 ORDER BY rank
-                 LIMIT ?2",
-            )?;
-            let qvec = self.embedder.embed(cleaned);
-            let rows = stmt.query_map(params![fts_query, pool as i64, shelf_id, kind], |r| {
-                let rank: f64 = r.get(9)?;
-                let vec: Vec<u8> = r.get(11)?;
-                Ok(Hit {
-                    card_id: r.get(1)?,
-                    chunk_id: r.get(10)?,
-                    title: r.get(2)?,
-                    path: r.get(3)?,
-                    ext: r.get(4)?,
-                    kind: r.get(5)?,
-                    shelf_id: r.get(6)?,
-                    shelf_name: r.get(7)?,
-                    snippet: r.get(8)?,
-                    score: -rank,
-                })
-                .map(|mut h: Hit| {
-                    let v = semantic::from_bytes(&vec);
-                    let sim = semantic::cosine(&qvec, &v) as f64;
-                    h.score = h.score.max(0.0) + sim * 3.0;
-                    h
-                })
-            })?;
-            hits = rows.collect::<rusqlite::Result<Vec<_>>>()?;
-        }
-
-        if hits.is_empty() {
-            hits = self.substring_search(cleaned, pool, shelf_id, kind)?;
-        }
-
-        if let Some(qvec) = query_vec {
-            if !qvec.is_empty() {
-                hits.extend(self.visual_search_scoped(qvec, limit, shelf_id, kind)?);
-            }
-        }
-
-        Ok(dedupe(hits, limit))
-    }
-
-    /// Nearest photos by CLIP cosine. Scores are scaled so a strong visual
-    /// match (~0.3) competes with a lexical hit instead of being buried.
-    pub fn visual_search(&self, query_vec: &[f32], limit: usize) -> Result<Vec<Hit>> {
-        self.visual_search_scoped(query_vec, limit, None, None)
-    }
-
-    fn visual_search_scoped(
-        &self,
-        query_vec: &[f32],
-        limit: usize,
-        shelf_id: Option<i64>,
-        kind: Option<&str>,
-    ) -> Result<Vec<Hit>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT c.id, c.title, c.path, c.ext, c.kind, s.id, s.name, v.vec
-             FROM image_vectors v
-             JOIN cards c ON c.id = v.card_id
-             JOIN shelves s ON s.id = c.shelf_id
-             WHERE c.kind = 'image' AND (?1 IS NULL OR c.shelf_id = ?1)
-               AND (?2 IS NULL OR c.kind = ?2)",
-        )?;
-        let rows = stmt.query_map(params![shelf_id, kind], |r| {
-            let vec: Vec<u8> = r.get(7)?;
-            Ok(Hit {
-                card_id: r.get(0)?,
-                chunk_id: 0,
-                title: r.get(1)?,
-                path: r.get(2)?,
-                ext: r.get(3)?,
-                kind: r.get(4)?,
-                shelf_id: r.get(5)?,
-                shelf_name: r.get(6)?,
-                snippet: "Visually similar".into(),
-                score: visual::cosine(query_vec, &visual::from_bytes(&vec)) as f64 * 8.0,
-            })
-        })?;
-        let mut hits: Vec<Hit> = rows
-            .collect::<rusqlite::Result<Vec<_>>>()?
-            .into_iter()
-            .filter(|h| h.score > 1.0)
-            .collect();
-        hits.sort_by(|a, b| {
-            b.score
-                .partial_cmp(&a.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        hits.truncate(limit);
-        Ok(hits)
     }
 
     pub fn put_visual(&self, card_id: i64, vec: &[f32]) -> Result<()> {
@@ -809,46 +688,6 @@ impl Store {
             .query_row("SELECT COUNT(*) FROM image_vectors", [], |r| r.get(0))?)
     }
 
-    /// Fallback for queries FTS cannot express (symbols, code fragments, typos).
-    fn substring_search(
-        &self,
-        query: &str,
-        pool: usize,
-        shelf_id: Option<i64>,
-        kind: Option<&str>,
-    ) -> Result<Vec<Hit>> {
-        let like = format!("%{}%", query.replace('%', "\\%").replace('_', "\\_"));
-        let mut stmt = self.conn.prepare(
-            "SELECT c.id, ch.id, c.title, c.path, c.ext, c.kind, s.id, s.name, ch.body, ch.vec
-             FROM chunks ch
-             JOIN cards c ON c.id = ch.card_id
-             JOIN shelves s ON s.id = c.shelf_id
-             WHERE (ch.body LIKE ?1 ESCAPE '\\' OR c.title LIKE ?1 ESCAPE '\\')
-               AND (?3 IS NULL OR c.shelf_id = ?3)
-               AND (?4 IS NULL OR c.kind = ?4)
-             LIMIT ?2",
-        )?;
-        let qvec = self.embedder.embed(query);
-        let rows = stmt.query_map(params![like, pool as i64, shelf_id, kind], |r| {
-            let body: String = r.get(8)?;
-            let vec: Vec<u8> = r.get(9)?;
-            let sim = semantic::cosine(&qvec, &semantic::from_bytes(&vec)) as f64;
-            Ok(Hit {
-                card_id: r.get(0)?,
-                chunk_id: r.get(1)?,
-                title: r.get(2)?,
-                path: r.get(3)?,
-                ext: r.get(4)?,
-                kind: r.get(5)?,
-                shelf_id: r.get(6)?,
-                shelf_name: r.get(7)?,
-                snippet: crate::text::excerpt(&body, 180),
-                score: 1.0 + sim,
-            })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-    }
-
     pub fn stats(&self) -> Result<Stats> {
         let shelves: i64 = self
             .conn
@@ -904,51 +743,10 @@ fn map_card(r: &rusqlite::Row<'_>) -> rusqlite::Result<Card> {
     })
 }
 
-/// Turn free text into a safe FTS5 query: every token quoted, last token gets a
-/// prefix star so "predict" finds "prediction".
-fn fts_query(input: &str) -> Option<String> {
-    let tokens: Vec<String> = input
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|t| !t.is_empty())
-        .map(|t| t.to_lowercase())
-        .collect();
-    if tokens.is_empty() {
-        return None;
-    }
-    let mut parts = Vec::with_capacity(tokens.len());
-    for (i, tok) in tokens.iter().enumerate() {
-        let escaped = tok.replace('"', "\"\"");
-        if i + 1 == tokens.len() {
-            parts.push(format!("\"{escaped}\"*"));
-        } else {
-            parts.push(format!("\"{escaped}\""));
-        }
-    }
-    Some(parts.join(" OR "))
-}
-
-fn dedupe(hits: Vec<Hit>, limit: usize) -> Vec<Hit> {
-    let mut best: HashMap<i64, Hit> = HashMap::new();
-    for hit in hits {
-        match best.get(&hit.card_id) {
-            Some(existing) if existing.score >= hit.score => {}
-            _ => {
-                best.insert(hit.card_id, hit);
-            }
-        }
-    }
-    let mut out: Vec<Hit> = best.into_values().collect();
-    out.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    out.truncate(limit);
-    out
-}
-
 #[path = "curation.rs"]
 mod curation;
+#[path = "search.rs"]
+pub mod search;
 pub use curation::{Collection, ShelfRules};
 
 #[cfg(test)]

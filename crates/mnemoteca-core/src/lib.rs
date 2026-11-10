@@ -16,6 +16,7 @@ pub mod query;
 pub mod semantic;
 pub mod store;
 pub mod text;
+pub mod textembed;
 pub mod visual;
 
 pub use extract::{Category, Extracted, Format};
