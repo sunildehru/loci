@@ -61,3 +61,6 @@ pub fn now() -> i64 {
 pub(crate) fn test_root() -> String {
     std::env::temp_dir().to_string_lossy().into_owned()
 }
+
+#[cfg(test)]
+mod relevance_tests;
