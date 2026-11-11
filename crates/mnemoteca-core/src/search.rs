@@ -27,6 +27,8 @@ use std::collections::HashMap;
 /// RRF damping. 60 is the standard choice from Cormack et al. (2009).
 const RRF_K: f64 = 60.0;
 const W_LEXICAL: f64 = 1.0;
+/// Any-word matches are weak evidence; let a semantic hit outrank them.
+const W_LEXICAL_RELAXED: f64 = 0.5;
 const W_SKETCH: f64 = 0.35;
 const W_SEMANTIC: f64 = 0.9;
 const W_VISUAL: f64 = 0.8;
@@ -217,7 +219,12 @@ impl Store {
                 result.suggestion = self.suggest(&q)?;
             }
             let sketch = self.sketch_order(&q, &lexical)?;
-            lists.push(("lexical", W_LEXICAL, lexical));
+            let weight = if result.relaxed {
+                W_LEXICAL_RELAXED
+            } else {
+                W_LEXICAL
+            };
+            lists.push(("lexical", weight, lexical));
             lists.push(("sketch", W_SKETCH, sketch));
             if let Some(v) = vectors.text {
                 lists.push(("semantic", W_SEMANTIC, self.semantic(v, &filter, pool)?));

@@ -45,6 +45,21 @@ const KINDS: &[&str] = &[
 ];
 const HAS: &[&str] = &["ocr", "gps", "visual", "tags", "notes"];
 
+/// Function words that carry no topic. Dropped only from the any-word (OR)
+/// fallback, where one of them would otherwise match nearly every file; an
+/// all-words query still requires them, so "to be or not" keeps working.
+const STOPWORDS: &[&str] = &[
+    "a", "about", "an", "and", "are", "as", "at", "be", "by", "can", "did", "do", "does", "for",
+    "from", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my",
+    "of", "on", "or", "our", "so", "that", "the", "their", "them", "there", "they", "this", "to",
+    "was", "we", "were", "what", "when", "where", "which", "who", "why", "will", "with", "you",
+    "your",
+];
+
+pub fn is_stopword(w: &str) -> bool {
+    STOPWORDS.contains(&w)
+}
+
 impl Query {
     pub fn parse(input: &str) -> Self {
         let mut q = Query::default();
@@ -109,10 +124,16 @@ impl Query {
     /// free term is a prefix match so "predict" finds "prediction".
     pub fn fts(&self, strict: bool) -> Option<String> {
         let mut required: Vec<String> = self.phrases.iter().map(|p| quote(p)).collect();
-        let n = self.terms.len();
-        let terms: Vec<String> = self
-            .terms
-            .iter()
+        // The OR fallback ignores stopwords unless they are all there is.
+        let content: Vec<&String> = self.terms.iter().filter(|t| !is_stopword(t)).collect();
+        let source: Vec<&String> = if strict || content.is_empty() {
+            self.terms.iter().collect()
+        } else {
+            content
+        };
+        let n = source.len();
+        let terms: Vec<String> = source
+            .into_iter()
             .enumerate()
             .map(|(i, t)| {
                 if i + 1 == n && t.chars().count() >= 2 {
@@ -337,6 +358,20 @@ mod tests {
         assert_eq!(
             q.fts(false).unwrap(),
             "(\"tax\" OR \"receipt\" OR \"2024\"*)"
+        );
+    }
+
+    #[test]
+    fn the_or_fallback_skips_stopwords_unless_that_is_all_there_is() {
+        let q = Query::parse("vacation in Japan");
+        assert_eq!(q.fts(false).unwrap(), "(\"vacation\" OR \"japan\"*)");
+        assert_eq!(
+            q.fts(true).unwrap(),
+            "\"vacation\" AND \"in\" AND \"japan\"*"
+        );
+        assert_eq!(
+            Query::parse("to be").fts(false).unwrap(),
+            "(\"to\" OR \"be\"*)"
         );
     }
 
