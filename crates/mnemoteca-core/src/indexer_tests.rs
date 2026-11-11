@@ -336,3 +336,66 @@ fn recovering_models_invalidates_unchanged_image_with_same_facade() {
     assert_eq!(store.search("HELLO", 1).unwrap().len(), 1);
     assert_eq!(scan(&store, &shelf, Pipeline::new(&ocr)).skipped, 1);
 }
+
+/// End to end with the real text model (MNEMOTECA_TEXT_DIR): a query that
+/// shares no words with the file is still answered, by the semantic channel.
+#[test]
+fn meaning_search_finds_files_without_shared_words() {
+    let Ok(dir) = std::env::var("MNEMOTECA_TEXT_DIR") else {
+        eprintln!("skipping: MNEMOTECA_TEXT_DIR is not set");
+        return;
+    };
+    let model = crate::TextEmbedder::load(std::path::Path::new(&dir)).expect("text model");
+    let shelf_dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        shelf_dir.path().join("invoice-0412.txt"),
+        "Invoice 0412. MacBook Air 13-inch, total 1,299.00 EUR, settled by card.",
+    )
+    .unwrap();
+    std::fs::write(
+        shelf_dir.path().join("soup.txt"),
+        "Slow-cooked lentil soup with cumin, carrots and a squeeze of lemon.",
+    )
+    .unwrap();
+    let store = Store::in_memory().unwrap();
+    store
+        .add_shelf("T", shelf_dir.path().to_str().unwrap())
+        .unwrap();
+    let shelf = store.shelf(1).unwrap().unwrap();
+    let report = index_shelf(
+        &store,
+        &shelf,
+        &AtomicBool::new(false),
+        Pipeline::new(&Ocr::disabled()).with_text(&model),
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(report.indexed, 2);
+    assert_eq!(store.text_vector_counts().unwrap(), (2, 2));
+
+    let query = "what did my computer cost";
+    let qv = model.embed_query(query).unwrap();
+    let result = store
+        .search_full(
+            query,
+            crate::Vectors {
+                text: Some(&qv),
+                image: None,
+            },
+            10,
+            None,
+            None,
+        )
+        .unwrap();
+    eprintln!(
+        "{:?}",
+        result
+            .hits
+            .iter()
+            .map(|h| (&h.title, &h.channels))
+            .collect::<Vec<_>>()
+    );
+    assert!(result.hits[0].title.starts_with("Invoice 0412"));
+    assert!(result.hits[0].channels.contains(&"semantic".to_string()));
+    assert!(result.hits.iter().all(|h| !h.title.contains("lentil")));
+}

@@ -8,6 +8,7 @@
 use crate::extract;
 use crate::ocr::Ocr;
 use crate::store::{Shelf, Store};
+use crate::textembed::TextEmbedder;
 use crate::visual::Visual;
 use crate::Result;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,8 @@ const SKIP_DIRS: &[&str] = &[
 pub struct Pipeline<'a> {
     pub ocr: &'a Ocr,
     pub visual: Option<&'a Visual>,
+    /// Learned passage embeddings; skipped (and backfillable) when absent.
+    pub text: Option<&'a TextEmbedder>,
     /// Worker threads for extraction, OCR and embedding. Writes stay on the
     /// calling thread, so this never adds database contention.
     pub threads: usize,
@@ -53,12 +56,18 @@ impl<'a> Pipeline<'a> {
         Self {
             ocr,
             visual: None,
+            text: None,
             threads: default_threads(),
         }
     }
 
     pub fn with_visual(mut self, visual: &'a Visual) -> Self {
         self.visual = Some(visual);
+        self
+    }
+
+    pub fn with_text(mut self, text: &'a TextEmbedder) -> Self {
+        self.text = Some(text);
         self
     }
 
@@ -175,6 +184,8 @@ struct Prepared {
     meta_json: String,
     ocr_ok: bool,
     embedding: Option<Vec<f32>>,
+    /// One per chunk, or None when the text model is absent or failed.
+    chunk_vectors: Option<Vec<Vec<f32>>>,
 }
 
 /// Index every file under `shelf.path`, replacing chunks in place and
@@ -422,8 +433,16 @@ fn prepare(job: Job, pipeline: Pipeline<'_>) -> std::result::Result<Prepared, St
         (Some(visual), extract::Category::Image) => visual.embed_image(path),
         _ => None,
     };
+    let chunk_vectors = pipeline.text.and_then(|model| {
+        let mut out = Vec::with_capacity(chunks.len());
+        for batch in chunks.chunks(16) {
+            out.extend(model.embed_batch(batch)?);
+        }
+        Some(out)
+    });
     let meta_json = serde_json::to_string(&extracted.meta).unwrap_or_else(|_| "{}".into());
     Ok(Prepared {
+        chunk_vectors,
         title,
         body,
         chunks,
@@ -451,6 +470,7 @@ fn write_prepared(
         meta_json,
         ocr_ok,
         embedding,
+        chunk_vectors,
     } = prepared;
     let path = job.path.as_path();
     let category = job.category;
@@ -486,6 +506,11 @@ fn write_prepared(
                 && embedding.is_none()
             {
                 retry = true;
+            }
+            if let Some(vectors) = &chunk_vectors {
+                if let Err(e) = store.put_chunk_vectors(card_id, vectors) {
+                    report.errors.push(format!("{}: {e}", job.path_str));
+                }
             }
             if let Some(vec) = &embedding {
                 match store.put_visual(card_id, vec) {

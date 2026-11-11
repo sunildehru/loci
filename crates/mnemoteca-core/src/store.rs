@@ -649,6 +649,69 @@ impl Store {
         Ok(())
     }
 
+    /// Store learned vectors for a card's passages, in passage order.
+    pub fn put_chunk_vectors(&self, card_id: i64, vectors: &[Vec<f32>]) -> Result<usize> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id FROM chunks WHERE card_id = ?1 ORDER BY ord")?;
+        let ids: Vec<i64> = stmt
+            .query_map(params![card_id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        if ids.len() != vectors.len() {
+            return Err(Error::Invalid(format!(
+                "card {card_id} has {} passages but {} vectors",
+                ids.len(),
+                vectors.len()
+            )));
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        for (id, v) in ids.iter().zip(vectors) {
+            self.put_chunk_vector(*id, v)?;
+        }
+        tx.commit()?;
+        Ok(ids.len())
+    }
+
+    pub fn put_chunk_vector(&self, chunk_id: i64, v: &[f32]) -> Result<()> {
+        if v.len() != crate::textembed::DIM || v.iter().any(|x| !x.is_finite()) {
+            return Err(Error::Invalid(
+                "text vector must have 384 finite dimensions".into(),
+            ));
+        }
+        self.conn.execute(
+            "INSERT INTO chunk_vectors (chunk_id, vec) VALUES (?1, ?2)
+             ON CONFLICT(chunk_id) DO UPDATE SET vec = excluded.vec",
+            params![chunk_id, crate::textembed::quantize(v)],
+        )?;
+        Ok(())
+    }
+
+    /// Passages still lacking a learned vector, newest cards first.
+    pub fn chunks_missing_vectors(
+        &self,
+        limit: usize,
+        shelf_id: Option<i64>,
+    ) -> Result<Vec<(i64, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT ch.id, ch.body FROM chunks ch JOIN cards c ON c.id = ch.card_id
+             WHERE NOT EXISTS (SELECT 1 FROM chunk_vectors v WHERE v.chunk_id = ch.id)
+               AND (?2 IS NULL OR c.shelf_id = ?2)
+             ORDER BY c.modified DESC, ch.ord LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64, shelf_id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn text_vector_counts(&self) -> Result<(i64, i64)> {
+        Ok(self.conn.query_row(
+            "SELECT (SELECT COUNT(*) FROM chunk_vectors), (SELECT COUNT(*) FROM chunks)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?)
+    }
+
     pub fn has_visual(&self, card_id: i64) -> Result<bool> {
         Ok(self
             .conn
