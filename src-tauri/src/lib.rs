@@ -3,8 +3,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
 use mnemoteca_core::{
-    indexer, models, Card, CardDetail, Hit, Library, Ocr, Shelf, Stats, Store, Visual,
+    indexer, models, Card, CardDetail, Library, Ocr, SearchResult, Shelf, Stats, Store,
+    TextEmbedder, Vectors, Visual,
 };
+
+mod curation;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
@@ -17,6 +20,8 @@ pub struct AppState {
     ocr: RwLock<Arc<Ocr>>,
     visual: RwLock<Option<Arc<Visual>>>,
     visual_loaded: AtomicBool,
+    text: RwLock<Option<Arc<TextEmbedder>>>,
+    text_loaded: AtomicBool,
     logs_dir: PathBuf,
     // Flushes buffered log lines on shutdown; must outlive the app.
     _log_guard: Option<tracing_appender::non_blocking::WorkerGuard>,
@@ -52,15 +57,19 @@ struct ModelStatus {
     paddle_bytes: u64,
     visual_bytes: u64,
     embedded_images: i64,
+    text: bool,
+    text_bytes: u64,
+    text_vectors: i64,
+    chunks: i64,
 }
 
-fn err<E: std::fmt::Display>(e: E) -> String {
+pub(crate) fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
 // Every database/inference operation runs off the webview thread, including
 // reads waiting for an indexing transaction to release the database mutex.
-async fn blocking<T, F>(app: tauri::AppHandle, job: F) -> Result<T, String>
+pub(crate) async fn blocking<T, F>(app: tauri::AppHandle, job: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce(&AppState) -> Result<T, String> + Send + 'static,
@@ -85,14 +94,34 @@ impl Drop for BusyGuard {
     }
 }
 
-/// Serialize lazy loading so concurrent searches cannot see a half-loaded cache.
-fn ensure_visual(state: &AppState) -> Option<Arc<Visual>> {
-    let mut slot = state.visual.write().ok()?;
-    if !state.visual_loaded.load(Ordering::SeqCst) {
-        *slot = Visual::load(&state.models_dir).map(Arc::new);
-        state.visual_loaded.store(true, Ordering::SeqCst);
+/// Load a model once, lazily. Searches take the read lock on the fast path;
+/// only the first caller (or a reload) takes the write lock.
+fn lazy<T>(
+    slot: &RwLock<Option<Arc<T>>>,
+    loaded: &AtomicBool,
+    load: impl FnOnce() -> Option<T>,
+) -> Option<Arc<T>> {
+    if loaded.load(Ordering::SeqCst) {
+        return slot.read().ok()?.clone();
     }
-    slot.clone()
+    let mut guard = slot.write().ok()?;
+    if !loaded.load(Ordering::SeqCst) {
+        *guard = load().map(Arc::new);
+        loaded.store(true, Ordering::SeqCst);
+    }
+    guard.clone()
+}
+
+fn ensure_visual(state: &AppState) -> Option<Arc<Visual>> {
+    lazy(&state.visual, &state.visual_loaded, || {
+        Visual::load(&state.models_dir)
+    })
+}
+
+fn ensure_text(state: &AppState) -> Option<Arc<TextEmbedder>> {
+    lazy(&state.text, &state.text_loaded, || {
+        TextEmbedder::load(&state.models_dir)
+    })
 }
 
 fn stats_for(state: &AppState, store: &Store) -> Result<Stats, String> {
@@ -157,6 +186,7 @@ async fn index_shelf(app: tauri::AppHandle, id: i64) -> Result<IndexOutcome, Str
         let _busy = busy;
         let ocr = state.ocr.read().map_err(err)?.clone();
         let visual = ensure_visual(state);
+        let text = ensure_text(state);
         let store = state.library.write();
         let shelf = store
             .shelf(id)
@@ -165,6 +195,9 @@ async fn index_shelf(app: tauri::AppHandle, id: i64) -> Result<IndexOutcome, Str
         let mut pipeline = indexer::Pipeline::new(&ocr);
         if let Some(visual) = visual.as_deref() {
             pipeline = pipeline.with_visual(visual);
+        }
+        if let Some(text) = text.as_deref() {
+            pipeline = pipeline.with_text(text);
         }
         let report = indexer::index_shelf(&store, &shelf, &state.cancel, pipeline, |p| {
             let _ = emitter.emit("index://progress", p);
@@ -192,6 +225,7 @@ fn cancel_index(state: State<'_, AppState>) -> bool {
     true
 }
 
+/// Search with the query language; every loaded model adds its channel.
 #[tauri::command]
 async fn search(
     app: tauri::AppHandle,
@@ -199,19 +233,40 @@ async fn search(
     limit: Option<usize>,
     shelf_id: Option<i64>,
     kind: Option<String>,
-) -> Result<Vec<Hit>, String> {
+) -> Result<SearchResult, String> {
     blocking(app, move |state| {
-        let query_vec = ensure_visual(state).and_then(|v| v.embed_text(&query));
+        let started = std::time::Instant::now();
+        let parsed = mnemoteca_core::query::Query::parse(&query);
+        let semantic = parsed.semantic_text();
+        let (image_vec, text_vec) = if semantic.is_empty() {
+            (None, None)
+        } else {
+            (
+                ensure_visual(state).and_then(|v| v.embed_text(&semantic)),
+                ensure_text(state).and_then(|t| t.embed_query(&semantic)),
+            )
+        };
         let store = state.library.read();
-        store
-            .search_scoped(
+        let result = store
+            .search_full(
                 &query,
-                query_vec.as_deref(),
+                Vectors {
+                    image: image_vec.as_deref(),
+                    text: text_vec.as_deref(),
+                },
                 limit.unwrap_or(40),
                 shelf_id,
                 kind.as_deref(),
             )
-            .map_err(err)
+            .map_err(err)?;
+        // Timing and counts only; the query text is never logged.
+        tracing::debug!(
+            hits = result.hits.len(),
+            relaxed = result.relaxed,
+            ms = started.elapsed().as_millis() as u64,
+            "search"
+        );
+        Ok(result)
     })
     .await
 }
@@ -258,7 +313,13 @@ async fn model_status(app: tauri::AppHandle) -> Result<ModelStatus, String> {
             .iter()
             .map(|e| e.as_str().to_string())
             .collect();
-        let embedded_images = state.library.read().visual_count().map_err(err)?;
+        let (embedded_images, (text_vectors, chunks)) = {
+            let store = state.library.read();
+            (
+                store.visual_count().map_err(err)?,
+                store.text_vector_counts().map_err(err)?,
+            )
+        };
         Ok(ModelStatus {
             paddle: ocr.engines().iter().any(|e| e.as_str() == "paddleocr"),
             visual: ensure_visual(state).is_some(),
@@ -267,6 +328,10 @@ async fn model_status(app: tauri::AppHandle) -> Result<ModelStatus, String> {
             paddle_bytes: models::total_bytes(models::PADDLE),
             visual_bytes: models::total_bytes(models::VISUAL),
             embedded_images,
+            text: ensure_text(state).is_some(),
+            text_bytes: models::total_bytes(models::TEXT),
+            text_vectors,
+            chunks,
         })
     })
     .await
@@ -279,6 +344,7 @@ async fn download_models(app: tauri::AppHandle, kind: String) -> Result<(), Stri
     let files = match kind.as_str() {
         "ocr" => models::PADDLE,
         "visual" => models::VISUAL,
+        "text" => models::TEXT,
         other => return Err(format!("unknown model bundle: {other}")),
     };
     let busy = BusyGuard::acquire(
@@ -298,6 +364,14 @@ async fn download_models(app: tauri::AppHandle, kind: String) -> Result<(), Stri
                 return Err("OCR models downloaded but the ONNX recognizer could not load".into());
             }
             *state.ocr.write().map_err(err)? = ocr;
+        } else if kind == "text" {
+            let text = TextEmbedder::load(&state.models_dir)
+                .map(Arc::new)
+                .ok_or_else(|| {
+                    "Text model downloaded but the ONNX encoder could not load".to_string()
+                })?;
+            *state.text.write().map_err(err)? = Some(text);
+            state.text_loaded.store(true, Ordering::SeqCst);
         } else {
             let visual = Visual::load(&state.models_dir)
                 .map(Arc::new)
@@ -364,6 +438,55 @@ async fn visual_index(
             "visual://progress",
             serde_json::json!({ "done": processed, "total": total }),
         );
+        Ok(done)
+    })
+    .await
+}
+
+/// Embed passages that predate the text model, in batches, cancellable.
+#[tauri::command]
+async fn text_index(
+    app: tauri::AppHandle,
+    limit: Option<usize>,
+    shelf_id: Option<i64>,
+) -> Result<usize, String> {
+    let busy = BusyGuard::acquire(
+        &app.state::<AppState>().indexing,
+        "An index run is already in progress",
+    )?;
+    app.state::<AppState>()
+        .cancel
+        .store(false, Ordering::SeqCst);
+    let emitter = app.clone();
+    blocking(app, move |state| {
+        let _busy = busy;
+        let model = ensure_text(state)
+            .ok_or_else(|| "the text model is not downloaded or could not load".to_string())?;
+        let chunks = state
+            .library
+            .read()
+            .chunks_missing_vectors(limit.unwrap_or(50_000), shelf_id)
+            .map_err(err)?;
+        let total = chunks.len();
+        let mut done = 0usize;
+        for batch in chunks.chunks(32) {
+            if state.cancel.load(Ordering::SeqCst) {
+                break;
+            }
+            let texts: Vec<String> = batch.iter().map(|(_, b)| b.clone()).collect();
+            if let Some(vectors) = model.embed_batch(&texts) {
+                let store = state.library.write();
+                for ((id, _), v) in batch.iter().zip(&vectors) {
+                    // A passage replaced mid-run simply has no row to attach to.
+                    let _ = store.put_chunk_vector(*id, v);
+                }
+            }
+            done += batch.len();
+            let _ = emitter.emit(
+                "text://progress",
+                serde_json::json!({ "done": done, "total": total }),
+            );
+        }
         Ok(done)
     })
     .await
@@ -500,6 +623,8 @@ pub fn run() {
                 ocr: RwLock::new(Arc::new(Ocr::new(&models_dir))),
                 visual: RwLock::new(None),
                 visual_loaded: AtomicBool::new(false),
+                text: RwLock::new(None),
+                text_loaded: AtomicBool::new(false),
                 models_dir,
                 logs_dir,
                 _log_guard: log_guard,
@@ -522,7 +647,21 @@ pub fn run() {
             open_card,
             reveal_card,
             diagnostics,
-            open_logs
+            open_logs,
+            text_index,
+            curation::card_extras,
+            curation::set_tags,
+            curation::set_note,
+            curation::all_tags,
+            curation::collections,
+            curation::create_collection,
+            curation::rename_collection,
+            curation::delete_collection,
+            curation::add_to_collection,
+            curation::remove_from_collection,
+            curation::collection_cards,
+            curation::shelf_rules,
+            curation::set_shelf_rules
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");
