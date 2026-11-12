@@ -17,6 +17,12 @@ import type {
   VisualProgress,
 } from "./types";
 import * as mock from "./mock";
+import type { SearchResult as RawSearchResult } from "./generated/SearchResult";
+import type { Collection } from "./generated/Collection";
+import type { ShelfRules } from "./generated/ShelfRules";
+
+export type SearchResult = Omit<RawSearchResult, "hits"> & { hits: Hit[] };
+export type { Collection, ShelfRules };
 
 export const isDesktop =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -43,12 +49,18 @@ export async function removeShelf(id: number): Promise<Shelf[]> {
   return invoke<Shelf[]>("remove_shelf", { id });
 }
 
-export async function search(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): Promise<Hit[]> {
+/** Full search: hits plus how the query was understood. */
+export async function searchFull(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): Promise<SearchResult> {
   if (!isDesktop) {
     await new Promise((r) => setTimeout(r, 90));
-    return mock.search(query, limit, shelfId, kind);
+    return mock.searchFull(query, limit, shelfId, kind);
   }
-  return invoke<Hit[]>("search", { query, limit, shelfId, kind });
+  const raw = await invoke<RawSearchResult>("search", { query, limit, shelfId, kind });
+  return raw as SearchResult;
+}
+
+export async function search(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): Promise<Hit[]> {
+  return (await searchFull(query, limit, shelfId, kind)).hits;
 }
 
 export async function getCard(id: number): Promise<CardDetail | null> {
@@ -142,7 +154,7 @@ function listenOnce<T>(event: string, handler: (p: T) => void): () => void {
 }
 
 export async function downloadModels(
-  kind: "ocr" | "visual",
+  kind: "ocr" | "visual" | "text",
   onProgress?: (p: DownloadProgress) => void,
 ): Promise<void> {
   if (!isDesktop) return mock.simulateDownload(kind, onProgress);
@@ -233,4 +245,79 @@ export async function diagnostics(): Promise<Diagnostics> {
 export function openLogs(): Promise<void> {
   if (!isDesktop) return Promise.resolve();
   return invoke("open_logs");
+}
+
+// ---- curation ---------------------------------------------------------
+
+export type CardExtras = { tags: string[]; note: string | null; collections: number[] };
+
+export async function cardExtras(id: number): Promise<CardExtras> {
+  if (!isDesktop) return mock.cardExtras(id);
+  return invoke<CardExtras>("card_extras", { id });
+}
+
+export async function setTags(id: number, tags: string[]): Promise<string[]> {
+  if (!isDesktop) return mock.setTags(id, tags);
+  return invoke<string[]>("set_tags", { id, tags });
+}
+
+export async function setNote(id: number, note: string): Promise<void> {
+  if (!isDesktop) return mock.setNote(id, note);
+  return invoke<void>("set_note", { id, note });
+}
+
+export async function allTags(): Promise<[string, number][]> {
+  if (!isDesktop) return mock.allTags();
+  return invoke<[string, number][]>("all_tags");
+}
+
+export async function collections(): Promise<Collection[]> {
+  if (!isDesktop) return mock.collections();
+  return invoke<Collection[]>("collections");
+}
+
+export async function createCollection(name: string, query: string | null = null): Promise<Collection[]> {
+  if (!isDesktop) return mock.createCollection(name, query);
+  return invoke<Collection[]>("create_collection", { name, query });
+}
+
+export async function renameCollection(id: number, name: string): Promise<Collection[]> {
+  if (!isDesktop) return mock.renameCollection(id, name);
+  return invoke<Collection[]>("rename_collection", { id, name });
+}
+
+export async function deleteCollection(id: number): Promise<Collection[]> {
+  if (!isDesktop) return mock.deleteCollection(id);
+  return invoke<Collection[]>("delete_collection", { id });
+}
+
+export async function addToCollection(id: number, cardId: number): Promise<void> {
+  if (!isDesktop) return mock.addToCollection(id, cardId);
+  return invoke<void>("add_to_collection", { id, cardId });
+}
+
+export async function removeFromCollection(id: number, cardId: number): Promise<void> {
+  if (!isDesktop) return mock.removeFromCollection(id, cardId);
+  return invoke<void>("remove_from_collection", { id, cardId });
+}
+
+export async function collectionCards(id: number): Promise<LibraryState["recent"]> {
+  if (!isDesktop) return mock.collectionCards(id);
+  return invoke<LibraryState["recent"]>("collection_cards", { id });
+}
+
+export async function shelfRules(id: number): Promise<ShelfRules> {
+  if (!isDesktop) return mock.shelfRules(id);
+  return invoke<ShelfRules>("shelf_rules", { id });
+}
+
+export async function setShelfRules(id: number, rules: ShelfRules): Promise<ShelfRules> {
+  if (!isDesktop) return mock.setShelfRules(id, rules);
+  return invoke<ShelfRules>("set_shelf_rules", { id, rules });
+}
+
+export async function textIndex(onProgress?: (p: VisualProgress) => void, shelfId: number | null = null): Promise<number> {
+  if (!isDesktop) return mock.simulateVisualIndex(onProgress, shelfId);
+  const stop = onProgress ? listenOnce<VisualProgress>("text://progress", onProgress) : () => {};
+  try { return await invoke<number>("text_index", { shelfId }); } finally { stop(); }
 }

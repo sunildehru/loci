@@ -33,6 +33,7 @@ jobs:
       - name: IPC bindings are current
         run: |
           cargo test --manifest-path crates/mnemoteca-core/Cargo.toml --features ts export_bindings
+          git add -N src/lib/generated
           git diff --exit-code -- src/lib/generated
 
   audit:

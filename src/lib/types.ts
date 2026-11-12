@@ -59,6 +59,10 @@ export interface ModelStatus {
   paddle_bytes: number;
   visual_bytes: number;
   embedded_images: number;
+  text: boolean;
+  text_bytes: number;
+  text_vectors: number;
+  chunks: number;
 }
 
 export interface VisualProgress {

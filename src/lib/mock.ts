@@ -1,5 +1,10 @@
 // A sample library used by the browser preview. In the desktop build every
 // call below goes to the Rust engine instead.
+import { KINDS } from "./types";
+import type { Query } from "./generated/Query";
+import type { Collection } from "./generated/Collection";
+import type { ShelfRules } from "./generated/ShelfRules";
+import type { SearchResult } from "./bridge";
 import type {
   Card,
   CardDetail,
@@ -478,6 +483,7 @@ export function search(query: string, limit = 40, shelfId: number | null = null,
       score,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
+      channels: ["lexical"],
     });
   }
   // Visual matches: photos whose look fits the query even without the words.
@@ -498,6 +504,7 @@ export function search(query: string, limit = 40, shelfId: number | null = null,
       score: 3.5,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
+      channels: ["visual"],
     });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
@@ -512,11 +519,15 @@ export function modelStatus(): ModelStatus {
     paddle_bytes: 13_712_535,
     visual_bytes: 155_845_627,
     embedded_images: embedded.size,
+    text: false,
+    text_bytes: 34_725_822,
+    text_vectors: 0,
+    chunks: cards.length,
   };
 }
 
 export function simulateDownload(
-  kind: "ocr" | "visual",
+  kind: "ocr" | "visual" | "text",
   onProgress?: (p: DownloadProgress) => void,
 ): Promise<void> {
   const total = kind === "ocr" ? 13_712_535 : 155_845_627;
@@ -591,3 +602,97 @@ export function simulateIndex(shelfId: number, onProgress: (p: Progress) => void
   }, 260);
   return () => finish(true);
 }
+
+// ---- sample-mode query language, curation and collections -------------
+// A small mirror of the engine's query language so the browser demo can
+// show filters and chips. It is not the engine: no FTS, no models.
+
+const sampleTags = new Map<number, string[]>();
+const sampleNotes = new Map<number, string>();
+let sampleCollections: Collection[] = [];
+const sampleMembers = new Map<number, number[]>();
+const sampleRules = new Map<number, ShelfRules>();
+let nextCollection = 1;
+
+export function parseSampleQuery(input: string): Query {
+  const q: Query = { terms: [], phrases: [], excluded: [], kinds: [], exts: [], shelves: [], tags: [], after: null, before: null, min_size: null, max_size: null, has: [] };
+  const re = /(-?)"([^"]*)"?|(\S+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(input))) {
+    if (m[2] !== undefined) { const words = m[2].toLowerCase().split(/\W+/).filter(Boolean).join(" "); if (!words) continue; if (m[1]) q.excluded.push(words); else if (words.includes(" ")) q.phrases.push(words); else q.terms.push(words); continue; }
+    let tok = m[3]; const neg = tok.startsWith("-") && tok.length > 1; if (neg) tok = tok.slice(1);
+    const [field, value] = tok.includes(":") ? [tok.slice(0, tok.indexOf(":")).toLowerCase(), tok.slice(tok.indexOf(":") + 1).toLowerCase()] : ["", ""];
+    if (!neg && value) {
+      if (["kind", "type", "is"].includes(field)) { const k = value.replace(/s$/, "").replace(/^photo$|^picture$/, "image"); if ((KINDS as string[]).includes(k)) { q.kinds.push(k); continue; } }
+      if (field === "ext") { q.exts.push(value.replace(/^\./, "")); continue; }
+      if (field === "tag") { q.tags.push(value); continue; }
+      if (field === "shelf" || field === "in") { q.shelves.push(value); continue; }
+      if (field === "has" && ["ocr", "gps", "visual", "tags", "notes"].includes(value)) { q.has.push(value); continue; }
+    }
+    const words = tok.toLowerCase().split(/\W+/).filter(Boolean);
+    if (neg) q.excluded.push(...words); else q.terms.push(...words);
+  }
+  return q;
+}
+
+export function searchFull(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): SearchResult {
+  const q = parseSampleQuery(query);
+  const text = [...q.terms, ...q.phrases].join(" ");
+  const filtersOnly = !text && (q.kinds.length || q.exts.length || q.tags.length || q.has.length || q.shelves.length);
+  let hits: Hit[] = filtersOnly
+    ? cards.filter(c => shelfId === null || c.shelf_id === shelfId).sort((a, b) => b.modified - a.modified).map(c => ({ card_id: c.id, chunk_id: 0, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt, score: 1, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["filter"] }))
+    : search(text, 200, shelfId, kind);
+  hits = hits.filter(h => {
+    const c = cards.find(x => x.id === h.card_id); if (!c) return false;
+    const meta = JSON.parse(c.meta || "{}");
+    const hay = `${c.title} ${c.excerpt}`.toLowerCase();
+    if (kind && c.kind !== kind) return false;
+    if (q.kinds.length && !q.kinds.includes(c.kind)) return false;
+    if (q.exts.length && !q.exts.includes(c.ext.toLowerCase())) return false;
+    if (q.shelves.length && !q.shelves.some(s => shelfName(c.shelf_id).toLowerCase().startsWith(s))) return false;
+    if (q.tags.some(t => !(sampleTags.get(c.id) ?? []).includes(t))) return false;
+    if (q.excluded.some(x => hay.includes(x))) return false;
+    if (q.phrases.some(p => !hay.includes(p))) return false;
+    for (const h2 of q.has) {
+      if (h2 === "ocr" && !meta.ocr) return false;
+      if (h2 === "gps" && !meta.gps) return false;
+      if (h2 === "visual" && !embedded.has(c.id)) return false;
+      if (h2 === "tags" && !(sampleTags.get(c.id) ?? []).length) return false;
+      if (h2 === "notes" && !sampleNotes.has(c.id)) return false;
+    }
+    return true;
+  });
+  return { hits: hits.slice(0, limit), query: q, relaxed: false, suggestion: !hits.length && /reciept/i.test(query) ? query.replace(/reciept/i, "receipt") : null };
+}
+
+export function cardExtras(id: number) {
+  return { tags: sampleTags.get(id) ?? [], note: sampleNotes.get(id) ?? null, collections: [...sampleMembers].filter(([, ids]) => ids.includes(id)).map(([c]) => c) };
+}
+export function setTags(id: number, tags: string[]): string[] {
+  const clean = [...new Set(tags.map(t => t.trim().replace(/^#/, "").toLowerCase().split(/\s+/).join("-")).filter(Boolean))].sort();
+  sampleTags.set(id, clean); return clean;
+}
+export function setNote(id: number, note: string) { const n = note.trim(); if (n) sampleNotes.set(id, n); else sampleNotes.delete(id); }
+export function allTags(): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const tags of sampleTags.values()) for (const t of tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function refreshCounts() {
+  sampleCollections = sampleCollections.map(c => ({ ...c, cards: (sampleMembers.get(c.id) ?? []).length }));
+  return [...sampleCollections].sort((a, b) => a.name.localeCompare(b.name));
+}
+export function collections() { return refreshCounts(); }
+export function createCollection(name: string, query: string | null) {
+  if (!name.trim()) throw new Error("a collection needs a name");
+  sampleCollections.push({ id: nextCollection++, name: name.trim(), query: query?.trim() || null, cards: 0, created_at: now() });
+  return refreshCounts();
+}
+export function renameCollection(id: number, name: string) { sampleCollections = sampleCollections.map(c => c.id === id ? { ...c, name: name.trim() } : c); return refreshCounts(); }
+export function deleteCollection(id: number) { sampleCollections = sampleCollections.filter(c => c.id !== id); sampleMembers.delete(id); return refreshCounts(); }
+export function addToCollection(id: number, cardId: number) { const m = sampleMembers.get(id) ?? []; if (!m.includes(cardId)) sampleMembers.set(id, [cardId, ...m]); }
+export function removeFromCollection(id: number, cardId: number) { sampleMembers.set(id, (sampleMembers.get(id) ?? []).filter(x => x !== cardId)); }
+export function collectionCards(id: number): Card[] { return (sampleMembers.get(id) ?? []).map(x => cards.find(c => c.id === x)).filter((c): c is Card => !!c); }
+const DEFAULT_RULES: ShelfRules = { exclude: [], use_gitignore: true, watch: true, store_gps: true, round_gps: false, store_camera: true, max_file_mb: 0 };
+export function shelfRules(id: number): ShelfRules { return sampleRules.get(id) ?? { ...DEFAULT_RULES }; }
+export function setShelfRules(id: number, rules: ShelfRules): ShelfRules { sampleRules.set(id, rules); return rules; }

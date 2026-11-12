@@ -23,7 +23,8 @@ pub struct Collection {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
 pub struct ShelfRules {
-    /// Glob patterns relative to the shelf root, e.g. `**/*.log`, `drafts/`.
+    /// Glob patterns relative to the shelf root, e.g. `*.log` or `drafts/**`.
+    /// (Doc comments become JSDoc: never write a star followed by a slash.)
     pub exclude: Vec<String>,
     /// Honour .gitignore / .ignore files found in the shelf.
     pub use_gitignore: bool,
