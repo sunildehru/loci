@@ -832,6 +832,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ignore"
+version = "0.4.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df0a7d5f105e76bda602bed0a44af048542d3c9af12ec35aaf16f106c6f34270"
+dependencies = [
+ "crossbeam-deque",
+ "globset",
+ "log",
+ "memchr",
+ "regex-automata",
+ "same-file",
+ "walkdir",
+ "winapi-util",
+]
+
+[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1051,6 +1067,7 @@ version = "0.3.0"
 dependencies = [
  "ab_glyph",
  "globset",
+ "ignore",
  "image",
  "kamadak-exif",
  "little_exif",
@@ -1070,7 +1087,6 @@ dependencies = [
  "tracing",
  "ts-rs",
  "ureq 2.12.1",
- "walkdir",
  "windows",
  "zip",
 ]

@@ -1,4 +1,5 @@
 use super::*;
+use crate::store::ShelfRules;
 
 fn library(dir: &Path) -> (Store, Shelf) {
     let store = Store::in_memory().unwrap();
@@ -243,8 +244,11 @@ fn recognition_signatures_cover_every_engine_opt_out_and_model_version() {
     use crate::ocr::Engine;
     let enabled = Ocr::new("");
     let disabled = Ocr::disabled();
-    let base = recognition_signature(Pipeline::new(&enabled), &[]);
-    assert_ne!(base, recognition_signature(Pipeline::new(&disabled), &[]));
+    let base = recognition_signature(Pipeline::new(&enabled), &[], &ShelfRules::default());
+    assert_ne!(
+        base,
+        recognition_signature(Pipeline::new(&disabled), &[], &ShelfRules::default())
+    );
     for engine in [
         Engine::AppleVision,
         Engine::WindowsMedia,
@@ -253,14 +257,19 @@ fn recognition_signatures_cover_every_engine_opt_out_and_model_version() {
     ] {
         assert_ne!(
             base,
-            recognition_signature(Pipeline::new(&enabled), &[engine])
+            recognition_signature(Pipeline::new(&enabled), &[engine], &ShelfRules::default())
         );
     }
     assert_ne!(
-        recognition_signature(Pipeline::new(&enabled), &[Engine::Paddle]),
         recognition_signature(
             Pipeline::new(&enabled),
-            &[Engine::Paddle, Engine::Tesseract]
+            &[Engine::Paddle],
+            &ShelfRules::default()
+        ),
+        recognition_signature(
+            Pipeline::new(&enabled),
+            &[Engine::Paddle, Engine::Tesseract],
+            &ShelfRules::default()
         )
     );
     for file in crate::models::PADDLE.iter().chain(crate::models::VISUAL) {
@@ -398,4 +407,126 @@ fn meaning_search_finds_files_without_shared_words() {
     assert!(result.hits[0].title.starts_with("Invoice 0412"));
     assert!(result.hits[0].channels.contains(&"semantic".to_string()));
     assert!(result.hits.iter().all(|h| !h.title.contains("lentil")));
+}
+
+fn shelf_with(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, body) in files {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    let store = Store::in_memory().unwrap();
+    store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    (dir, store)
+}
+
+fn index_all(store: &Store) -> IndexReport {
+    let shelf = store.shelf(1).unwrap().unwrap();
+    index_shelf(
+        store,
+        &shelf,
+        &AtomicBool::new(false),
+        Pipeline::new(&Ocr::disabled()),
+        |_| {},
+    )
+    .unwrap()
+}
+
+#[test]
+fn exclude_patterns_skip_files_and_whole_folders() {
+    let (_dir, store) = shelf_with(&[
+        ("keep.md", "keep"),
+        ("debug.log", "noise"),
+        ("deep/trace.log", "noise"),
+        ("drafts/idea.md", "draft"),
+        ("drafts/sub/more.md", "draft"),
+    ]);
+    store
+        .set_shelf_rules(
+            1,
+            &ShelfRules {
+                exclude: vec!["*.log".into(), "drafts/".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let report = index_all(&store);
+    assert_eq!(report.indexed, 1, "{:?}", report.errors);
+    assert_eq!(store.recent(10).unwrap()[0].title, "keep");
+}
+
+#[test]
+fn gitignore_is_honoured_unless_turned_off() {
+    let (_dir, store) = shelf_with(&[
+        (
+            ".gitignore",
+            "secret/
+*.tmp
+",
+        ),
+        ("note.md", "note"),
+        ("cache.tmp", "tmp"),
+        ("secret/key.md", "key"),
+    ]);
+    assert_eq!(index_all(&store).indexed, 1);
+    store
+        .set_shelf_rules(
+            1,
+            &ShelfRules {
+                use_gitignore: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(index_all(&store).indexed, 2);
+}
+
+#[test]
+fn privacy_rules_strip_or_round_exif_before_indexing() {
+    let mut meta = crate::extract::Meta {
+        camera: Some("Canon EOS R6".into()),
+        iso: Some(400),
+        gps: Some(crate::exif::Gps {
+            lat: 38.71234,
+            lon: -9.13987,
+        }),
+        ..Default::default()
+    };
+    let mut rounded = meta.clone();
+    crate::indexer::apply_privacy(
+        &mut rounded,
+        &ShelfRules {
+            round_gps: true,
+            ..Default::default()
+        },
+    );
+    let gps = rounded.gps.unwrap();
+    assert_eq!((gps.lat, gps.lon), (38.71, -9.14));
+    assert_eq!(rounded.camera.as_deref(), Some("Canon EOS R6"));
+
+    crate::indexer::apply_privacy(
+        &mut meta,
+        &ShelfRules {
+            store_gps: false,
+            store_camera: false,
+            ..Default::default()
+        },
+    );
+    assert!(meta.gps.is_none() && meta.camera.is_none() && meta.iso.is_none());
+}
+
+#[test]
+fn changing_privacy_rules_changes_the_photo_fingerprint() {
+    let ocr = Ocr::disabled();
+    let a = recognition_signature(Pipeline::new(&ocr), &[], &ShelfRules::default());
+    let b = recognition_signature(
+        Pipeline::new(&ocr),
+        &[],
+        &ShelfRules {
+            store_gps: false,
+            ..Default::default()
+        },
+    );
+    assert_ne!(a, b);
 }

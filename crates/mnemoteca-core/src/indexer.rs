@@ -7,15 +7,16 @@
 
 use crate::extract;
 use crate::ocr::Ocr;
+use crate::store::ShelfRules;
 use crate::store::{Shelf, Store};
 use crate::textembed::TextEmbedder;
 use crate::visual::Visual;
 use crate::Result;
+use ignore::{DirEntry, WalkBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use walkdir::{DirEntry, WalkDir};
 
 const SKIP_DIRS: &[&str] = &[
     ".git",
@@ -88,12 +89,21 @@ pub fn default_threads() -> usize {
 // fingerprints through the pinned manifest, without hashing model files here.
 const INDEX_VERSION: &str = "index-v1";
 
-fn recognition_signature(pipeline: Pipeline<'_>, engines: &[crate::ocr::Engine]) -> String {
+fn recognition_signature(
+    pipeline: Pipeline<'_>,
+    engines: &[crate::ocr::Engine],
+    rules: &ShelfRules,
+) -> String {
+    // EXIF privacy choices change what a photo card stores, so they are part
+    // of the photo fingerprint: toggling one re-processes the shelf's photos.
     let mut signature = format!(
-        "{INDEX_VERSION}:{}:ocr={}:engines={engines:?}:visual={}",
+        "{INDEX_VERSION}:{}:ocr={}:engines={engines:?}:visual={}:gps={}{}:camera={}",
         env!("CARGO_PKG_VERSION"),
         pipeline.ocr.is_enabled(),
-        pipeline.visual.is_some()
+        pipeline.visual.is_some(),
+        rules.store_gps,
+        if rules.round_gps { "~" } else { "" },
+        rules.store_camera,
     );
     for file in crate::models::PADDLE.iter().chain(crate::models::VISUAL) {
         signature.push(':');
@@ -152,7 +162,7 @@ fn should_descend(entry: &DirEntry) -> bool {
     if entry.depth() == 0 {
         return true;
     }
-    if entry.file_type().is_file() {
+    if entry.file_type().is_some_and(|t| t.is_file()) {
         // Files are never descended into, but must still be yielded.
         return !is_hidden(entry);
     }
@@ -225,16 +235,30 @@ where
     // Resolve availability (including a recovered Paddle load) once per run.
     // Include all fallback engines, not just the preferred recognizer.
     let engines = pipeline.ocr.engines();
-    let image_signature = recognition_signature(pipeline, &engines);
+    let rules = store.shelf_rules(shelf.id)?;
+    let excludes = exclude_set(&rules)?;
+    let image_signature = recognition_signature(pipeline, &engines, &rules);
     let mut progress = Progress::default();
     let mut keep: Vec<String> = Vec::new();
     let mut jobs: Vec<Job> = Vec::new();
 
-    let walker = WalkDir::new(root)
-        .max_depth(16)
+    let walk_root = root.to_path_buf();
+    let walk_excludes = excludes.clone();
+    let walker = WalkBuilder::new(root)
+        .max_depth(Some(16))
         .follow_links(false)
-        .into_iter()
-        .filter_entry(should_descend);
+        // Hidden files are handled by should_descend, which spares the root.
+        .hidden(false)
+        .parents(false)
+        .require_git(false)
+        .git_global(false)
+        .git_ignore(rules.use_gitignore)
+        .git_exclude(rules.use_gitignore)
+        .ignore(rules.use_gitignore)
+        .filter_entry(move |entry| {
+            should_descend(entry) && !excluded(&walk_excludes, &walk_root, entry.path())
+        })
+        .build();
 
     // Stage 1: walk. Cheap per file, so it stays sequential.
     let mut traversal_failed = false;
@@ -251,7 +275,7 @@ where
             report.cancelled = true;
             break;
         }
-        if !entry.file_type().is_file() {
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }
         progress.seen += 1;
@@ -270,11 +294,14 @@ where
                 continue;
             }
         };
-        let limit = if category == extract::Category::Image {
+        let mut limit = if category == extract::Category::Image {
             extract::MAX_IMAGE_BYTES
         } else {
             extract::MAX_BYTES
         };
+        if rules.max_file_mb > 0 {
+            limit = limit.min(u64::from(rules.max_file_mb) * 1024 * 1024);
+        }
         if meta.len() > limit {
             report.skipped += 1;
             report.errors.push(format!("{path_str}: file is too large"));
@@ -338,7 +365,7 @@ where
                         if extract::check_cancel(cancel) {
                             return;
                         }
-                        let _ = tx.send(prepare(job, pipeline));
+                        let _ = tx.send(prepare(job, pipeline, &rules));
                     });
                 });
             });
@@ -396,11 +423,16 @@ where
 }
 
 /// Extraction, OCR and embedding for one file. Touches no database state.
-fn prepare(job: Job, pipeline: Pipeline<'_>) -> std::result::Result<Prepared, String> {
+fn prepare(
+    job: Job,
+    pipeline: Pipeline<'_>,
+    rules: &ShelfRules,
+) -> std::result::Result<Prepared, String> {
     let path = job.path.as_path();
     let category = job.category;
-    let extracted = extract::extract(path, job.format, pipeline.ocr)
+    let mut extracted = extract::extract(path, job.format, pipeline.ocr)
         .map_err(|e| format!("{}: {e}", job.path_str))?;
+    apply_privacy(&mut extracted.meta, rules);
 
     // Text-free files (photos without OCR, video, empty archives) are still
     // cards: their name and kind become the searchable body.
@@ -542,6 +574,71 @@ fn write_prepared(
             report.errors.push(format!("{}: {e}", job.path_str));
         }
     }
+}
+
+/// Drop or coarsen EXIF fields the shelf's rules do not want stored. Runs
+/// before the searchable body is built, so redacted words are never indexed.
+pub fn apply_privacy(meta: &mut extract::Meta, rules: &ShelfRules) {
+    if !rules.store_gps {
+        meta.gps = None;
+    } else if rules.round_gps {
+        if let Some(gps) = meta.gps.as_mut() {
+            gps.lat = (gps.lat * 100.0).round() / 100.0;
+            gps.lon = (gps.lon * 100.0).round() / 100.0;
+        }
+    }
+    if !rules.store_camera {
+        meta.camera = None;
+        meta.lens = None;
+        meta.iso = None;
+        meta.exposure = None;
+        meta.aperture = None;
+        meta.focal = None;
+    }
+}
+
+/// Exclude patterns as a GlobSet over paths relative to the shelf root. A
+/// pattern without a slash matches at any depth, like .gitignore.
+fn exclude_set(rules: &ShelfRules) -> Result<Option<globset::GlobSet>> {
+    if rules.exclude.is_empty() {
+        return Ok(None);
+    }
+    let mut builder = globset::GlobSetBuilder::new();
+    for raw in &rules.exclude {
+        let p = raw.trim().trim_start_matches("./").trim_end_matches('/');
+        if p.is_empty() {
+            continue;
+        }
+        let anchored = if p.contains('/') {
+            p.to_string()
+        } else {
+            format!("**/{p}")
+        };
+        for pattern in [anchored.clone(), format!("{anchored}/**")] {
+            builder.add(
+                globset::Glob::new(&pattern).map_err(|e| {
+                    crate::Error::Invalid(format!("bad exclude pattern {raw:?}: {e}"))
+                })?,
+            );
+        }
+    }
+    builder
+        .build()
+        .map(Some)
+        .map_err(|e| crate::Error::Invalid(format!("bad exclude patterns: {e}")))
+}
+
+fn excluded(set: &Option<globset::GlobSet>, root: &Path, path: &Path) -> bool {
+    let Some(set) = set else { return false };
+    let Ok(rel) = path.strip_prefix(root) else {
+        return false;
+    };
+    if rel.as_os_str().is_empty() {
+        return false;
+    }
+    // Match with forward slashes on every platform.
+    let rel = rel.to_string_lossy().replace('\\', "/");
+    set.is_match(rel.as_str())
 }
 
 /// Human-readable EXIF line(s) for the searchable body.
