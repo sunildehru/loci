@@ -97,9 +97,10 @@ fn recognition_signature(
     // EXIF privacy choices change what a photo card stores, so they are part
     // of the photo fingerprint: toggling one re-processes the shelf's photos.
     let mut signature = format!(
-        "{INDEX_VERSION}:{}:ocr={}:engines={engines:?}:visual={}:gps={}{}:camera={}",
+        "{INDEX_VERSION}:{}:ocr={}:engines={engines:?}:tess={}:visual={}:gps={}{}:camera={}",
         env!("CARGO_PKG_VERSION"),
         pipeline.ocr.is_enabled(),
+        pipeline.ocr.tesseract_languages(),
         pipeline.visual.is_some(),
         rules.store_gps,
         if rules.round_gps { "~" } else { "" },

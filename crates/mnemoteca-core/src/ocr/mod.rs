@@ -64,6 +64,16 @@ pub struct Ocr {
     enabled: bool,
     paddle: OnceLock<Mutex<paddle::Paddle>>,
     paddle_attempt: Mutex<Option<ModelStamp>>,
+    tesseract_languages: String,
+}
+
+/// Tesseract language codes: `eng`, `chi_sim`, joined with `+`.
+pub fn valid_tesseract_languages(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 120
+        && value
+            .split('+')
+            .all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
 }
 
 impl Ocr {
@@ -74,7 +84,21 @@ impl Ocr {
             enabled: true,
             paddle: OnceLock::new(),
             paddle_attempt: Mutex::new(None),
+            tesseract_languages: "eng".into(),
         }
+    }
+
+    /// Languages for the Tesseract tier (default `eng`). Invalid values are
+    /// ignored so a bad setting can never reach the command line.
+    pub fn with_tesseract_languages(mut self, languages: &str) -> Self {
+        if valid_tesseract_languages(languages) {
+            self.tesseract_languages = languages.to_string();
+        }
+        self
+    }
+
+    pub fn tesseract_languages(&self) -> &str {
+        &self.tesseract_languages
     }
 
     /// No recognition at all — used by tests and when the user turns OCR off.
@@ -180,7 +204,7 @@ impl Ocr {
                 }
             }
         }
-        if let Some(text) = tesseract::recognize(path) {
+        if let Some(text) = tesseract::recognize(path, &self.tesseract_languages) {
             let text = clean(&text);
             if !text.is_empty() {
                 return Some(OcrText {
@@ -250,6 +274,18 @@ fn native_recognize(_path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tesseract_languages_are_validated_before_reaching_the_command_line() {
+        assert!(valid_tesseract_languages("eng+deu+chi_sim"));
+        for bad in ["", "eng;rm -rf /", "eng +deu", "eng++deu", "--psm"] {
+            assert!(!valid_tesseract_languages(bad), "{bad}");
+        }
+        let ocr = Ocr::new("").with_tesseract_languages("eng --oem 0");
+        assert_eq!(ocr.tesseract_languages(), "eng");
+        let ocr = Ocr::new("").with_tesseract_languages("por+eng");
+        assert_eq!(ocr.tesseract_languages(), "por+eng");
+    }
 
     #[test]
     fn facade_retries_after_models_become_available() {
