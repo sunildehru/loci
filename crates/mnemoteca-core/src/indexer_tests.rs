@@ -82,7 +82,9 @@ fn unchanged_image_gains_ocr_after_enabling_and_loses_it_after_disabling() {
     assert_eq!(detail.card.modified, modified);
     let meta: extract::Meta = serde_json::from_str(&detail.card.meta).unwrap();
     assert_eq!(meta.ocr, Some(true));
-    assert_eq!(meta.ocr_engine.as_deref(), Some("paddleocr"));
+    // The first engine in the tier order reads it: the native OS engine on
+    // macOS/Windows, Paddle on Linux.
+    assert_eq!(meta.ocr_engine.as_deref(), Some(ocr.engines()[0].as_str()));
     assert_eq!(store.search("HELLO", 10).unwrap().len(), 1);
     assert_eq!(scan(&store, &shelf, Pipeline::new(&ocr)).skipped, 1);
     scan(&store, &shelf, Pipeline::new(&disabled));
