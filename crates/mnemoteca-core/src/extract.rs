@@ -224,7 +224,7 @@ pub fn extract(path: &Path, format: Format, ocr: &Ocr) -> crate::Result<Extracte
                 ..Default::default()
             })
         }
-        Format::Pdf => extract_pdf(path),
+        Format::Pdf => extract_pdf(path, ocr),
         Format::Zip(office) => extract_zip(path, office),
         Format::Rtf => extract_rtf(path),
         Format::Html => {
@@ -269,7 +269,7 @@ pub fn extract(path: &Path, format: Format, ocr: &Ocr) -> crate::Result<Extracte
     }
 }
 
-fn extract_pdf(path: &Path) -> crate::Result<Extracted> {
+fn extract_pdf(path: &Path, ocr: &Ocr) -> crate::Result<Extracted> {
     match pdf_extract::extract_text(path) {
         Ok(text) if text.trim().len() > 24 => Ok(Extracted {
             text: Some(crate::text::normalise(&text)),
@@ -279,15 +279,140 @@ fn extract_pdf(path: &Path) -> crate::Result<Extracted> {
             },
             ..Default::default()
         }),
-        _ => Ok(Extracted {
-            meta: Meta {
-                scanned: Some(true),
-                ..Default::default()
-            },
-            note: Some("no text layer — likely a scan".into()),
-            ..Default::default()
-        }),
+        _ => Ok(ocr_scanned_pdf(path, ocr)),
     }
+}
+
+/// Scanned PDFs nearly always store each page as one embedded image. Pull
+/// those out (JPEG as-is, 8-bit Flate gray/RGB re-encoded as PNG), run the
+/// normal OCR chain on each, and join the pages. No PDF renderer needed.
+const MAX_SCANNED_PAGES: usize = 40;
+
+fn ocr_scanned_pdf(path: &Path, ocr: &Ocr) -> Extracted {
+    let mut meta = Meta {
+        scanned: Some(true),
+        ..Default::default()
+    };
+    if !ocr.is_enabled() || ocr.engines().is_empty() {
+        return Extracted {
+            meta,
+            note: Some("no text layer — likely a scan (no OCR engine available)".into()),
+            ..Default::default()
+        };
+    }
+    let pages = match pdf_page_images(path, MAX_SCANNED_PAGES) {
+        Ok(pages) => pages,
+        Err(error) => {
+            tracing::debug!(path = %path.display(), %error, "could not read scanned PDF images");
+            Vec::new()
+        }
+    };
+    meta.pages = Some(pages.len() as u32);
+    let mut text = String::new();
+    for (i, page) in pages.iter().enumerate() {
+        if let Some(read) = ocr.recognize(page.path()) {
+            if !read.text.trim().is_empty() {
+                meta.ocr = Some(true);
+                meta.ocr_engine = Some(read.engine.as_str().to_string());
+                text.push_str(&format!(
+                    "[page {}]
+{}
+
+",
+                    i + 1,
+                    read.text.trim()
+                ));
+            }
+        }
+    }
+    if text.is_empty() {
+        return Extracted {
+            meta,
+            note: Some("no text layer — likely a scan, and OCR found no text".into()),
+            ..Default::default()
+        };
+    }
+    Extracted {
+        text: Some(text),
+        meta,
+        ..Default::default()
+    }
+}
+
+/// A page image written to a temp file, deleted on drop.
+pub(crate) struct PageImage(std::path::PathBuf);
+
+impl PageImage {
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for PageImage {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+pub(crate) fn pdf_page_images(
+    path: &Path,
+    limit: usize,
+) -> std::result::Result<Vec<PageImage>, String> {
+    use lopdf::{Document, Object};
+    let doc = Document::load(path).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    let stamp = std::process::id();
+    for (page_no, page_id) in doc.get_pages() {
+        if out.len() >= limit {
+            break;
+        }
+        let Ok(images) = doc.get_page_images(page_id) else {
+            continue;
+        };
+        // The largest image on the page is the scan; ignore logos/stamps.
+        let Some(img) = images.iter().max_by_key(|i| i.width * i.height) else {
+            continue;
+        };
+        if img.width < 200 || img.height < 200 {
+            continue;
+        }
+        let filters: Vec<String> = img.filters.clone().unwrap_or_default();
+        let file =
+            std::env::temp_dir().join(format!("mnemoteca-pdf-{stamp}-{page_no}-{}", out.len()));
+        let written =
+            if filters.iter().any(|f| f == "DCTDecode") {
+                let file = file.with_extension("jpg");
+                std::fs::write(&file, img.content).map(|_| file).ok()
+            } else {
+                let decoded = match doc.get_object(img.id) {
+                    Ok(Object::Stream(stream)) => stream.decompressed_content().ok(),
+                    _ => None,
+                };
+                let color = img.color_space.as_deref().unwrap_or("");
+                let bits = img.bits_per_component.unwrap_or(8);
+                match (decoded, color, bits) {
+                    (Some(raw), "DeviceGray", 8) => {
+                        image::GrayImage::from_raw(img.width as u32, img.height as u32, raw)
+                            .and_then(|buf| {
+                                let file = file.with_extension("png");
+                                buf.save(&file).ok().map(|_| file)
+                            })
+                    }
+                    (Some(raw), "DeviceRGB", 8) => {
+                        image::RgbImage::from_raw(img.width as u32, img.height as u32, raw)
+                            .and_then(|buf| {
+                                let file = file.with_extension("png");
+                                buf.save(&file).ok().map(|_| file)
+                            })
+                    }
+                    _ => None,
+                }
+            };
+        if let Some(file) = written {
+            out.push(PageImage(file));
+        }
+    }
+    Ok(out)
 }
 
 fn extract_image(path: &Path, ocr: &Ocr) -> crate::Result<Extracted> {
@@ -857,3 +982,7 @@ mod tests {
         assert!(!text.contains("fonttbl"));
     }
 }
+
+#[cfg(test)]
+#[path = "pdf_tests.rs"]
+mod pdf_tests;
