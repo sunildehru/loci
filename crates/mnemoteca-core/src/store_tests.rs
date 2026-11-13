@@ -259,3 +259,52 @@ fn card_paths_resolve_only_inside_their_shelf() {
     assert!(s.card_path_in_shelf(bad).is_err());
     assert!(s.card_path_in_shelf(9999).is_err());
 }
+
+#[test]
+fn removed_text_does_not_survive_in_the_database_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    let s = Store::open(&db).unwrap();
+    s.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    let id = put(&s, 1, "/x/secret.md", "doc", "zebracorn-passphrase-7731");
+    s.compact().unwrap();
+    let bytes = |p: &std::path::Path| std::fs::read(p).unwrap_or_default();
+    let needle = b"zebracorn-passphrase-7731";
+    let contains = |hay: &[u8]| hay.windows(needle.len()).any(|w| w == needle);
+    assert!(contains(&bytes(&db)), "fixture text should be stored first");
+
+    s.forget_card(id).unwrap();
+    s.compact().unwrap();
+    drop(s);
+    let mut wal = db.clone().into_os_string();
+    wal.push("-wal");
+    assert!(
+        !contains(&bytes(&db)),
+        "forgotten text left in the main file"
+    );
+    assert!(
+        !contains(&bytes(std::path::Path::new(&wal))),
+        "left in the WAL"
+    );
+}
+
+#[test]
+fn backups_are_consistent_and_checked_before_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(&dir.path().join("library.db")).unwrap();
+    s.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    put(&s, 1, "/x/a.md", "doc", "alpha");
+    let dest = dir.path().join("backup.mnemoteca");
+    s.backup_to(&dest).unwrap();
+    assert!(
+        s.backup_to(&dest).is_err(),
+        "never overwrite an existing file"
+    );
+    assert_eq!(
+        Store::inspect_backup(&dest).unwrap(),
+        (crate::store::SCHEMA_VERSION, 1)
+    );
+    let junk = dir.path().join("junk.db");
+    std::fs::write(&junk, b"definitely not sqlite").unwrap();
+    assert!(Store::inspect_backup(&junk).is_err());
+}

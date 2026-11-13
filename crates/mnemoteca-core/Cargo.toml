@@ -6,7 +6,7 @@ description = "Indexing, storage and retrieval engine for Mnemoteca"
 license = "Apache-2.0"
 
 [dependencies]
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 pdf-extract = "0.7"
 lopdf = "0.34"
 mail-parser = "0.11"

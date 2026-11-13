@@ -8,6 +8,7 @@ use mnemoteca_core::{
 };
 
 mod curation;
+mod privacy;
 mod settings;
 mod watch;
 use serde::Serialize;
@@ -633,6 +634,7 @@ pub fn run() {
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "Mnemoteca starting");
             // Surface persistence failures instead of silently losing a library
             // in an in-memory fallback that looks like a successful startup.
+            privacy::apply_staged_restore(&dir.join("library.db"))?;
             let library = Library::open(&dir.join("library.db"), 3)?;
             for shelf in library.read().shelves()? {
                 app.asset_protocol_scope()
@@ -698,7 +700,10 @@ pub fn run() {
             curation::shelf_rules,
             curation::set_shelf_rules,
             settings::get_settings,
-            settings::set_setting
+            settings::set_setting,
+            privacy::forget_card,
+            privacy::export_library,
+            privacy::stage_restore
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");

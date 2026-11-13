@@ -128,6 +128,10 @@ impl Store {
     fn from_connection(conn: Connection) -> Result<Self> {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         Self::tune(&conn)?;
+        // Overwrite deleted content with zeros instead of leaving it in free
+        // pages, so removing a shelf or forgetting a file really removes its
+        // text from the database file (WAL frames are zeroed on checkpoint).
+        conn.pragma_update(None, "secure_delete", "ON")?;
         let store = Self {
             conn,
             embedder: HashedEmbedder::new(),
@@ -326,9 +330,74 @@ impl Store {
             .execute("DELETE FROM shelves WHERE id = ?1", params![id])?;
         self.conn.execute_batch(
             "DELETE FROM chunks WHERE card_id NOT IN (SELECT id FROM cards);
-             DELETE FROM chunks_fts WHERE chunk_id NOT IN (SELECT id FROM chunks);",
+             DELETE FROM chunks_fts WHERE chunk_id NOT IN (SELECT id FROM chunks);
+             DELETE FROM notes_fts WHERE card_id NOT IN (SELECT id FROM cards);",
         )?;
+        self.compact()
+    }
+
+    /// Remove one card and everything derived from it (passages, vectors,
+    /// tags, notes, collection memberships). The file itself is untouched.
+    pub fn forget_card(&self, card_id: i64) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        self.conn.execute(
+            "DELETE FROM chunks_fts WHERE card_id = ?1",
+            params![card_id],
+        )?;
+        self.conn
+            .execute("DELETE FROM notes_fts WHERE card_id = ?1", params![card_id])?;
+        self.conn
+            .execute("DELETE FROM cards WHERE id = ?1", params![card_id])?;
+        tx.commit()?;
         Ok(())
+    }
+
+    /// Fold the WAL back into the main file (secure_delete zeroes freed
+    /// pages there) and shrink it. Slow on big libraries; call after bulk
+    /// removal, not per card.
+    pub fn compact(&self) -> Result<()> {
+        self.conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM;")?;
+        Ok(())
+    }
+
+    /// Consistent snapshot of the whole library (SQLite online backup), safe
+    /// while other connections read or write.
+    pub fn backup_to(&self, dest: &Path) -> Result<()> {
+        if dest.exists() {
+            return Err(Error::Invalid(format!(
+                "{} already exists; choose a new file",
+                dest.display()
+            )));
+        }
+        let mut out = Connection::open(dest).map_err(|e| Error::Open(e.to_string()))?;
+        let backup = rusqlite::backup::Backup::new(&self.conn, &mut out)?;
+        backup.run_to_completion(256, std::time::Duration::from_millis(5), None)?;
+        Ok(())
+    }
+
+    /// Check that `path` is a Mnemoteca library this build can open, without
+    /// modifying it. Used before restoring a backup.
+    pub fn inspect_backup(path: &Path) -> Result<(i64, i64)> {
+        let conn = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(|e| Error::Open(e.to_string()))?;
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version > SCHEMA_VERSION {
+            return Err(Error::Invalid(
+                "that backup was made by a newer Mnemoteca".into(),
+            ));
+        }
+        let cards: i64 = conn
+            .query_row("SELECT COUNT(*) FROM cards", [], |r| r.get(0))
+            .map_err(|_| Error::Invalid("that file is not a Mnemoteca library".into()))?;
+        let ok: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
+        if ok != "ok" {
+            return Err(Error::Invalid(format!("that backup is damaged: {ok}")));
+        }
+        Ok((version, cards))
     }
 
     pub fn shelves(&self) -> Result<Vec<Shelf>> {
