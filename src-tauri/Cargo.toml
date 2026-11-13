@@ -23,6 +23,7 @@ mnemoteca-core = { path = "../crates/mnemoteca-core" }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
+notify-debouncer-full = "0.8"
 
 [profile.release]
 codegen-units = 1

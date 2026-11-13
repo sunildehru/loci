@@ -157,7 +157,10 @@ pub async fn set_shelf_rules(
     blocking(app, move |state| {
         let store = state.library.write();
         store.set_shelf_rules(id, &rules).map_err(err)?;
-        store.shelf_rules(id).map_err(err)
+        let saved = store.shelf_rules(id).map_err(err)?;
+        drop(store);
+        crate::watch::sync(state);
+        Ok(saved)
     })
     .await
 }

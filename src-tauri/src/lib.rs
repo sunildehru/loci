@@ -8,6 +8,7 @@ use mnemoteca_core::{
 };
 
 mod curation;
+mod watch;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
@@ -15,6 +16,7 @@ pub struct AppState {
     library: Arc<Library>,
     indexing: Arc<AtomicBool>,
     cancel: Arc<AtomicBool>,
+    watcher: watch::Watcher,
     downloading: Arc<AtomicBool>,
     models_dir: PathBuf,
     ocr: RwLock<Arc<Ocr>>,
@@ -34,8 +36,8 @@ struct LibraryState {
     recent: Vec<Card>,
 }
 
-#[derive(Serialize)]
-struct IndexOutcome {
+#[derive(Serialize, Clone)]
+pub(crate) struct IndexOutcome {
     shelf_id: i64,
     indexed: usize,
     updated: usize,
@@ -80,9 +82,9 @@ where
 }
 
 // Reset busy flags on all return paths, including unwinding worker panics.
-struct BusyGuard(Arc<AtomicBool>);
+pub(crate) struct BusyGuard(Arc<AtomicBool>);
 impl BusyGuard {
-    fn acquire(flag: &Arc<AtomicBool>, message: &str) -> Result<Self, String> {
+    pub(crate) fn acquire(flag: &Arc<AtomicBool>, message: &str) -> Result<Self, String> {
         flag.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .map_err(|_| message.to_string())?;
         Ok(Self(Arc::clone(flag)))
@@ -156,7 +158,10 @@ async fn add_shelf(
         let store = state.library.write();
         store.add_shelf(&name, &path).map_err(err)?;
         scope.allow_directory(&path, true).map_err(err)?;
-        store.shelves().map_err(err)
+        let shelves = store.shelves().map_err(err)?;
+        drop(store);
+        watch::sync(state);
+        Ok(shelves)
     })
     .await
 }
@@ -166,7 +171,10 @@ async fn remove_shelf(app: tauri::AppHandle, id: i64) -> Result<Vec<Shelf>, Stri
     blocking(app, move |state| {
         let store = state.library.write();
         store.remove_shelf(id).map_err(err)?;
-        store.shelves().map_err(err)
+        let shelves = store.shelves().map_err(err)?;
+        drop(store);
+        watch::sync(state);
+        Ok(shelves)
     })
     .await
 }
@@ -184,39 +192,49 @@ async fn index_shelf(app: tauri::AppHandle, id: i64) -> Result<IndexOutcome, Str
         .store(false, Ordering::SeqCst);
     blocking(app, move |state| {
         let _busy = busy;
-        let ocr = state.ocr.read().map_err(err)?.clone();
-        let visual = ensure_visual(state);
-        let text = ensure_text(state);
-        let store = state.library.write();
-        let shelf = store
-            .shelf(id)
-            .map_err(err)?
-            .ok_or_else(|| "Shelf not found".to_string())?;
-        let mut pipeline = indexer::Pipeline::new(&ocr);
-        if let Some(visual) = visual.as_deref() {
-            pipeline = pipeline.with_visual(visual);
-        }
-        if let Some(text) = text.as_deref() {
-            pipeline = pipeline.with_text(text);
-        }
-        let report = indexer::index_shelf(&store, &shelf, &state.cancel, pipeline, |p| {
-            let _ = emitter.emit("index://progress", p);
-        })
-        .map_err(err)?;
-        Ok(IndexOutcome {
-            shelf_id: report.shelf_id,
-            indexed: report.indexed,
-            updated: report.updated,
-            skipped: report.skipped,
-            removed: report.removed,
-            by_kind: report.by_kind,
-            embedded: report.embedded,
-            errors: report.errors,
-            duration_ms: report.duration_ms,
-            cancelled: report.cancelled,
-        })
+        run_index(state, id, &emitter)
     })
     .await
+}
+
+/// One index run on the calling (blocking) thread. The caller holds the
+/// `indexing` busy flag. Shared by the command and the file watcher.
+pub(crate) fn run_index(
+    state: &AppState,
+    id: i64,
+    emitter: &tauri::AppHandle,
+) -> Result<IndexOutcome, String> {
+    let ocr = state.ocr.read().map_err(err)?.clone();
+    let visual = ensure_visual(state);
+    let text = ensure_text(state);
+    let store = state.library.write();
+    let shelf = store
+        .shelf(id)
+        .map_err(err)?
+        .ok_or_else(|| "Shelf not found".to_string())?;
+    let mut pipeline = indexer::Pipeline::new(&ocr);
+    if let Some(visual) = visual.as_deref() {
+        pipeline = pipeline.with_visual(visual);
+    }
+    if let Some(text) = text.as_deref() {
+        pipeline = pipeline.with_text(text);
+    }
+    let report = indexer::index_shelf(&store, &shelf, &state.cancel, pipeline, |p| {
+        let _ = emitter.emit("index://progress", p);
+    })
+    .map_err(err)?;
+    Ok(IndexOutcome {
+        shelf_id: report.shelf_id,
+        indexed: report.indexed,
+        updated: report.updated,
+        skipped: report.skipped,
+        removed: report.removed,
+        by_kind: report.by_kind,
+        embedded: report.embedded,
+        errors: report.errors,
+        duration_ms: report.duration_ms,
+        cancelled: report.cancelled,
+    })
 }
 
 #[tauri::command]
@@ -616,6 +634,7 @@ pub fn run() {
                     .allow_directory(&shelf.path, true)?;
             }
             app.manage(AppState {
+                watcher: watch::Watcher::new(app.handle().clone()),
                 library: Arc::new(library),
                 indexing: Arc::new(AtomicBool::new(false)),
                 cancel: Arc::new(AtomicBool::new(false)),
@@ -629,6 +648,7 @@ pub fn run() {
                 logs_dir,
                 _log_guard: log_guard,
             });
+            watch::sync(&app.state::<AppState>());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
