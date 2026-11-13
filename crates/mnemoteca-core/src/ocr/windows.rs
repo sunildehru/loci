@@ -14,7 +14,7 @@ use windows::Graphics::Imaging::BitmapDecoder;
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::{FileAccessMode, StorageFile};
 use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{CoIncrementMTAUsage, CoInitializeEx, COINIT_MULTITHREADED};
 
 /// Initialize the multi-threaded COM apartment for the *calling* thread.
 ///
@@ -22,6 +22,23 @@ use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 /// than once per process; the call is idempotent. `RPC_E_CHANGED_MODE` means
 /// the thread already lives in another apartment, which WinRT still accepts.
 fn com_ready() -> bool {
+    // The multi-threaded apartment only lives while some thread is in it.
+    // Each call here runs on a short-lived scratch thread, so without a
+    // process-wide reference the MTA is torn down when the probe thread
+    // exits - while windows-rs keeps the OcrEngine activation factory in a
+    // static cache. The next TryCreateFromUserProfileLanguages then called
+    // through a dangling factory and crashed the process with an access
+    // violation on the first photo indexed on Windows.
+    static MTA: OnceLock<bool> = OnceLock::new();
+    let pinned = *MTA.get_or_init(|| {
+        // SAFETY: no preconditions; the returned cookie is intentionally
+        // never passed to CoDecrementMTAUsage, keeping the MTA for the
+        // lifetime of the process.
+        unsafe { CoIncrementMTAUsage() }.is_ok()
+    });
+    if !pinned {
+        return false;
+    }
     // SAFETY: a null `pvreserved` is the documented way to initialize COM.
     let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     hr.is_ok() || hr == RPC_E_CHANGED_MODE
@@ -87,4 +104,27 @@ fn hstring_path(path: &Path) -> HSTRING {
 
     let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
     HSTRING::from_wide(&wide)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Regression: probing on one scratch thread and recognising on another
+    /// used to crash the whole process (STATUS_ACCESS_VIOLATION) once the
+    /// probe thread had exited. Needs a Windows OCR language pack.
+    #[test]
+    fn recognition_survives_the_probe_thread_exiting() {
+        if !available() {
+            eprintln!("skipping: no Windows OCR language installed");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hello.png");
+        crate::ocr::paddle::tests::render_text(&path, "HELLO");
+        for _ in 0..3 {
+            let text = recognize(&path).expect("Windows OCR returned nothing");
+            assert!(text.contains("HELLO"), "got {text:?}");
+        }
+    }
 }
