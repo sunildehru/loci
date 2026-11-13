@@ -57,6 +57,12 @@ pub enum Format {
     Image,
     Media,
     Archive,
+    /// RFC 822 message (.eml).
+    Email,
+    /// Jupyter notebook (.ipynb).
+    Notebook,
+    /// Legacy/OpenDocument spreadsheets read with calamine (.xls, .xlsb, .ods).
+    Workbook,
     Unknown,
 }
 
@@ -81,6 +87,9 @@ impl Format {
             Format::Image => Category::Image,
             Format::Media => Category::Media,
             Format::Archive => Category::Archive,
+            Format::Email => Category::Doc,
+            Format::Notebook => Category::Code,
+            Format::Workbook => Category::Sheet,
             Format::Unknown => Category::File,
         }
     }
@@ -181,6 +190,9 @@ pub fn classify(path: &Path) -> Format {
         "epub" => Format::Zip(Office::Epub),
         "rtf" | "doc" => Format::Rtf,
         "csv" | "tsv" => Format::Text(Category::Sheet),
+        "eml" => Format::Email,
+        "ipynb" => Format::Notebook,
+        "xls" | "xlsb" | "ods" => Format::Workbook,
         "svg" => Format::Text(Category::Image),
         _ if HTML_EXTS.contains(&ext.as_str()) => Format::Html,
         _ if IMAGE_EXTS.contains(&ext.as_str()) => Format::Image,
@@ -244,6 +256,9 @@ pub fn extract(path: &Path, format: Format, ocr: &Ocr) -> crate::Result<Extracte
             ..Default::default()
         }),
         Format::Archive => extract_archive(path),
+        Format::Email => extract_email(path),
+        Format::Notebook => extract_notebook(path),
+        Format::Workbook => extract_workbook(path),
         Format::Unknown => {
             let meta = std::fs::metadata(path).ok();
             let size = meta.map(|m| m.len()).unwrap_or(0);
@@ -450,17 +465,60 @@ fn extract_image(path: &Path, ocr: &Ocr) -> crate::Result<Extracted> {
     })
 }
 
+/// Per-member and total caps for reading text out of ZIP archives. The
+/// declared size is checked first and reads are bounded with `take`, so a
+/// zip bomb cannot inflate past these limits.
+const ZIP_MEMBER_MAX: u64 = 1024 * 1024;
+const ZIP_TEXT_BUDGET: usize = 4 * 1024 * 1024;
+
 fn extract_archive(path: &Path) -> crate::Result<Extracted> {
+    use std::io::Read;
     let file = std::fs::File::open(path).map_err(|source| crate::Error::Io {
         path: path.display().to_string(),
         source,
     })?;
     let mut names: Vec<String> = Vec::new();
+    let mut bodies = String::new();
+    let mut read_members = 0u32;
     if let Ok(mut archive) = zip::ZipArchive::new(file) {
         for i in 0..archive.len().min(2000) {
-            if let Ok(entry) = archive.by_index(i) {
-                names.push(entry.name().to_string());
+            let Ok(mut entry) = archive.by_index(i) else {
+                continue;
+            };
+            let name = entry.name().to_string();
+            names.push(name.clone());
+            // Text-like members only, never nested archives or binaries.
+            let member = Path::new(&name);
+            let readable = matches!(
+                classify(member),
+                Format::Text(_) | Format::Html | Format::Email | Format::Notebook
+            );
+            if !readable
+                || entry.is_dir()
+                || entry.size() > ZIP_MEMBER_MAX
+                || bodies.len() >= ZIP_TEXT_BUDGET
+            {
+                continue;
             }
+            let mut buf = Vec::new();
+            if (&mut entry)
+                .take(ZIP_MEMBER_MAX)
+                .read_to_end(&mut buf)
+                .is_err()
+                || !looks_like_text(&buf)
+            {
+                continue;
+            }
+            let text = String::from_utf8_lossy(&buf);
+            let text = if matches!(classify(member), Format::Html) {
+                strip_html(&text)
+            } else {
+                crate::text::normalise(&text)
+            };
+            bodies.push_str(&format!("\n\n--- {name} ---\n"));
+            let room = ZIP_TEXT_BUDGET.saturating_sub(bodies.len());
+            bodies.extend(text.chars().take(room));
+            read_members += 1;
         }
     }
     if names.is_empty() {
@@ -469,14 +527,171 @@ fn extract_archive(path: &Path) -> crate::Result<Extracted> {
             ..Default::default()
         });
     }
-    let text = format!("Archive contents:\n{}", names.join("\n"));
+    let text = format!("Archive contents:\n{}{bodies}", names.join("\n"));
     Ok(Extracted {
         text: Some(text),
         meta: Meta {
             entries: Some(names.len() as u32),
+            pages: (read_members > 0).then_some(read_members),
             ..Default::default()
         },
-        note: None,
+        ..Default::default()
+    })
+}
+
+fn read_capped(path: &Path) -> crate::Result<Vec<u8>> {
+    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if size > MAX_BYTES {
+        return Err(crate::Error::Invalid("file is too large".into()));
+    }
+    std::fs::read(path).map_err(|source| crate::Error::Io {
+        path: path.display().to_string(),
+        source,
+    })
+}
+
+fn extract_email(path: &Path) -> crate::Result<Extracted> {
+    use mail_parser::MimeHeaders;
+    let bytes = read_capped(path)?;
+    let Some(msg) = mail_parser::MessageParser::default().parse(&bytes) else {
+        return Ok(strings_fallback(&bytes));
+    };
+    let addresses = |a: Option<&mail_parser::Address>| -> String {
+        a.map(|a| {
+            a.iter()
+                .map(|x| match (x.name(), x.address()) {
+                    (Some(n), Some(e)) => format!("{n} <{e}>"),
+                    (None, Some(e)) => e.to_string(),
+                    (Some(n), None) => n.to_string(),
+                    _ => String::new(),
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_default()
+    };
+    let subject = msg.subject().unwrap_or("(no subject)");
+    let mut text = format!(
+        "# {subject}\n\nFrom: {}\nTo: {}\n",
+        addresses(msg.from()),
+        addresses(msg.to())
+    );
+    if let Some(date) = msg.date() {
+        text.push_str(&format!("Date: {}\n", date.to_rfc3339()));
+    }
+    text.push('\n');
+    if let Some(body) = msg.body_text(0) {
+        text.push_str(&body);
+    } else if let Some(html) = msg.body_html(0) {
+        text.push_str(&strip_html(&html));
+    }
+    let attachments: Vec<String> = msg
+        .attachments()
+        .filter_map(|a| a.attachment_name().map(str::to_string))
+        .collect();
+    if !attachments.is_empty() {
+        text.push_str(&format!("\n\nAttachments: {}", attachments.join(", ")));
+    }
+    Ok(Extracted {
+        text: Some(crate::text::normalise(&text)),
+        meta: Meta {
+            author: msg.from().and_then(|a| a.first()).and_then(|a| {
+                a.name()
+                    .map(str::to_string)
+                    .or_else(|| a.address().map(str::to_string))
+            }),
+            taken_at: msg.date().map(|d| d.to_timestamp()),
+            entries: (!attachments.is_empty()).then_some(attachments.len() as u32),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+fn extract_notebook(path: &Path) -> crate::Result<Extracted> {
+    let bytes = read_capped(path)?;
+    let Ok(nb) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return Ok(strings_fallback(&bytes));
+    };
+    let joined = |v: &serde_json::Value| -> String {
+        match v {
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect(),
+            _ => String::new(),
+        }
+    };
+    let mut text = String::new();
+    let cells = nb["cells"].as_array().cloned().unwrap_or_default();
+    for cell in &cells {
+        let source = joined(&cell["source"]);
+        if !source.trim().is_empty() {
+            text.push_str(source.trim());
+            text.push_str("\n\n");
+        }
+        // Plain-text outputs (prints, results), never images or HTML blobs.
+        for out in cell["outputs"].as_array().into_iter().flatten() {
+            let t = joined(&out["text"]) + &joined(&out["data"]["text/plain"]);
+            if !t.trim().is_empty() {
+                text.push_str(t.trim());
+                text.push_str("\n\n");
+            }
+        }
+    }
+    Ok(Extracted {
+        text: Some(text),
+        meta: Meta {
+            entries: Some(cells.len() as u32),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+fn extract_workbook(path: &Path) -> crate::Result<Extracted> {
+    use calamine::{open_workbook_auto, Data, Reader};
+    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if size > MAX_BYTES {
+        return Err(crate::Error::Invalid("file is too large".into()));
+    }
+    let mut wb = match open_workbook_auto(path) {
+        Ok(wb) => wb,
+        Err(e) => {
+            return Ok(Extracted {
+                note: Some(format!("spreadsheet could not be read: {e}")),
+                ..Default::default()
+            })
+        }
+    };
+    let mut text = String::new();
+    let names = wb.sheet_names().to_vec();
+    for name in &names {
+        let Ok(range) = wb.worksheet_range(name) else {
+            continue;
+        };
+        text.push_str(&format!("## {name}\n"));
+        for row in range.rows().take(20_000) {
+            let cells: Vec<String> = row
+                .iter()
+                .filter(|c| !matches!(c, Data::Empty))
+                .map(|c| c.to_string())
+                .collect();
+            if !cells.is_empty() {
+                text.push_str(&cells.join("\t"));
+                text.push('\n');
+            }
+            if text.len() > 2_000_000 {
+                break;
+            }
+        }
+        text.push('\n');
+    }
+    Ok(Extracted {
+        text: Some(text),
+        meta: Meta {
+            pages: Some(names.len() as u32),
+            ..Default::default()
+        },
+        ..Default::default()
     })
 }
 
@@ -986,3 +1201,7 @@ mod tests {
 #[cfg(test)]
 #[path = "pdf_tests.rs"]
 mod pdf_tests;
+
+#[cfg(test)]
+#[path = "format_tests.rs"]
+mod format_tests;
