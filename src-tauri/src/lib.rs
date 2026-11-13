@@ -8,6 +8,7 @@ use mnemoteca_core::{
 };
 
 mod curation;
+mod settings;
 mod watch;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -212,7 +213,11 @@ pub(crate) fn run_index(
         .shelf(id)
         .map_err(err)?
         .ok_or_else(|| "Shelf not found".to_string())?;
+    let threads = settings::load(state).index_threads;
     let mut pipeline = indexer::Pipeline::new(&ocr);
+    if threads > 0 {
+        pipeline = pipeline.with_threads(threads);
+    }
     if let Some(visual) = visual.as_deref() {
         pipeline = pipeline.with_visual(visual);
     }
@@ -648,7 +653,17 @@ pub fn run() {
                 logs_dir,
                 _log_guard: log_guard,
             });
-            watch::sync(&app.state::<AppState>());
+            {
+                let state = app.state::<AppState>();
+                let langs = settings::load(&state).tesseract_languages;
+                if langs != "eng" {
+                    let ocr = Ocr::new(&state.models_dir).with_tesseract_languages(&langs);
+                    if let Ok(mut slot) = state.ocr.write() {
+                        *slot = Arc::new(ocr);
+                    }
+                }
+                watch::sync(&state);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -681,7 +696,9 @@ pub fn run() {
             curation::remove_from_collection,
             curation::collection_cards,
             curation::shelf_rules,
-            curation::set_shelf_rules
+            curation::set_shelf_rules,
+            settings::get_settings,
+            settings::set_setting
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");
