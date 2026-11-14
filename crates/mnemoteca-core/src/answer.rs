@@ -244,7 +244,8 @@ pub fn split_sentences(text: &str) -> Vec<String> {
             let decimal = c == '.'
                 && prev.is_some_and(|p| p.is_ascii_digit())
                 && next.is_some_and(|n| n.is_ascii_digit());
-            let abbreviation = c == '.' && next.is_some_and(|n| n.is_alphabetic());
+            let abbreviation =
+                c == '.' && (next.is_some_and(|n| n.is_alphabetic()) || is_abbreviation(&current));
             if !decimal && !abbreviation && next.is_none_or(char::is_whitespace) {
                 push_sentence(&mut out, &mut current);
             }
@@ -252,6 +253,20 @@ pub fn split_sentences(text: &str) -> Vec<String> {
     }
     push_sentence(&mut out, &mut current);
     out
+}
+
+/// "e.g.", "i.e.", "Mr.", "Dr." and friends end with a dot that does not
+/// end the sentence. `current` ends with that dot.
+fn is_abbreviation(current: &str) -> bool {
+    const TITLES: &[&str] = &[
+        "mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc", "no", "fig", "approx", "jr", "sr",
+    ];
+    let word = current
+        .trim_end_matches('.')
+        .rsplit(|c: char| c.is_whitespace() || c == '(')
+        .next()
+        .unwrap_or("");
+    word.contains('.') || TITLES.contains(&word.to_lowercase().as_str())
 }
 
 fn push_sentence(out: &mut Vec<String>, current: &mut String) {
@@ -269,14 +284,15 @@ mod tests {
     #[test]
     fn sentences_split_on_punctuation_and_lines_but_not_decimals() {
         let s = split_sentences(
-            "# Receipt\nCoffee cost 4.50 EUR at the station. Paid by card! See e.g. the log",
+            "# Receipt\nCoffee cost 4.50 EUR at the station. Paid by card! \
+             See e.g. the log kept by Dr. Alves.",
         );
         assert_eq!(
             s,
             [
                 "Coffee cost 4.50 EUR at the station.",
                 "Paid by card!",
-                "See e.g. the log"
+                "See e.g. the log kept by Dr. Alves."
             ]
         );
     }
