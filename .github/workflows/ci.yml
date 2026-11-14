@@ -30,6 +30,10 @@ jobs:
         run: cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
       - name: Tests
         run: cargo test --manifest-path crates/mnemoteca-core/Cargo.toml
+      - name: CLI and MCP server
+        run: |
+          cargo clippy --manifest-path crates/mnemoteca-cli/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/mnemoteca-cli/Cargo.toml
       - name: IPC bindings are current
         run: |
           cargo test --manifest-path crates/mnemoteca-core/Cargo.toml --features ts export_bindings
