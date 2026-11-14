@@ -908,6 +908,8 @@ mod curation;
 pub mod search;
 #[path = "similar.rs"]
 pub mod similar;
+#[path = "timeline.rs"]
+pub mod timeline;
 pub use curation::{Collection, ShelfRules};
 
 #[cfg(test)]
