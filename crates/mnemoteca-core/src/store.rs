@@ -78,10 +78,15 @@ pub struct Stats {
 }
 
 /// Latest schema version; equals `MIGRATIONS.len()`.
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 type Migration = fn(&Store) -> Result<()>;
-const MIGRATIONS: &[Migration] = &[Store::migration_1, Store::migration_2, Store::migration_3];
+const MIGRATIONS: &[Migration] = &[
+    Store::migration_1,
+    Store::migration_2,
+    Store::migration_3,
+    Store::migration_4,
+];
 
 pub struct Store {
     conn: Connection,
@@ -291,6 +296,17 @@ impl Store {
         self.conn.execute_batch(
             "CREATE INDEX IF NOT EXISTS cards_by_hash ON cards(content_hash)
                  WHERE content_hash IS NOT NULL;",
+        )?;
+        Ok(())
+    }
+
+    /// v4: a persistent fts5vocab view of the passage index. It stores no
+    /// data, but must exist in the schema: read-only connections (search,
+    /// answers, the CLI) cannot create one on demand, not even in temp.
+    fn migration_4(&self) -> Result<()> {
+        self.conn.execute_batch(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vocab
+                 USING fts5vocab(chunks_fts, 'row');",
         )?;
         Ok(())
     }

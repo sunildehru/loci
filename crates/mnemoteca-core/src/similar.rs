@@ -204,12 +204,9 @@ impl Store {
         let Some(body) = body else {
             return Ok(Vec::new());
         };
-        self.conn.execute_batch(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS temp.chunks_vocab USING fts5vocab(main, chunks_fts, 'row');",
-        )?;
         let mut stmt = self
             .conn
-            .prepare("SELECT doc FROM temp.chunks_vocab WHERE term = ?1")?;
+            .prepare("SELECT doc FROM chunks_vocab WHERE term = ?1")?;
         let mut seen = HashSet::new();
         let mut scored: Vec<(i64, String)> = Vec::new();
         for w in body

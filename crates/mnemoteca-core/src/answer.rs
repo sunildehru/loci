@@ -202,15 +202,12 @@ impl Store {
     /// Inverse document frequency per term from the FTS vocabulary: words
     /// that appear in few passages identify an answer better than common ones.
     fn term_weights(&self, terms: &[String]) -> Result<HashMap<String, f32>> {
-        self.conn.execute_batch(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS temp.chunks_vocab USING fts5vocab(main, chunks_fts, 'row');",
-        )?;
         let total: f64 = self
             .conn
             .query_row("SELECT COUNT(*) FROM chunks", [], |r| r.get::<_, i64>(0))?
             .max(1) as f64;
         let mut stmt = self.conn.prepare(
-            "SELECT COALESCE(SUM(doc), 0) FROM temp.chunks_vocab WHERE term >= ?1 AND term < ?2",
+            "SELECT COALESCE(SUM(doc), 0) FROM chunks_vocab WHERE term >= ?1 AND term < ?2",
         )?;
         let mut out = HashMap::new();
         for t in terms {

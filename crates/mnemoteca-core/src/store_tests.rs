@@ -308,3 +308,32 @@ fn backups_are_consistent_and_checked_before_restore() {
     std::fs::write(&junk, b"definitely not sqlite").unwrap();
     assert!(Store::inspect_backup(&junk).is_err());
 }
+
+#[test]
+fn reader_connections_can_suggest_answer_and_relate() {
+    // Regression: these used to create a temp fts5vocab table, which a
+    // query_only reader refuses ("attempt to write a readonly database").
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    let w = Store::open(&db).unwrap();
+    w.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    let a = put(
+        &w,
+        1,
+        "/x/lease.md",
+        "doc",
+        "Monthly rent is 950 EUR, due on the first.",
+    );
+    put(&w, 1, "/x/bike.md", "doc", "Rent a bike for 10 EUR a day.");
+    let r = Store::open_reader(&db).unwrap();
+    let res = r
+        .search_full("montly", Default::default(), 10, None, None)
+        .unwrap();
+    assert_eq!(res.suggestion.as_deref(), Some("monthly"));
+    assert!(!r
+        .answer("monthly rent", None, None, None)
+        .unwrap()
+        .sentences
+        .is_empty());
+    r.related(a, 5).unwrap();
+}

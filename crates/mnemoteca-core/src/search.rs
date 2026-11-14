@@ -478,14 +478,11 @@ impl Store {
         if q.terms.is_empty() {
             return Ok(None);
         }
-        self.conn.execute_batch(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS temp.chunks_vocab USING fts5vocab(main, chunks_fts, 'row');",
-        )?;
         let mut exists = self
             .conn
-            .prepare("SELECT 1 FROM temp.chunks_vocab WHERE term = ?1")?;
+            .prepare("SELECT 1 FROM chunks_vocab WHERE term = ?1")?;
         let mut near = self.conn.prepare(
-            "SELECT term, doc FROM temp.chunks_vocab
+            "SELECT term, doc FROM chunks_vocab
              WHERE length(term) BETWEEN ?1 AND ?2 AND substr(term, 1, 1) = ?3",
         )?;
         let mut changed = false;
