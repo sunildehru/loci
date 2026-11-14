@@ -875,6 +875,8 @@ fn map_card(r: &rusqlite::Row<'_>) -> rusqlite::Result<Card> {
     })
 }
 
+#[path = "answer.rs"]
+pub mod answer;
 #[path = "curation.rs"]
 mod curation;
 #[path = "search.rs"]
