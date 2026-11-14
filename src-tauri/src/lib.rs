@@ -8,6 +8,7 @@ use mnemoteca_core::{
 };
 
 mod curation;
+mod desktop;
 mod explore;
 mod privacy;
 mod settings;
@@ -667,6 +668,7 @@ pub fn run() {
                 }
                 watch::sync(&state);
             }
+            desktop::setup(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
