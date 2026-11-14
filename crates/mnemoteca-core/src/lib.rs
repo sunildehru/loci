@@ -25,6 +25,7 @@ pub use library::Library;
 pub use ocr::{Engine, Ocr};
 pub use store::answer::{Answer, Sentence, Source};
 pub use store::search::{SearchResult, Vectors};
+pub use store::similar::DuplicateGroup;
 pub use store::{Card, CardDetail, Collection, Hit, Shelf, ShelfRules, Stats, Store};
 pub use textembed::TextEmbedder;
 pub use visual::Visual;

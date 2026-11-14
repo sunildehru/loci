@@ -87,7 +87,9 @@ pub fn default_threads() -> usize {
 
 // Bump when extraction/preprocessing changes. Model-set changes also invalidate
 // fingerprints through the pinned manifest, without hashing model files here.
-const INDEX_VERSION: &str = "index-v1";
+// v2 (0.4): every card also records a content hash (and photos a dHash) for
+// duplicate detection, so existing cards are processed once more.
+const INDEX_VERSION: &str = "index-v2";
 
 fn recognition_signature(
     pipeline: Pipeline<'_>,
@@ -197,6 +199,8 @@ struct Prepared {
     embedding: Option<Vec<f32>>,
     /// One per chunk, or None when the text model is absent or failed.
     chunk_vectors: Option<Vec<Vec<f32>>>,
+    content_hash: Option<String>,
+    dhash: Option<u64>,
 }
 
 /// Index every file under `shelf.path`, replacing chunks in place and
@@ -474,8 +478,16 @@ fn prepare(
         Some(out)
     });
     let meta_json = serde_json::to_string(&extracted.meta).unwrap_or_else(|_| "{}".into());
+    let content_hash = crate::store::similar::file_sha256(path);
+    let dhash = if category == extract::Category::Image {
+        crate::store::similar::dhash(path)
+    } else {
+        None
+    };
     Ok(Prepared {
         chunk_vectors,
+        content_hash,
+        dhash,
         title,
         body,
         chunks,
@@ -504,6 +516,8 @@ fn write_prepared(
         ocr_ok,
         embedding,
         chunk_vectors,
+        content_hash,
+        dhash,
     } = prepared;
     let path = job.path.as_path();
     let category = job.category;
@@ -539,6 +553,9 @@ fn write_prepared(
                 && embedding.is_none()
             {
                 retry = true;
+            }
+            if let Err(e) = store.set_fingerprints(card_id, content_hash.as_deref(), dhash) {
+                report.errors.push(format!("{}: {e}", job.path_str));
             }
             if let Some(vectors) = &chunk_vectors {
                 if let Err(e) = store.put_chunk_vectors(card_id, vectors) {

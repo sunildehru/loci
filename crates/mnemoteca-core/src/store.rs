@@ -78,10 +78,10 @@ pub struct Stats {
 }
 
 /// Latest schema version; equals `MIGRATIONS.len()`.
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 type Migration = fn(&Store) -> Result<()>;
-const MIGRATIONS: &[Migration] = &[Store::migration_1, Store::migration_2];
+const MIGRATIONS: &[Migration] = &[Store::migration_1, Store::migration_2, Store::migration_3];
 
 pub struct Store {
     conn: Connection,
@@ -279,6 +279,31 @@ impl Store {
                 value TEXT NOT NULL
             );
             "#,
+        )?;
+        Ok(())
+    }
+
+    /// v3: duplicate detection. SHA-256 of the file bytes, and a 64-bit
+    /// difference hash for photos (stored as a signed integer).
+    fn migration_3(&self) -> Result<()> {
+        self.ensure_column("cards", "content_hash", "TEXT")?;
+        self.ensure_column("cards", "dhash", "INTEGER")?;
+        self.conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS cards_by_hash ON cards(content_hash)
+                 WHERE content_hash IS NOT NULL;",
+        )?;
+        Ok(())
+    }
+
+    pub fn set_fingerprints(
+        &self,
+        card_id: i64,
+        content_hash: Option<&str>,
+        dhash: Option<u64>,
+    ) -> Result<()> {
+        self.conn.execute(
+            "UPDATE cards SET content_hash = ?2, dhash = ?3 WHERE id = ?1",
+            params![card_id, content_hash, dhash.map(|d| d as i64)],
         )?;
         Ok(())
     }
@@ -881,6 +906,8 @@ pub mod answer;
 mod curation;
 #[path = "search.rs"]
 pub mod search;
+#[path = "similar.rs"]
+pub mod similar;
 pub use curation::{Collection, ShelfRules};
 
 #[cfg(test)]
