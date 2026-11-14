@@ -8,6 +8,7 @@ use mnemoteca_core::{
 };
 
 mod curation;
+mod explore;
 mod privacy;
 mod settings;
 mod watch;
@@ -116,13 +117,13 @@ fn lazy<T>(
     guard.clone()
 }
 
-fn ensure_visual(state: &AppState) -> Option<Arc<Visual>> {
+pub(crate) fn ensure_visual(state: &AppState) -> Option<Arc<Visual>> {
     lazy(&state.visual, &state.visual_loaded, || {
         Visual::load(&state.models_dir)
     })
 }
 
-fn ensure_text(state: &AppState) -> Option<Arc<TextEmbedder>> {
+pub(crate) fn ensure_text(state: &AppState) -> Option<Arc<TextEmbedder>> {
     lazy(&state.text, &state.text_loaded, || {
         TextEmbedder::load(&state.models_dir)
     })
@@ -703,7 +704,13 @@ pub fn run() {
             settings::set_setting,
             privacy::forget_card,
             privacy::export_library,
-            privacy::stage_restore
+            privacy::stage_restore,
+            explore::ask,
+            explore::related,
+            explore::duplicates,
+            explore::timeline,
+            explore::month_cards,
+            explore::places
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");
