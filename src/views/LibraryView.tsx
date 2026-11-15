@@ -1,5 +1,5 @@
 import { MotionConfig, motion } from "framer-motion";
-import "../room.css";
+import "../styles/room.css";
 import { BRAND, GREETING } from "../brand";
 import { CountUp } from "../components/Bits";
 import { EmptyState } from "../components/Feedback";

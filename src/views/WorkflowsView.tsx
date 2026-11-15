@@ -5,7 +5,7 @@ import { homeShort } from "../lib/format";
 import { KIND_LABEL, KINDS } from "../lib/types";
 import { useWorkflows, type WorkflowsProps } from "../lib/useWorkflows";
 import { RECIPES, recipeFor } from "../lib/workflows";
-import "../workflows.css";
+import "../styles/workflows.css";
 
 export function WorkflowsView(props: WorkflowsProps) {
   const w = useWorkflows(props);

@@ -3,7 +3,7 @@ import { BRAND } from "../brand";
 import { isDesktop, platform, win } from "../lib/bridge";
 import { Icon } from "./Icons";
 import { Kbd } from "./Bits";
-import "../room.css";
+import "../styles/room.css";
 
 export function TitleBar({ crumb, indexing, onPalette }: {
   crumb: string;
