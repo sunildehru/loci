@@ -1,0 +1,78 @@
+/* ---------- Masthead ---------- */
+.story {
+  max-width: 1120px;
+}
+
+.masthead {
+  margin-bottom: 30px;
+}
+
+.masthead-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 32px;
+}
+
+.masthead-date {
+  margin-bottom: 0;
+  letter-spacing: 0.18em;
+}
+
+.masthead-title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(40px, 4.6vw, 58px);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  margin-top: 18px;
+  color: var(--ink);
+}
+
+.masthead-title em {
+  font-style: italic;
+  color: var(--bronze-deep);
+}
+
+.masthead-period {
+  color: var(--bronze);
+}
+
+.masthead-lede {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--ink-3);
+  max-width: 620px;
+}
+
+.masthead-lede .mono {
+  color: var(--ink-2);
+}
+
+.masthead-rule {
+  height: 1px;
+  margin-top: 22px;
+  background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 18%, var(--line-strong) 18%, var(--line-strong) 100%);
+}
+
+.masthead-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.rule-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+  flex: none;
+}

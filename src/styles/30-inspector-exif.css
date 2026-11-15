@@ -1,0 +1,78 @@
+/* ---------- Inspector EXIF ---------- */
+.chip-visual {
+  background: rgba(91, 122, 94, 0.1);
+  border-color: rgba(91, 122, 94, 0.28);
+  color: var(--moss);
+}
+
+.exif-card {
+  margin-top: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.42);
+  overflow: hidden;
+}
+
+.exif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.exif-title {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.exif-date {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.exif-grid {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 5px 10px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  font-size: 11.5px;
+}
+
+.exif-grid dt {
+  color: var(--ink-4);
+  font-size: 10.5px;
+}
+
+.exif-grid dd {
+  margin: 0;
+  color: var(--ink-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.exif-gps {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--moss) !important;
+}
+
+.result-tag.visual {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(91, 122, 94, 0.1);
+  border-color: rgba(91, 122, 94, 0.25);
+  color: var(--moss);
+}
+
+@media (max-width: 900px) {
+  .recog-grid {
+    grid-template-columns: 1fr;
+  }
+}

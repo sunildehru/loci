@@ -1,0 +1,95 @@
+/* ---------- Recognition settings ---------- */
+.recognition {
+  margin-bottom: 22px;
+}
+
+.recog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: 16px 18px 18px;
+}
+
+.recog-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.recog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recog-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  color: var(--bronze-deep);
+  flex: none;
+}
+
+.recog-head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.recog-title {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.recog-sub {
+  font-size: 10.5px;
+  color: var(--ink-4);
+}
+
+.recog-body {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.recog-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recog-size {
+  font-size: 10px;
+  color: var(--ink-4);
+}
+
+.recog-progress {
+  display: block;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(122, 103, 70, 0.12);
+  overflow: hidden;
+}
+
+.recog-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--bronze), #d6b27a);
+  border-radius: 3px;
+}
+
+.recog-note {
+  margin: 0 18px 16px;
+  font-size: 11px;
+  color: var(--bronze-deep);
+}

@@ -1,0 +1,47 @@
+/* ---------- Kind icons ---------- */
+.kind {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  flex: none;
+  background: var(--kc-bg, #f0ece2);
+  color: var(--kc, #6b6f76);
+  border: 1px solid var(--kc-line, rgba(0, 0, 0, 0.05));
+}
+
+.kind svg {
+  stroke-width: 1.55;
+}
+
+.kind-thumb {
+  overflow: hidden;
+  background: var(--line-soft);
+  border-color: transparent;
+}
+
+.kind-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.k-doc { --kc: #9a7440; --kc-bg: #f4ead7; }
+.k-code { --kc: #476a8c; --kc-bg: #e5edf4; }
+.k-pdf { --kc: #7a2e2e; --kc-bg: #f4e3e0; }
+.k-image { --kc: #4f7154; --kc-bg: #e5eee4; }
+.k-sheet { --kc: #5c6a3e; --kc-bg: #ebeedd; }
+.k-slide { --kc: #a2542f; --kc-bg: #f6e7dd; }
+.k-media { --kc: #65548a; --kc-bg: #ece7f4; }
+.k-archive { --kc: #7d7663; --kc-bg: #eeebe2; }
+.k-file { --kc: #6b6f76; --kc-bg: #eeece7; }
+
+.kd-doc { background: #a9824b; }
+.kd-code { background: #4a6b8a; }
+.kd-pdf { background: #7a2e2e; }
+.kd-image { background: #5b7a5e; }
+.kd-sheet { background: #5e6b4a; }
+.kd-slide { background: #a45a3a; }
+.kd-media { background: #6b5b8a; }
+.kd-archive { background: #8a8578; }
+.kd-file { background: #6b6f76; }
