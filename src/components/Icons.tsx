@@ -50,13 +50,10 @@ export type IconName =
   | "more"
   | "eye"
   | "layers"
-  | "shield"
-  | "keyboard"
   | "info"
   | "stop"
   | "sort"
-  | "pin"
-  | "download";
+
 
 const paths: Record<IconName, JSX.Element> = {
   library: (
@@ -237,12 +234,6 @@ const paths: Record<IconName, JSX.Element> = {
       <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
     </>
   ),
-  pin: (
-    <>
-      <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z" />
-      <circle cx="12" cy="10" r="2.3" />
-    </>
-  ),
   bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" />,
   copies: (
     <>
@@ -269,21 +260,8 @@ const paths: Record<IconName, JSX.Element> = {
       <path d="M9.9 10a3 3 0 0 0 4.1 4.1" />
     </>
   ),
-  download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   upload: <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />,
-  shield: (
-    <>
-      <path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6Z" />
-      <path d="m9 12 2 2 4-4" />
-    </>
-  ),
   bolt: <path d="M13 3 5.5 13.5H12L11 21l7.5-10.5H12Z" />,
-  keyboard: (
-    <>
-      <rect x="3" y="6.5" width="18" height="11" rx="2" />
-      <path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 14h8" />
-    </>
-  ),
   globe: (
     <>
       <circle cx="12" cy="12" r="8.5" />

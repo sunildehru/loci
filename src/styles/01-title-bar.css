@@ -199,7 +199,7 @@
 }
 
 .win-controls button:hover {
-  background: rgba(21, 24, 29, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
 }
 
 .win-controls button.danger:hover {

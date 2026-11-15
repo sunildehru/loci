@@ -18,6 +18,15 @@
   --oxblood: #7a2e2e;
   --oxblood-soft: #f5e7e4;
   --moss: #5b7a5e;
+  --parchment-1: #fbf7ee;
+  --parchment-2: #efe9dc;
+  --parchment-3: #d8cfbd;
+
+  /* RGB channels for translucent tints: "hi" is the glass highlight,
+     "ink-rgb" the text tone. Themes swap these, so a rgba(var(--hi), .7)
+     panel is frosted parchment by day and smoked walnut by night. */
+  --hi: 255, 255, 255;
+  --ink-rgb: 21, 24, 29;
 
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
@@ -34,9 +43,9 @@
   --r-lg: 14px;
 
   /* Light glass: translucent parchment with a lit top edge. */
-  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 252, 245, 0.46));
-  --glass-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 252, 245, 0.62));
-  --glass-line: rgba(255, 255, 255, 0.72);
+  --glass: linear-gradient(180deg, rgba(var(--hi), 0.62), rgba(var(--hi), 0.46));
+  --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.78), rgba(var(--hi), 0.62));
+  --glass-line: rgba(var(--hi), 0.72);
   --glass-edge: rgba(122, 103, 70, 0.16);
   --glass-shadow: 0 24px 60px -38px rgba(58, 44, 22, 0.5), 0 2px 8px -4px rgba(58, 44, 22, 0.12);
   --glass-blur: blur(20px) saturate(1.35);
@@ -45,6 +54,47 @@
   --titlebar: 44px;
   --sidebar: 252px;
   --inspector: 440px;
+}
+
+/* Night reading room: walnut and lamplight. Same hierarchy, inverted
+   value scale; bronze is lifted so accents keep their contrast. */
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #efe8da;
+  --ink-2: #cfc6b5;
+  --ink-3: #9d9483;
+  --ink-4: #6d665a;
+  --paper: #1b1813;
+  --canvas: #13110d;
+  --card: #211d17;
+  --line: #322c23;
+  --line-soft: #29241d;
+  --line-strong: #4a4135;
+  --bronze: #d2a96e;
+  --bronze-deep: #e6c28c;
+  --bronze-soft: #3a2f20;
+  --bronze-wash: #2a2319;
+  --oxblood: #d98a7e;
+  --oxblood-soft: #3a211d;
+  --moss: #9dbb98;
+  --parchment-1: #241f18;
+  --parchment-2: #2c261e;
+  --parchment-3: #4a4135;
+  --hi: 44, 38, 30;
+  --ink-rgb: 239, 232, 218;
+  --glass: linear-gradient(180deg, rgba(var(--hi), 0.72), rgba(28, 24, 19, 0.62));
+  --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.86), rgba(28, 24, 19, 0.78));
+  --glass-line: rgba(255, 236, 200, 0.07);
+  --glass-edge: rgba(255, 220, 160, 0.1);
+  --glass-shadow: 0 30px 70px -40px rgba(0, 0, 0, 0.9), 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 16px 40px -18px rgba(0, 0, 0, 0.8), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 40px 100px -30px rgba(0, 0, 0, 0.9), 0 12px 30px -12px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="night"] img {
+  /* Photographs are not inverted, just eased off full glare. */
+  filter: brightness(0.94);
 }
 
 * {

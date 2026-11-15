@@ -2,7 +2,7 @@
 .palette-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(21, 24, 29, 0.24);
+  background: rgba(var(--ink-rgb), 0.24);
   backdrop-filter: blur(5px);
   display: flex;
   justify-content: center;

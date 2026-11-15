@@ -120,7 +120,7 @@
 
 .filter:hover {
   color: var(--ink);
-  background: rgba(21, 24, 29, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 
 .filter.active {
@@ -206,11 +206,11 @@
 }
 
 .result:hover {
-  background: #fbf7ee;
+  background: var(--parchment-1);
 }
 
 .result.selected {
-  background: #fbf7ee;
+  background: var(--parchment-1);
 }
 
 .result-active {
@@ -346,7 +346,7 @@
 .skeleton {
   height: 10px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #eee8db 25%, #f7f2e7 50%, #eee8db 75%);
+  background: linear-gradient(90deg, var(--parchment-2) 25%, #f7f2e7 50%, var(--parchment-2) 75%);
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;
 }

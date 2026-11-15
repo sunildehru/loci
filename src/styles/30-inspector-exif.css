@@ -9,7 +9,7 @@
   margin-top: 16px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(var(--hi), 0.42);
   overflow: hidden;
 }
 

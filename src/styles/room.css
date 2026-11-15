@@ -2,11 +2,11 @@
 :root {
   --ink-3: #5d626a;
   --ink-4: #71747a;
-  --glass: linear-gradient(155deg, rgba(255,255,255,.8), rgba(255,252,245,.64));
-  --glass-strong: linear-gradient(160deg, rgba(255,255,255,.94), rgba(255,252,245,.8));
+  --glass: linear-gradient(155deg, rgba(var(--hi), .8), rgba(255,252,245,.64));
+  --glass-strong: linear-gradient(160deg, rgba(var(--hi), .94), rgba(255,252,245,.8));
 }
 .app .titlebar { background: rgba(251,249,244,.82); border-bottom-color: rgba(122,103,70,.14); }
-.app .sidebar { background: linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,252,245,.46)); border-right-color: rgba(122,103,70,.12); }
+.app .sidebar { background: linear-gradient(180deg, rgba(var(--hi), .65), rgba(255,252,245,.46)); border-right-color: rgba(122,103,70,.12); }
 .app .inspector { background: rgba(255,253,248,.94); }
 .story { container-type: inline-size; }
 .story .masthead-meta { color: var(--ink-3); flex-wrap: wrap; gap: 8px 12px; }
@@ -27,13 +27,13 @@
 .story .chapter { cursor: default; isolation: isolate; }
 .chapter-open { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; border-radius: inherit; }
 .chapter-open:focus-visible { outline-offset: 3px; }
-.story .chapter-index { position: relative; z-index: 5; width: 30px; height: 30px; opacity: 1; color: var(--ink-3); background: rgba(255,255,255,.65); border: 1px solid rgba(122,103,70,.14); }
+.story .chapter-index { position: relative; z-index: 5; width: 30px; height: 30px; opacity: 1; color: var(--ink-3); background: rgba(var(--hi), .65); border: 1px solid rgba(122,103,70,.14); }
 .story .chapter-index:disabled { opacity: .55; cursor: wait; }
 .story .chapter-meter span { background: linear-gradient(90deg, #977045, #ba955f); }
 .story .chapter-bottom { gap: 8px; }
 .story .chapter-name { overflow-wrap: anywhere; }
 .story .timeline-row { min-height: 62px; }
-.story .timeline-row:focus-visible { background: rgba(255,255,255,.7); }
+.story .timeline-row:focus-visible { background: rgba(var(--hi), .7); }
 .story .timeline-row:focus-visible svg:last-child { opacity: 1; }
 .story .timeline-title { font-size: 18px; }
 .story .ledger-label { font-size: 10px; letter-spacing: .08em; }
@@ -44,7 +44,7 @@
 .sample-badge { justify-self: start; display: inline-flex; align-items: center; border: 1px solid rgba(122,103,70,.22); border-radius: 5px; padding: 3px 8px; font-size: 10px; font-weight: 600; letter-spacing: .025em; color: var(--bronze-deep); background: rgba(255,253,248,.8); white-space: nowrap; }
 .window-controls { display: flex; align-self: stretch; height: var(--titlebar); margin-right: -12px; }
 .window-controls button { width: 44px; display: grid; place-items: center; border-radius: 0; }
-.window-controls button:hover { background: rgba(21,24,29,.08); }
+.window-controls button:hover { background: rgba(var(--ink-rgb), .08); }
 .window-controls button.window-close:hover { background: #c42b37; color: white; }
 .window-controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .titlebar.native-other { grid-template-columns: 0 auto 1fr; column-gap: 8px; }
