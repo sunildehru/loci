@@ -21,6 +21,7 @@ import {
 } from "./lib/bridge";
 import { basename } from "./lib/format";
 import { viewVariants } from "./lib/motion";
+import { useTheme } from "./lib/theme";
 import type {
   Card,
   CardDetail,
@@ -40,6 +41,7 @@ import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from
 const CRUMB: Record<View, string> = { library: "Library", search: "Search", settings: "Settings", workflows: "Workflows" };
 
 export default function App() {
+  const themeState = useTheme();
   const [state, setState] = useState<LibraryState | null>(null);
   const [view, setView] = useState<View>("library");
   const [shelfFilter, setShelfFilter] = useState<number | null>(null);
@@ -268,7 +270,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="app">
-        <TitleBar crumb={CRUMB[view]} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)} />
+        <TitleBar crumb={CRUMB[view]} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)}
+          themePref={themeState.pref} theme={themeState.theme} onTheme={themeState.toggle} />
 
         <div className="app-body">
           <Sidebar

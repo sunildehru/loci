@@ -7,7 +7,11 @@ import "@fontsource/eb-garamond/500.css";
 import "./styles/tokens.css";
 import "./styles/index.css";
 import App from "./App";
+import { apply, readPref, resolve } from "./lib/theme";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+
+// Apply the theme before the first frame so night mode never flashes white.
+apply(resolve(readPref(), typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

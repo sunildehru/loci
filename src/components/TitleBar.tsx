@@ -5,10 +5,21 @@ import { Icon } from "./Icons";
 import { Kbd } from "./Bits";
 import "../styles/room.css";
 
-export function TitleBar({ crumb, indexing, onPalette }: {
+import type { ThemePref } from "../lib/theme";
+
+const THEME_LABEL: Record<ThemePref, string> = {
+  system: "Theme: follows your system",
+  night: "Theme: night reading room",
+  light: "Theme: daylight",
+};
+
+export function TitleBar({ crumb, indexing, onPalette, themePref, theme, onTheme }: {
   crumb: string;
   indexing: boolean;
   onPalette: () => void;
+  themePref: ThemePref;
+  theme: "light" | "night";
+  onTheme: () => void;
 }) {
   const mac = platform() === "mac";
   const controls = (
@@ -35,6 +46,10 @@ export function TitleBar({ crumb, indexing, onPalette }: {
         </div>
         <div className="titlebar-right">
           {indexing && <motion.span className="index-pill" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}><span className="dot pulse" /> Reading shelf</motion.span>}
+          <button className="tb-icon" onClick={onTheme} title={`${THEME_LABEL[themePref]} (click to change)`} aria-label={THEME_LABEL[themePref]}>
+            <Icon name={theme === "night" ? "moon" : "sun"} size={15} />
+            {themePref === "system" && <span className="tb-auto" aria-hidden="true">A</span>}
+          </button>
           <button className="tb-button" onClick={onPalette} title={`Command palette (${mac ? "Cmd" : "Ctrl"}+K)`} aria-label="Open command palette">
             <Icon name="search" size={14} /><span>Search</span><Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
           </button>
