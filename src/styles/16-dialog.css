@@ -49,7 +49,7 @@
   height: 38px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   padding: 0 11px;
   font-size: 13px;
   outline: none;

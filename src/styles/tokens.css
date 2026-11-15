@@ -27,6 +27,9 @@
      panel is frosted parchment by day and smoked walnut by night. */
   --hi: 255, 255, 255;
   --ink-rgb: 21, 24, 29;
+  --paper-rgb: 251, 249, 244;
+  --card-rgb: 255, 253, 248;
+  --canvas-rgb: 244, 241, 233;
 
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
@@ -82,6 +85,9 @@
   --parchment-3: #4a4135;
   --hi: 44, 38, 30;
   --ink-rgb: 239, 232, 218;
+  --paper-rgb: 27, 24, 19;
+  --card-rgb: 33, 29, 23;
+  --canvas-rgb: 19, 17, 13;
   --glass: linear-gradient(180deg, rgba(var(--hi), 0.72), rgba(28, 24, 19, 0.62));
   --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.86), rgba(28, 24, 19, 0.78));
   --glass-line: rgba(255, 236, 200, 0.07);

@@ -148,7 +148,7 @@
 
 .shelf-card.add:hover {
   color: var(--ink);
-  background: rgba(255, 253, 248, 0.6);
+  background: rgba(var(--card-rgb), 0.6);
 }
 
 .add-icon {

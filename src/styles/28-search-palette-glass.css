@@ -15,7 +15,7 @@
 
 .palette-panel,
 .palette {
-  background: rgba(255, 253, 248, 0.8) !important;
+  background: rgba(var(--card-rgb), 0.8) !important;
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }

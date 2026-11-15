@@ -20,7 +20,7 @@
 }
 
 .titlebar {
-  background: rgba(251, 249, 244, 0.55);
+  background: rgba(var(--paper-rgb), 0.55);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-bottom: 1px solid rgba(var(--hi), 0.6);
@@ -28,14 +28,14 @@
 }
 
 .sidebar {
-  background: linear-gradient(180deg, rgba(var(--hi), 0.42), rgba(255, 252, 245, 0.28));
+  background: linear-gradient(180deg, rgba(var(--hi), 0.42), rgba(var(--card-rgb), 0.28));
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-right: 1px solid rgba(var(--hi), 0.55);
 }
 
 .inspector {
-  background: rgba(255, 253, 248, 0.72);
+  background: rgba(var(--card-rgb), 0.72);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-left: 1px solid var(--glass-line);

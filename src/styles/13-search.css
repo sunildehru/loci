@@ -179,7 +179,7 @@
   border: 1px solid var(--line);
   border-radius: 3px;
   padding: 0 4px;
-  background: #fff;
+  background: var(--card);
 }
 
 .result-list {

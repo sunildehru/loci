@@ -36,7 +36,7 @@
   height: 54px;
   border-radius: 8px;
   border: 1px solid rgba(var(--hi), 0.7);
-  background: linear-gradient(150deg, #f3ecdd, #e9dfca);
+  background: linear-gradient(150deg, var(--parchment-2), var(--parchment-3));
   transform: rotate(3.5deg);
   box-shadow: 0 8px 16px -14px rgba(58, 44, 22, 0.7);
 }
@@ -44,7 +44,7 @@
 .mosaic-back.b2 {
   left: 6px;
   transform: rotate(-2deg);
-  background: linear-gradient(150deg, #fbf6ea, #f1e8d6);
+  background: linear-gradient(150deg, var(--parchment-1), var(--parchment-2));
 }
 
 .chapter-mosaic .mosaic-main {
