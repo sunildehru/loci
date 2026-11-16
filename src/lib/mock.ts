@@ -125,28 +125,7 @@ const seeds: Seed[] = [
       "Ink and parchment. Garamond for display, Inter for the interface. The logo is a shelf of books with one leaning — the memory that doesn't fit the grid.",
     age: 4 * D,
   },
-  {
-    shelf: 4,
-    title: "Receipt — the print shop",
-    path: "/Users/sunildehru/Pictures/receipts/print-shop-042.jpg",
-    ext: "jpg",
-    kind: "image",
-    meta: photo({
-      ocr: true,
-      ocr_engine: "apple-vision",
-      visual: true,
-      camera: "Fujifilm X100V",
-      lens: "23 mm",
-      aperture: "f/2.8",
-      exposure: "1/125 s",
-      iso: 320,
-      taken_at: now() - 5 * D,
-      gps: { lat: 12.9716, lon: 77.5946 },
-    }),
-    size: 235_431,
-    excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
-    age: 5 * D,
-  },
+
   {
     shelf: 4,
     title: "Book cover — The Memory Palace",
@@ -370,7 +349,50 @@ const seeds: Seed[] = [
       "A LoRA trained on a handful of portraits, combined with a face restoration step, produces a consistent character across prompts.",
     age: 22 * D,
   },
-];
+  {
+    shelf: 4,
+    title: "Receipt — the print shop",
+    path: "/Users/sunildehru/Pictures/receipts/print-shop-042.jpg",
+    ext: "jpg",
+    kind: "image",
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "Fujifilm X100V",
+      lens: "23 mm",
+      aperture: "f/2.8",
+      exposure: "1/125 s",
+      iso: 320,
+      taken_at: now() - 5 * D,
+      gps: { lat: 12.9716, lon: 77.5946 },
+    }),
+    size: 235_431,
+    excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
+    age: 5 * D,
+  },
+  {
+    shelf: 3,
+    title: "print-shop-042 (1)",
+    path: "/Users/sunildehru/Downloads/print-shop-042 (1).jpg",
+    ext: "jpg",
+    kind: "image",
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "Fujifilm X100V",
+      lens: "23 mm",
+      aperture: "f/2.8",
+      exposure: "1/125 s",
+      iso: 320,
+      taken_at: now() - 5 * D,
+      gps: { lat: 12.9716, lon: 77.5946 },
+    }),
+    size: 235_431,
+    excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
+    age: 5 * D,
+  },];
 
 const shelves: Shelf[] = [
   { id: 1, name: "Research", path: "/Users/sunildehru/Research", cards: 128, indexed_at: now() - 2 * H },
@@ -696,3 +718,88 @@ export function collectionCards(id: number): Card[] { return (sampleMembers.get(
 const DEFAULT_RULES: ShelfRules = { exclude: [], use_gitignore: true, watch: true, store_gps: true, round_gps: false, store_camera: true, max_file_mb: 0 };
 export function shelfRules(id: number): ShelfRules { return sampleRules.get(id) ?? { ...DEFAULT_RULES }; }
 export function setShelfRules(id: number, rules: ShelfRules): ShelfRules { sampleRules.set(id, rules); return rules; }
+
+// ---- sample-mode Call, related, duplicates, timeline, places, settings --
+
+import type { Answer } from "./generated/Answer";
+import type { DuplicateGroup } from "./generated/DuplicateGroup";
+import type { MonthBucket } from "./generated/MonthBucket";
+import type { Place } from "./generated/Place";
+
+const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
+
+export function ask(question: string): Answer {
+  const q = words(question).filter(w => !["the", "and", "what", "how", "did", "does", "for", "with", "about"].includes(w));
+  const hits = searchFull(q.join(" "), 6).hits.slice(0, 6);
+  const sources = hits.map((h, i) => {
+    const c = cards.find(x => x.id === h.card_id)!;
+    return { n: i + 1, card_id: c.id, title: c.title, path: c.path, kind: c.kind, passage: c.excerpt };
+  });
+  const sentences = sources.flatMap(s => s.passage.split(/(?<=[.!?])\s+/).filter(t => t.length > 24).map(text => {
+    const w = new Set(words(text));
+    const score = q.filter(t => [...w].some(x => x.startsWith(t))).length / Math.max(1, q.length) + 0.1 / s.n;
+    return { text, source: s.n, score };
+  })).filter(s => s.score > 0.2).sort((a, b) => b.score - a.score).slice(0, 3);
+  return { question, sentences, sources, generated: null, model: null };
+}
+
+export function related(id: number, limit = 8): Hit[] {
+  const card = cards.find(c => c.id === id);
+  if (!card) return [];
+  const mine = new Set(words(`${card.title} ${card.excerpt}`));
+  return cards.filter(c => c.id !== id).map(c => {
+    const overlap = words(`${c.title} ${c.excerpt}`).filter(w => mine.has(w)).length + (c.shelf_id === card.shelf_id ? 0.5 : 0) + (c.kind === card.kind ? 0.5 : 0);
+    return { c, overlap };
+  }).filter(x => x.overlap >= 1.5).sort((a, b) => b.overlap - a.overlap).slice(0, limit).map(({ c, overlap }) => ({
+    card_id: c.id, chunk_id: c.id, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt,
+    score: overlap, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["lexical"],
+  }));
+}
+
+export function duplicates(): DuplicateGroup[] {
+  const receipt = cards.filter(c => c.path.includes("print-shop-042"));
+  return receipt.length > 1 ? [{ kind: "similar", cards: receipt, reclaimable: 0 }] : [];
+}
+
+const whenOf = (c: Card) => (JSON.parse(c.meta || "{}").taken_at as number | undefined) ?? c.modified;
+const monthOf = (t: number) => new Date(t * 1000).toISOString().slice(0, 7);
+
+export function timeline(shelfId: number | null = null): MonthBucket[] {
+  const buckets = new Map<string, MonthBucket>();
+  for (const c of cards.filter(c => shelfId === null || c.shelf_id === shelfId)) {
+    const m = monthOf(whenOf(c));
+    const b = buckets.get(m) ?? { month: m, cards: 0, photos: 0 };
+    b.cards++; if (c.kind === "image") b.photos++;
+    buckets.set(m, b);
+  }
+  return [...buckets.values()].sort((a, b) => b.month.localeCompare(a.month));
+}
+
+export function monthCards(month: string, shelfId: number | null = null): Card[] {
+  return cards.filter(c => (shelfId === null || c.shelf_id === shelfId) && monthOf(whenOf(c)) === month)
+    .sort((a, b) => whenOf(b) - whenOf(a)).map(c => detail(c.id)!.card);
+}
+
+export function places(shelfId: number | null = null): Place[] {
+  return cards.filter(c => shelfId === null || c.shelf_id === shelfId).flatMap(c => {
+    const m = JSON.parse(c.meta || "{}");
+    return m.gps ? [{ card_id: c.id, title: c.title, path: c.path, lat: m.gps.lat, lon: m.gps.lon, taken_at: m.taken_at ?? null }] : [];
+  });
+}
+
+export type SampleSettings = { tesseract_languages: string; index_threads: number; llm_enabled: boolean; llm_endpoint: string; llm_model: string };
+const sampleSettings: SampleSettings = { tesseract_languages: "eng", index_threads: 0, llm_enabled: false, llm_endpoint: "http://127.0.0.1:11434", llm_model: "llama3.2" };
+export function getSettings(): SampleSettings { return { ...sampleSettings }; }
+export function setSetting(key: string, value: string): SampleSettings {
+  const fields: Record<string, keyof SampleSettings> = { "ocr.tesseract_languages": "tesseract_languages", "index.threads": "index_threads", "llm.enabled": "llm_enabled", "llm.endpoint": "llm_endpoint", "llm.model": "llm_model" };
+  const field = fields[key];
+  if (!field) throw new Error(`unknown setting ${key}`);
+  if (key === "llm.endpoint" && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(value)) throw new Error("the model endpoint must be on this computer (localhost)");
+  (sampleSettings as Record<string, unknown>)[field] = field === "index_threads" ? Number(value) : field === "llm_enabled" ? value === "true" : value;
+  return getSettings();
+}
+
+export function forgetCard(id: number) {
+  const i = cards.findIndex(c => c.id === id);
+  if (i >= 0) { embedded.delete(id); cards.splice(i, 1); }
+}

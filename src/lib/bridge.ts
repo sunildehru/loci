@@ -321,3 +321,90 @@ export async function textIndex(onProgress?: (p: VisualProgress) => void, shelfI
   const stop = onProgress ? listenOnce<VisualProgress>("text://progress", onProgress) : () => {};
   try { return await invoke<number>("text_index", { shelfId }); } finally { stop(); }
 }
+
+// ---- Call, related, duplicates, timeline, places ----------------------
+
+export type { Answer } from "./generated/Answer";
+export type { DuplicateGroup } from "./generated/DuplicateGroup";
+export type { MonthBucket } from "./generated/MonthBucket";
+export type { Place } from "./generated/Place";
+import type { Answer } from "./generated/Answer";
+import type { DuplicateGroup } from "./generated/DuplicateGroup";
+import type { MonthBucket } from "./generated/MonthBucket";
+import type { Place } from "./generated/Place";
+
+export async function ask(question: string, shelfId: number | null = null): Promise<Answer> {
+  if (!isDesktop) { await new Promise(r => setTimeout(r, 350)); return mock.ask(question); }
+  return invoke<Answer>("ask", { question, shelfId });
+}
+
+export async function related(id: number, limit = 8): Promise<Hit[]> {
+  if (!isDesktop) return mock.related(id, limit);
+  return invoke<Hit[]>("related", { id, limit });
+}
+
+export async function duplicates(shelfId: number | null = null): Promise<DuplicateGroup[]> {
+  if (!isDesktop) return mock.duplicates() as DuplicateGroup[];
+  return invoke<DuplicateGroup[]>("duplicates", { shelfId });
+}
+
+export async function timeline(shelfId: number | null = null): Promise<MonthBucket[]> {
+  if (!isDesktop) return mock.timeline(shelfId);
+  return invoke<MonthBucket[]>("timeline", { shelfId });
+}
+
+export async function monthCards(month: string, shelfId: number | null = null): Promise<LibraryState["recent"]> {
+  if (!isDesktop) return mock.monthCards(month, shelfId);
+  return invoke<LibraryState["recent"]>("month_cards", { month, shelfId });
+}
+
+export async function places(shelfId: number | null = null): Promise<Place[]> {
+  if (!isDesktop) return mock.places(shelfId);
+  return invoke<Place[]>("places", { shelfId });
+}
+
+// ---- settings, privacy ------------------------------------------------
+
+export type AppSettings = mock.SampleSettings;
+
+export async function getSettings(): Promise<AppSettings> {
+  if (!isDesktop) return mock.getSettings();
+  return invoke<AppSettings>("get_settings");
+}
+
+export async function setSetting(key: string, value: string): Promise<AppSettings> {
+  if (!isDesktop) return mock.setSetting(key, value);
+  return invoke<AppSettings>("set_setting", { key, value });
+}
+
+export async function forgetCard(id: number, exclude: boolean): Promise<void> {
+  if (!isDesktop) return mock.forgetCard(id);
+  return invoke<void>("forget_card", { id, exclude });
+}
+
+export async function exportLibrary(): Promise<string | null> {
+  if (!isDesktop) return null;
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const stamp = new Date().toISOString().slice(0, 10);
+  const dest = await save({ title: "Back up the library", defaultPath: `mnemoteca-${stamp}.mnemoteca`, filters: [{ name: "Mnemoteca library", extensions: ["mnemoteca", "db"] }] });
+  if (!dest) return null;
+  await invoke<void>("export_library", { dest });
+  return dest;
+}
+
+export async function stageRestore(): Promise<number | null> {
+  if (!isDesktop) return null;
+  const source = await openDialog({ title: "Restore a library backup", multiple: false, filters: [{ name: "Mnemoteca library", extensions: ["mnemoteca", "db"] }] });
+  if (typeof source !== "string") return null;
+  return invoke<number>("stage_restore", { source });
+}
+
+/** The OS-wide quick-search shortcut (desktop only). */
+export function onQuickSearch(handler: () => void): () => void {
+  return listenOnce<null>("app://quick-search", () => handler());
+}
+
+/** A watched shelf finished refreshing in the background. */
+export function onWatchFinished(handler: () => void): () => void {
+  return listenOnce<unknown>("watch://finished", () => handler());
+}
