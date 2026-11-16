@@ -146,7 +146,7 @@ export default function App() {
               </div>
             )}
             {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>Library unavailable · Retry</button>}
-            <AnimatePresence mode="wait" initial={false}>
+            <AnimatePresence mode="popLayout" initial={false}>
               {(view === "library" || view === "search") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (
                   <LibraryView
