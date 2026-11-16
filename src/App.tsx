@@ -1,20 +1,16 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette";
-import { Toast, type ToastData } from "./components/Feedback";
+import { Toast } from "./components/Feedback";
 import { Inspector } from "./components/Inspector";
 import { ShelfDialog } from "./components/ShelfDialog";
 import { Sidebar, type View } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import {
-  addShelf as bridgeAddShelf,
   getCard,
-  libraryState,
   onFileDrop,
-  recentCards,
   onIndexProgress,
   openCard as openCardFile,
-  removeShelf as bridgeRemoveShelf,
   revealCard as revealCardFile,
   runIndex,
   search as bridgeSearch,
@@ -22,13 +18,14 @@ import {
 import { basename } from "./lib/format";
 import { viewVariants } from "./lib/motion";
 import { useTheme } from "./lib/theme";
+import { useLibrary } from "./state/useLibrary";
+import { useToasts } from "./state/useToasts";
 import type {
   Card,
   CardDetail,
   Hit,
   Kind,
   IndexReport,
-  LibraryState,
   Progress,
 } from "./lib/types";
 import { LibraryView } from "./views/LibraryView";
@@ -42,9 +39,10 @@ const CRUMB: Record<View, string> = { library: "Library", search: "Search", sett
 
 export default function App() {
   const themeState = useTheme();
-  const [state, setState] = useState<LibraryState | null>(null);
+  const { toast, notify, dismiss } = useToasts();
+  const library = useLibrary(notify);
+  const { state, loadFailed, refresh, shelfFilter, setShelfFilter, activeShelf } = library;
   const [view, setView] = useState<View>("library");
-  const [shelfFilter, setShelfFilter] = useState<number | null>(null);
 
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -58,50 +56,19 @@ export default function App() {
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [toast, setToast] = useState<ToastData | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [indexingShelf, setIndexingShelf] = useState<number | null>(null);
-  const toastId = useRef(0);
   const activeRun = useRef<ReturnType<typeof runIndex> | null>(null);
   const detailRequest = useRef(0);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const [shelfCards, setShelfCards] = useState<{id:number;cards:Card[]} | null>(null);
   const [saved, setSaved] = useState<SavedSearch[]>(() => { try {return decodeSaved(localStorage.getItem(SAVED_KEY));} catch {return [];} });
   const [visited, setVisited] = useState({workflows:false, settings:false});
-  const [loadFailed, setLoadFailed] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const closeDetail = useCallback(() => { detailRequest.current++; setOpenCard(null); setDetail(null); }, []);
 
 
-  const notify = useCallback((title: string, body?: string, tone?: "ok" | "warn") => {
-    toastId.current += 1;
-    setToast({ id: toastId.current, title, body, tone });
-  }, []);
-
-  const refresh = useCallback(async () => {
-    try {
-      setState(await libraryState());
-      setLoadFailed(false);
-    } catch (e) {
-      setLoadFailed(true);
-      notify("Could not read the library", String(e), "warn");
-    }
-  }, [notify]);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
   useEffect(() => onIndexProgress(setProgress), []);
-
-  useEffect(() => {
-    if (shelfFilter === null || view !== "library") return;
-    let live = true;
-    recentCards(32, shelfFilter).then(cards => { if (live) setShelfCards({id:shelfFilter, cards}); })
-      .catch(e => { if (live) notify("Could not read this shelf", String(e), "warn"); });
-    return () => { live = false; };
-  }, [shelfFilter, state, view, notify]);
 
   // Never allow a slow earlier inference to overwrite a newer query or scope.
   useEffect(() => {
@@ -193,25 +160,21 @@ export default function App() {
 
   const addShelf = useCallback(
     async (name: string, path: string) => {
-      const shelves = await bridgeAddShelf(name, path);
-      await refresh();
-      const created = shelves.find((s) => s.path === path);
+      const created = await library.addShelf(name, path);
       notify(`“${name}” added`, "Reading the folder now.");
       if (created) startIndex(created.id);
     },
-    [notify, refresh, startIndex],
+    [library, notify, startIndex],
   );
 
   const removeShelf = useCallback(
     async (id: number) => {
       const shelf = state?.shelves.find((s) => s.id === id);
-      try { await bridgeRemoveShelf(id); } catch (e) { notify("Could not remove this shelf", String(e), "warn"); return; }
-      if (shelfFilter === id) setShelfFilter(null);
+      if (!(await library.removeShelf(id))) return;
       if (openCard?.shelf_id === id) closeDetail();
-      await refresh();
       notify(`Removed “${shelf?.name ?? "shelf"}”`, "Your files were not touched.");
     },
-    [closeDetail, openCard, refresh, shelfFilter, state, notify],
+    [closeDetail, library, openCard, state, notify],
   );
 
   // Drag a folder onto the window to shelve it.
@@ -265,7 +228,6 @@ export default function App() {
     if (v === "settings" || v === "workflows") setVisited(prev => ({...prev, [v]: true}));
   };
 
-  const activeShelf = state?.shelves.find((s) => s.id === shelfFilter) ?? null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -302,7 +264,7 @@ export default function App() {
                   <LibraryView
                     state={state}
                     loading={!state && !loadFailed}
-                    shelfRecent={shelfCards?.id === shelfFilter ? shelfCards.cards : null}
+                    shelfRecent={library.shelfRecent}
                     activeShelf={shelfFilter}
                     indexingShelf={indexingShelf}
                     onOpenCard={(c) => openById(c.id, c)}
@@ -374,7 +336,7 @@ export default function App() {
         />
 
         <ShelfDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={addShelf} />
-        <Toast toast={toast} onDone={() => setToast(null)} />
+        <Toast toast={toast} onDone={dismiss} />
       </div>
     </MotionConfig>
   );
