@@ -6,7 +6,7 @@ import { Inspector } from "./components/Inspector";
 import { ShelfDialog } from "./components/ShelfDialog";
 import { Sidebar, type View } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
-import { onFileDrop, openCard as openCardFile, revealCard as revealCardFile } from "./lib/bridge";
+import { forgetCard, onFileDrop, openCard as openCardFile, revealCard as revealCardFile } from "./lib/bridge";
 import { basename } from "./lib/format";
 import { viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
@@ -220,6 +220,16 @@ export default function App() {
             onClose={closeDetail}
             onOpen={c => openCardFile(c.id).catch(() => notify("Could not open that file", c.path, "warn"))}
             onReveal={c => revealCardFile(c.id).catch(() => notify("Could not reveal that file", c.path, "warn"))}
+            onOpenCard={inspector.openById}
+            onForget={async (c, exclude) => {
+              try {
+                await forgetCard(c.id, exclude);
+                closeDetail();
+                await refresh();
+                notify(`Forgot “${c.title}”`, exclude ? "It will be skipped in future scans. The file was not touched." : "The file was not touched; the next scan may add it back.");
+              } catch (e) { notify("Could not forget that file", String(e), "warn"); }
+            }}
+            notify={notify}
           />
         </div>
 

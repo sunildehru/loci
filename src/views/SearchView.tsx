@@ -138,7 +138,7 @@ export function SearchView({
         <div className="understood" aria-live="polite">
           {chips.length > 0 && <span className="understood-label">Showing</span>}
           {chips.map(c => (
-            <span key={c.key} className={`chip chip-${c.tone}`}>
+            <span key={c.key} className={`qchip qchip-${c.tone}`}>
               {c.label}
               <button aria-label={`Remove ${c.label}`} onClick={() => onQuery(removeChip(query, c))}><Icon name="close" size={11} /></button>
             </span>

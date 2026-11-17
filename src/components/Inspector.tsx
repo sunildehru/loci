@@ -5,6 +5,8 @@ import { bytes, homeShort, relative } from "../lib/format";
 import { cameraDate } from "../lib/story";
 import { inspector } from "../lib/motion";
 import { ENGINE_LABEL, KIND_LABEL, parseMeta, type Card, type CardDetail } from "../lib/types";
+import type { Notify } from "../state/useToasts";
+import { Curation } from "./Curation";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
 
@@ -15,6 +17,9 @@ export function Inspector({
   onClose,
   onOpen,
   onReveal,
+  onOpenCard,
+  onForget,
+  notify,
 }: {
   card: Card | null;
   detail: CardDetail | null;
@@ -22,9 +27,14 @@ export function Inspector({
   onClose: () => void;
   onOpen: (c: Card) => void;
   onReveal: (c: Card) => void;
+  onOpenCard: (id: number, fallback?: Partial<Card>) => void;
+  onForget: (c: Card, exclude: boolean) => void;
+  notify: Notify;
 }) {
   const [copied, setCopied] = useState(false);
-  useEffect(() => setCopied(false), [card?.id]);
+  const [confirmForget, setConfirmForget] = useState(false);
+  const [exclude, setExclude] = useState(true);
+  useEffect(() => { setCopied(false); setConfirmForget(false); }, [card?.id]);
 
   const meta = card ? parseMeta(card) : {};
 
@@ -179,6 +189,24 @@ export function Inspector({
               )}
             </div>}
             {card.kind === "image" && !meta.ocr && <p className="inspector-image-note">{meta.visual ? "Indexed by appearance. This photograph has no extracted text." : "No text was extracted from this image."}</p>}
+
+            {currentDetail && <Curation card={card} notify={notify} onOpenCard={onOpenCard} />}
+
+            {currentDetail && (
+              <div className="forget-row">
+                {confirmForget ? (
+                  <>
+                    <button className="btn sm danger" onClick={() => onForget(card, exclude)}><Icon name="eye-off" size={13} /> Forget it</button>
+                    <label><input type="checkbox" checked={exclude} onChange={e => setExclude(e.target.checked)} /> and skip it in future scans</label>
+                    <button className="btn sm ghost" onClick={() => setConfirmForget(false)}>Keep</button>
+                  </>
+                ) : (
+                  <button className="btn sm ghost" onClick={() => setConfirmForget(true)} title="Remove this card from the library; the file is not touched">
+                    <Icon name="eye-off" size={13} /> Forget this file…
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="inspector-foot">

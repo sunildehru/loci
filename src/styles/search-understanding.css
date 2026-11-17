@@ -79,7 +79,7 @@
   color: var(--ink-4);
   margin-right: 2px;
 }
-.chip {
+.qchip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -95,7 +95,7 @@
 @keyframes chip-in {
   from { opacity: 0; transform: translateY(3px) scale(0.97); }
 }
-.chip button {
+.qchip button {
   display: grid;
   place-items: center;
   width: 18px;
@@ -106,20 +106,20 @@
   color: var(--ink-4);
   cursor: pointer;
 }
-.chip button:hover {
+.qchip button:hover {
   background: rgba(var(--ink-rgb), 0.08);
   color: var(--ink);
 }
-.chip-filter {
+.qchip-filter {
   border-color: rgba(169, 130, 75, 0.35);
   background: var(--bronze-wash);
   color: var(--bronze-deep);
 }
-.chip-phrase {
+.qchip-phrase {
   font-family: var(--font-serif);
   font-size: 13.5px;
 }
-.chip-exclude {
+.qchip-exclude {
   border-style: dashed;
   color: var(--oxblood);
 }
