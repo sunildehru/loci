@@ -16,12 +16,13 @@ import { useInspector } from "./state/useInspector";
 import { useLibrary } from "./state/useLibrary";
 import { useSearch } from "./state/useSearch";
 import { useToasts } from "./state/useToasts";
+import { AskView } from "./views/AskView";
 import { LibraryView } from "./views/LibraryView";
 import { SearchView } from "./views/SearchView";
 import { SettingsView } from "./views/SettingsView";
 import { WorkflowsView } from "./views/WorkflowsView";
 
-const CRUMB: Record<View, string> = { library: "Library", search: "Search", settings: "Settings", workflows: "Workflows" };
+const CRUMB: Record<View, string> = { library: "Library", search: "Search", ask: "Ask", settings: "Settings", workflows: "Workflows" };
 
 export default function App() {
   const themeState = useTheme();
@@ -87,6 +88,9 @@ export default function App() {
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen(v => !v);
+      } else if (mod && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setPaletteOpen(false); closeDetail(); setView("ask"); setFocusRequest(n => n + 1);
       } else if (mod && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setPaletteOpen(false); closeDetail(); setView("search"); setFocusRequest(n => n + 1);
@@ -114,7 +118,7 @@ export default function App() {
   const go = (v: View) => {
     setView(v);
     closeDetail();
-    if (v === "search") setFocusRequest(n => n + 1);
+    if (v === "search" || v === "ask") setFocusRequest(n => n + 1);
     if (v === "settings" || v === "workflows") setVisited(prev => ({ ...prev, [v]: true }));
   };
 
@@ -147,7 +151,7 @@ export default function App() {
             )}
             {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>Library unavailable · Retry</button>}
             <AnimatePresence mode="popLayout" initial={false}>
-              {(view === "library" || view === "search") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
+              {(view === "library" || view === "search" || view === "ask") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (
                   <LibraryView
                     state={state}
@@ -183,6 +187,15 @@ export default function App() {
                     selected={selected}
                     onSelect={search.setSelected}
                     onOpen={inspector.openHit}
+                  />
+                )}
+                {view === "ask" && (
+                  <AskView
+                    focusRequest={focusRequest}
+                    shelfId={shelfFilter}
+                    shelfName={activeShelf?.name ?? null}
+                    onOpenCard={id => inspector.openById(id)}
+                    onSearch={q => { search.setQuery(q); go("search"); }}
                   />
                 )}
               </motion.div>}

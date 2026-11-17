@@ -1,0 +1,171 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../components/Icons";
+import { KindIcon } from "../components/KindIcon";
+import { ask, isDesktop, type Answer } from "../lib/bridge";
+import { homeShort } from "../lib/format";
+import { listStagger, rowIn } from "../lib/motion";
+import type { Kind } from "../lib/types";
+import "../styles/ask.css";
+
+const EXAMPLES = isDesktop
+  ? ["When is the rent due?", "What did the roof quote come to?", "Which camera did I use in Lisbon?"]
+  : ["What does battery storage change?", "Why local-first?", "What is the memory palace?"];
+
+/** Split "text [2] more [1]" into text runs and citation numbers. */
+export function citations(text: string): (string | number)[] {
+  return text.split(/(\[\d+\])/g).filter(Boolean).map(part => {
+    const m = /^\[(\d+)\]$/.exec(part);
+    return m ? Number(m[1]) : part;
+  });
+}
+
+export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch }: {
+  focusRequest: number;
+  shelfId: number | null;
+  shelfName: string | null;
+  onOpenCard: (id: number) => void;
+  onSearch: (query: string) => void;
+}) {
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const request = useRef(0);
+
+  useEffect(() => { input.current?.focus(); }, [focusRequest]);
+
+  const submit = async (q = question) => {
+    const text = q.trim();
+    if (!text || asking) return;
+    const mine = ++request.current;
+    setQuestion(text);
+    setAsking(true);
+    setError(null);
+    setFocus(null);
+    try {
+      const a = await ask(text, shelfId);
+      if (mine !== request.current) return;
+      setAnswer(a);
+      setHistory(h => [text, ...h.filter(x => x !== text)].slice(0, 6));
+    } catch (e) {
+      if (mine === request.current) setError(String(e));
+    } finally {
+      if (mine === request.current) setAsking(false);
+    }
+  };
+
+  const found = answer && answer.sentences.length > 0;
+
+  return (
+    <div className="view ask-view">
+      <header className="ask-head">
+        <motion.p className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>Call · ask your library</motion.p>
+        <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+          What would you like to <em>remember</em>?
+        </motion.h1>
+        <motion.p className="lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
+          Answers are sentences quoted from your own files, each with its source. Nothing is invented.
+          {shelfName ? ` Asking within ${shelfName}.` : ""}
+        </motion.p>
+      </header>
+
+      <motion.form
+        className={`ask-field ${asking ? "busy" : ""}`}
+        onSubmit={e => { e.preventDefault(); void submit(); }}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.06, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <Icon name="ask" size={20} />
+        <textarea
+          ref={input}
+          rows={1}
+          value={question}
+          onChange={e => setQuestion(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
+          placeholder="Ask in your own words…"
+          aria-label="Question"
+        />
+        <button className="btn primary ask-go" type="submit" disabled={!question.trim() || asking}>
+          {asking ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow-right" size={15} />}
+          <span>{asking ? "Reading" : "Ask"}</span>
+        </button>
+      </motion.form>
+
+      {!answer && !asking && (
+        <div className="ask-examples">
+          <span className="eyebrow">Try</span>
+          {(history.length ? history : EXAMPLES).map(x => (
+            <button key={x} className="ask-chip" onClick={() => void submit(x)}>{x}</button>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="ask-error" role="alert">{error}</p>}
+
+      <AnimatePresence mode="popLayout">
+        {answer && !asking && (
+          <motion.section key={answer.question} className="ask-result" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            {found ? (
+              <article className="ask-answer glass" aria-live="polite">
+                <p className="eyebrow">From your files</p>
+                <ol className="ask-quotes">
+                  {answer.sentences.map((s, i) => (
+                    <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i }}>
+                      <blockquote>“{s.text}”</blockquote>
+                      <button className={`cite ${focus === s.source ? "on" : ""}`} onClick={() => setFocus(s.source)}
+                        onMouseEnter={() => setFocus(s.source)} aria-label={`Source ${s.source}`}>{s.source}</button>
+                    </motion.li>
+                  ))}
+                </ol>
+                {answer.generated && (
+                  <div className="ask-generated">
+                    <p className="eyebrow">Summary · {answer.model} on this computer</p>
+                    <p>
+                      {citations(answer.generated).map((part, i) => typeof part === "number"
+                        ? <button key={i} className={`cite inline ${focus === part ? "on" : ""}`} onClick={() => setFocus(part)}>{part}</button>
+                        : <span key={i}>{part}</span>)}
+                    </p>
+                  </div>
+                )}
+              </article>
+            ) : (
+              <article className="ask-answer empty glass">
+                <p className="ask-none">Not found in your library.</p>
+                <p className="lede">No passage answers that directly. You can still search for the words, or ask differently.</p>
+                <button className="btn" onClick={() => onSearch(answer.question)}><Icon name="search" size={14} /> Search instead</button>
+              </article>
+            )}
+
+            {answer.sources.length > 0 && (
+              <>
+                <p className="eyebrow ask-sources-head">Sources</p>
+                <motion.ol className="ask-sources" variants={listStagger} initial="initial" animate="animate">
+                  {answer.sources.map(s => (
+                    <motion.li key={s.n} variants={rowIn}>
+                      <button className={`ask-source ${focus === s.n ? "on" : ""}`} onClick={() => onOpenCard(s.card_id)}
+                        onMouseEnter={() => setFocus(s.n)}>
+                        <span className="ask-n">{s.n}</span>
+                        <KindIcon kind={s.kind as Kind} path={s.path} size={36} thumb />
+                        <span className="ask-source-text">
+                          <span className="ask-source-title">{s.title}</span>
+                          <span className="ask-source-passage">{s.passage}</span>
+                          <span className="mono ask-source-path">{homeShort(s.path)}</span>
+                        </span>
+                        <Icon name="arrow-right" size={14} />
+                      </button>
+                    </motion.li>
+                  ))}
+                </motion.ol>
+              </>
+            )}
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

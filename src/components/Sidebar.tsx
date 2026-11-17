@@ -7,12 +7,13 @@ import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
 
-export type View = "library" | "search" | "workflows" | "settings";
+export type View = "library" | "search" | "ask" | "workflows" | "settings";
 
 const nav: { id: View; label: string; icon: IconName; hint: string }[] = [
   { id: "library", label: "Library", icon: "library", hint: "" },
-  { id: "workflows", label: "Workflows", icon: "layers", hint: "" },
   { id: "search", label: "Search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F" },
+  { id: "ask", label: "Ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J" },
+  { id: "workflows", label: "Workflows", icon: "layers", hint: "" },
 ];
 
 export function Sidebar({
