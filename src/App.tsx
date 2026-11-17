@@ -187,6 +187,7 @@ export default function App() {
                     selected={selected}
                     onSelect={search.setSelected}
                     onOpen={inspector.openHit}
+                    result={search.result}
                   />
                 )}
                 {view === "ask" && (

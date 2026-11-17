@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isDesktop, platform } from "../lib/bridge";
 import { searchKey, type SavedSearch } from "../lib/savedSearch";
 import { Mark } from "../components/Bits";
@@ -9,6 +9,22 @@ import { KindIcon } from "../components/KindIcon";
 import { homeShort } from "../lib/format";
 import { listStagger, rowIn } from "../lib/motion";
 import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats, type Shelf } from "../lib/types";
+import type { SearchResult } from "../lib/bridge";
+import "../styles/search-understanding.css";
+import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
+
+const SYNTAX: [string, string][] = [
+  ['"exact phrase"', "words together, in order"],
+  ["-word", "leave out files with a word"],
+  ["kind:pdf", "doc, pdf, image, code, sheet, slide…"],
+  ["ext:md", "a file extension"],
+  ["shelf:work", "one shelf (name prefix)"],
+  ["tag:receipts", "your own tags"],
+  ["after:2024-03", "taken or modified since"],
+  ["year:2023", "a whole year (or on:2024-05)"],
+  ["size:>5mb", "bigger (or <) than"],
+  ["has:gps", "ocr · gps · visual · tags · notes"],
+];
 
 const suggestions = ["skyline", "whiteboard", "attention", "battery storage"];
 
@@ -24,6 +40,7 @@ export function SearchView({
   selected,
   onSelect,
   onOpen,
+  result,
 }: {
   query: string;
   focusRequest: number;
@@ -44,8 +61,16 @@ export function SearchView({
   selected: number | null;
   onSelect: (cardId: number) => void;
   onOpen: (hit: Hit) => void;
+  result?: SearchResult | null;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [showSyntax, setShowSyntax] = useState(false);
+  const chips = result && query.trim() ? describe(result.query) : [];
+  const top = Math.max(0.0001, ...hits.map(h => h.score));
+  const insert = (token: string) => {
+    onQuery(`${query.trim()} ${token}`.trim());
+    input.current?.focus();
+  };
   useEffect(() => {
     input.current?.focus();
   }, [focusRequest]);
@@ -87,8 +112,43 @@ export function SearchView({
             <Icon name="close" size={15} />
           </button>
         )}
+        <button className={`syntax-toggle ${showSyntax ? "on" : ""}`} onClick={() => setShowSyntax(v => !v)}
+          aria-expanded={showSyntax} aria-controls="search-syntax" title="Search syntax">
+          <Icon name="info" size={15} />
+        </button>
         <span className="search-hint">{platform() === "mac" ? "⌘K" : "Ctrl+K"} for commands</span>
       </motion.div>
+
+      <AnimatePresence initial={false}>
+        {showSyntax && (
+          <motion.div id="search-syntax" className="syntax-card" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
+            <div className="syntax-grid">
+              {SYNTAX.map(([token, hint]) => (
+                <button key={token} className="syntax-row" onClick={() => insert(token)}>
+                  <code>{token}</code><span>{hint}</span>
+                </button>
+              ))}
+            </div>
+            <p className="syntax-foot">Plain words must all appear; if none match together, files with any of them are shown. Filters combine.</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {(chips.length > 0 || result?.suggestion || result?.relaxed) && (
+        <div className="understood" aria-live="polite">
+          {chips.length > 0 && <span className="understood-label">Showing</span>}
+          {chips.map(c => (
+            <span key={c.key} className={`chip chip-${c.tone}`}>
+              {c.label}
+              <button aria-label={`Remove ${c.label}`} onClick={() => onQuery(removeChip(query, c))}><Icon name="close" size={11} /></button>
+            </span>
+          ))}
+          {result?.suggestion && (
+            <span className="did-you-mean">Did you mean <button onClick={() => onQuery(result.suggestion!)}>{result.suggestion}</button>?</span>
+          )}
+          {result?.relaxed && <span className="relaxed-note">No file holds every word, so files with any of them are shown.</span>}
+        </div>
+      )}
 
       <div className="search-tools">
         <label className="scope-tool"><Icon name="folder" size={14}/><select aria-label="Search shelf" value={shelfId ?? ""} onChange={e => onShelf(e.target.value ? Number(e.target.value) : null)}>
@@ -199,6 +259,7 @@ export function SearchView({
                 <ResultRow
                   key={h.card_id}
                   hit={h}
+                  strength={h.score / top}
                   selected={selected === h.card_id}
                   onSelect={() => onSelect(h.card_id)}
                   onOpen={() => onOpen(h)}
@@ -214,11 +275,14 @@ export function SearchView({
 
 function ResultRow({
   hit,
+  strength,
   selected,
   onSelect,
   onOpen,
 }: {
   hit: Hit;
+  /** This hit's score relative to the best one in the list (0-1). */
+  strength: number;
   selected: boolean;
   onSelect: () => void;
   onOpen: () => void;
@@ -244,7 +308,12 @@ function ResultRow({
       <span className="result-text">
         <span className="result-top">
           <span className="result-title">{hit.title}</span>
-          {hit.snippet.startsWith("Visually similar") && (
+          {(hit.channels ?? []).filter(c => CHANNEL_LABEL[c]).map(c => (
+            <span key={c} className={`result-tag channel ch-${c}`} title={`Found by ${CHANNEL_LABEL[c].toLowerCase()}`}>
+              <Icon name={c === "visual" ? "image" : c === "semantic" ? "sparkle" : "sort"} size={10} /> {CHANNEL_LABEL[c]}
+            </span>
+          ))}
+          {hit.snippet.startsWith("Visually similar") && !(hit.channels ?? []).includes("visual") && (
             <span className="result-tag visual"><Icon name="sparkle" size={10} /> Visual</span>
           )}
           <span className="result-tag">{hit.ext.toUpperCase()}</span>
@@ -257,7 +326,7 @@ function ResultRow({
         </span>
       </span>
       <span className="result-side">
-        <span className="score-track"><span className="score-fill" style={{ width: `${Math.min(100, Math.max(12, hit.score * 11))}%` }} /></span>
+        <span className="score-track"><span className="score-fill" style={{ width: `${Math.round(Math.min(100, Math.max(10, strength * 100)))}%` }} /></span>
         <Icon name="chevron-right" size={14} />
       </span>
     </motion.button>
