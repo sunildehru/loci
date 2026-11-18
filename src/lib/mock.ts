@@ -631,10 +631,14 @@ export function simulateIndex(shelfId: number, onProgress: (p: Progress) => void
 
 const sampleTags = new Map<number, string[]>();
 const sampleNotes = new Map<number, string>();
-let sampleCollections: Collection[] = [];
-const sampleMembers = new Map<number, number[]>();
+// Two sample collections: one gathered by hand, one kept by a search.
+let sampleCollections: Collection[] = [
+  { id: 1, name: "Brand & launch", query: null, cards: 0, created_at: now() - 3 * D },
+  { id: 2, name: "Receipts", query: "receipt kind:image", cards: 0, created_at: now() - 2 * D },
+];
+const sampleMembers = new Map<number, number[]>([[1, cards.filter(c => /brand|deck|whiteboard|memory palace/i.test(c.title)).map(c => c.id)]]);
 const sampleRules = new Map<number, ShelfRules>();
-let nextCollection = 1;
+let nextCollection = 3;
 
 export function parseSampleQuery(input: string): Query {
   const q: Query = { terms: [], phrases: [], excluded: [], kinds: [], exts: [], shelves: [], tags: [], after: null, before: null, min_size: null, max_size: null, has: [] };
