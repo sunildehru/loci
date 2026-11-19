@@ -541,26 +541,42 @@ export function modelStatus(): ModelStatus {
     paddle_bytes: 13_712_535,
     visual_bytes: 155_845_627,
     embedded_images: embedded.size,
-    text: false,
+    text: textModel.ready,
     text_bytes: 34_725_822,
-    text_vectors: 0,
+    text_vectors: textModel.embedded ? cards.length : 0,
     chunks: cards.length,
   };
+}
+
+// Sample-mode meaning model: "downloaded" and "embedded" only on request.
+const textModel = { ready: false, embedded: false };
+
+export function simulateTextIndex(onProgress?: (p: { done: number; total: number }) => void): Promise<number> {
+  const total = cards.length;
+  return new Promise(resolve => {
+    let done = 0;
+    const timer = window.setInterval(() => {
+      done = Math.min(total, done + 4);
+      onProgress?.({ done, total });
+      if (done >= total) { window.clearInterval(timer); textModel.embedded = true; resolve(total); }
+    }, 120);
+  });
 }
 
 export function simulateDownload(
   kind: "ocr" | "visual" | "text",
   onProgress?: (p: DownloadProgress) => void,
 ): Promise<void> {
-  const total = kind === "ocr" ? 13_712_535 : 155_845_627;
-  const name = kind === "ocr" ? "paddle-rec-en.onnx" : "clip-vision.onnx";
+  const total = kind === "ocr" ? 13_712_535 : kind === "text" ? 34_725_822 : 155_845_627;
+  const name = kind === "ocr" ? "paddle-rec-en.onnx" : kind === "text" ? "text-bge-small.onnx" : "clip-vision.onnx";
   return new Promise((resolve) => {
     let done = 0;
     const timer = window.setInterval(() => {
       done = Math.min(total, done + total / 24);
-      onProgress?.({ file: name, file_index: 0, file_count: kind === "ocr" ? 2 : 3, done, total });
+      onProgress?.({ file: name, file_index: 0, file_count: kind === "visual" ? 3 : 2, done, total });
       if (done >= total) {
         window.clearInterval(timer);
+        if (kind === "text") textModel.ready = true;
         resolve();
       }
     }, 70);

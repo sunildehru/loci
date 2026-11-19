@@ -10,6 +10,9 @@ import {
   onVisualProgress,
   visualIndex,
   platform,
+  textIndex,
+  getSettings,
+  setSetting,
 } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
 import { rowIn } from "../lib/motion";
@@ -158,7 +161,9 @@ export function SettingsView({
 function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh }: { stats: Stats | null; active:boolean; unavailable:boolean; onBusyChange:(v:boolean)=>void; onRefresh:()=>Promise<void> }) {
   const [status, setStatus] = useState<ModelStatus | null>(null);
   const [download, setDownload] = useState<DownloadProgress | null>(null);
-  const [busy, setBusy] = useState<"ocr" | "visual" | null>(null);
+  const [busy, setBusy] = useState<"ocr" | "visual" | "text" | null>(null);
+  const [langs, setLangs] = useState<string | null>(null);
+  useEffect(() => { getSettings().then(s => setLangs(s.tesseract_languages)).catch(() => {}); }, []);
   const [embed, setEmbed] = useState<{ done: number; total: number } | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -180,14 +185,14 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
     };
   }, [busy]);
 
-  const getModels = async (kind: "ocr" | "visual") => {
+  const getModels = async (kind: "ocr" | "visual" | "text") => {
     if (unavailable || busy) return;
     onBusyChange(true); setBusy(kind);
     setNote(null);
     try {
       await downloadModels(kind, setDownload);
       await Promise.all([refresh(), onRefresh()]);
-      setNote(kind === "ocr" ? "Recognizer ready. Index a shelf again to process older photos." : "Visual model ready. Embed your photos next.");
+      setNote(kind === "ocr" ? "Recognizer ready. Index a shelf again to process older photos." : kind === "visual" ? "Visual model ready. Embed your photos next." : "Meaning model ready. Embed your passages next; new files are embedded as they are indexed.");
     } catch (e) {
       setNote(String(e));
     } finally {
@@ -213,7 +218,35 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
     }
   };
 
+  const embedPassages = async () => {
+    if (unavailable || busy) return;
+    onBusyChange(true); setBusy("text");
+    setEmbed({ done: 0, total: 0 });
+    setNote(null);
+    try {
+      const n = await textIndex(setEmbed);
+      await Promise.all([refresh(), onRefresh()]);
+      setNote(n ? `${n.toLocaleString()} passage${n === 1 ? "" : "s"} can now be found by meaning.` : "Every passage already has a meaning vector.");
+    } catch (e) {
+      setNote(String(e));
+    } finally {
+      onBusyChange(false); setBusy(null);
+      setEmbed(null);
+    }
+  };
+
+  const saveLangs = async () => {
+    if (langs === null) return;
+    try {
+      const saved = await setSetting("ocr.tesseract_languages", langs.trim() || "eng");
+      setLangs(saved.tesseract_languages);
+      setNote("Tesseract languages saved. Reindex shelves to read older photos with them.");
+    } catch (e) { setNote(String(e)); }
+  };
+
   const images = stats?.by_kind.image ?? 0;
+  const textReady = Boolean(status?.text);
+  const textCoverage = status && status.chunks ? Math.round((status.text_vectors / status.chunks) * 100) : 0;
   const ocrReady = Boolean(status?.ocr_engine);
   const offerPaddle = !!status && !status.paddle && !status.engines.some(e => e === "apple-vision" || e === "windows-media");
   const visualReady = Boolean(status?.visual);
@@ -307,12 +340,53 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
               <motion.span animate={{ width: `${pct}%` }} transition={{ duration: 0.2 }} />
             </span>
           )}
-          {embed && (
+          {embed && busy === "visual" && (
             <span className="recog-progress">
               <motion.span animate={{ width: `${embed.total ? (embed.done / embed.total) * 100 : 0}%` }} />
             </span>
           )}
         </div>
+
+        <div className="recog-item">
+          <div className="recog-head">
+            <span className="recog-icon"><Icon name="sparkle" size={16} /></span>
+            <div>
+              <span className="recog-title">Passages by meaning</span>
+              <span className="recog-sub">
+                {textReady
+                  ? `${(status?.text_vectors ?? 0).toLocaleString()} of ${(status?.chunks ?? 0).toLocaleString()} passages (${textCoverage}%)`
+                  : "Meaning model not downloaded"}
+              </span>
+            </div>
+            <span className={`badge ${textReady ? "" : "muted"}`}>{textReady ? "On" : "Optional"}</span>
+          </div>
+          <p className="recog-body">
+            Find “what did my laptop cost” in an invoice that never says laptop. bge-small turns passages into meaning vectors on this device. About {status ? bytes(status.text_bytes) : "34 MB"}, downloaded once.
+          </p>
+          <div className="recog-actions">
+            {!textReady ? (
+              <button className="btn ghost sm" onClick={() => getModels("text")} disabled={busy !== null || unavailable || !status}>
+                <Icon name="download" size={13} /> {busy === "text" && !embed ? `Downloading… ${pct}%` : "Download meaning model"}
+              </button>
+            ) : (
+              <button className="btn ghost sm" onClick={embedPassages} disabled={busy !== null || unavailable || (status?.text_vectors ?? 0) >= (status?.chunks ?? 0)}>
+                <Icon name="sparkle" size={13} /> {busy === "text" && embed ? `Embedding ${embed.done.toLocaleString()}/${embed.total.toLocaleString()}` : "Embed passages"}
+              </button>
+            )}
+          </div>
+          {busy === "text" && (download || embed) && (
+            <span className="recog-progress">
+              <motion.span animate={{ width: `${embed ? (embed.total ? (embed.done / embed.total) * 100 : 0) : pct}%` }} />
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="recog-langs">
+        <label htmlFor="tess-langs">Tesseract languages</label>
+        <input id="tess-langs" className="mono" value={langs ?? ""} placeholder="eng" spellCheck={false}
+          onChange={e => setLangs(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void saveLangs(); }} onBlur={() => void saveLangs()} />
+        <span>Codes joined with +, e.g. <code>eng+por+deu</code>. Each needs its language data installed. Used when the system engine and PaddleOCR find nothing.</span>
       </div>
       {note && <p className="recog-note" role="status">{note}</p>}
     </motion.section>

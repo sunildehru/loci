@@ -317,7 +317,7 @@ export async function setShelfRules(id: number, rules: ShelfRules): Promise<Shel
 }
 
 export async function textIndex(onProgress?: (p: VisualProgress) => void, shelfId: number | null = null): Promise<number> {
-  if (!isDesktop) return mock.simulateVisualIndex(onProgress, shelfId);
+  if (!isDesktop) return mock.simulateTextIndex(onProgress);
   const stop = onProgress ? listenOnce<VisualProgress>("text://progress", onProgress) : () => {};
   try { return await invoke<number>("text_index", { shelfId }); } finally { stop(); }
 }

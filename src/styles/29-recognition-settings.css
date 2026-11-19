@@ -93,3 +93,39 @@
   font-size: 11px;
   color: var(--bronze-deep);
 }
+
+/* 0.4: a third model card and the Tesseract language field. */
+.recog-grid {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+.recog-langs {
+  display: grid;
+  grid-template-columns: 170px 220px 1fr;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.recog-langs label {
+  font-weight: 550;
+  color: var(--ink-2);
+}
+.recog-langs input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 12px;
+  outline: 0;
+}
+.recog-langs input:focus {
+  border-color: var(--bronze);
+}
+.recog-langs code {
+  font-family: var(--font-mono);
+  color: var(--bronze-deep);
+}
