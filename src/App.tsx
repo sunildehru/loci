@@ -20,11 +20,12 @@ import { AskView } from "./views/AskView";
 import { CollectionsView } from "./views/CollectionsView";
 import { LibraryView } from "./views/LibraryView";
 import { SearchView } from "./views/SearchView";
+import { TidyView } from "./views/TidyView";
 import { TimelineView } from "./views/TimelineView";
 import { SettingsView } from "./views/SettingsView";
 import { WorkflowsView } from "./views/WorkflowsView";
 
-const CRUMB: Record<View, string> = { library: "Library", search: "Search", ask: "Ask", timeline: "Timeline", collections: "Collections", settings: "Settings", workflows: "Workflows" };
+const CRUMB: Record<View, string> = { library: "Library", search: "Search", ask: "Ask", timeline: "Timeline", collections: "Collections", tidy: "Tidy", settings: "Settings", workflows: "Workflows" };
 
 export default function App() {
   const themeState = useTheme();
@@ -153,7 +154,7 @@ export default function App() {
             )}
             {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>Library unavailable · Retry</button>}
             <AnimatePresence mode="popLayout" initial={false}>
-              {(view === "library" || view === "search" || view === "ask" || view === "timeline" || view === "collections") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
+              {(view === "library" || view === "search" || view === "ask" || view === "timeline" || view === "collections" || view === "tidy") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (
                   <LibraryView
                     state={state}
@@ -198,6 +199,10 @@ export default function App() {
                 )}
                 {view === "collections" && (
                   <CollectionsView revision={state} notify={notify} onOpenCard={inspector.openById} />
+                )}
+                {view === "tidy" && (
+                  <TidyView shelfId={shelfFilter} shelfName={activeShelf?.name ?? null} revision={state}
+                    notify={notify} onOpenCard={inspector.openById} />
                 )}
                 {view === "ask" && (
                   <AskView

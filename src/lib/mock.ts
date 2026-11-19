@@ -583,7 +583,7 @@ export function simulateVisualIndex(onProgress?: (p: VisualProgress) => void, sh
 const demoImage = (path: string): string => {
   const p = path.toLowerCase();
   if (p.includes("whiteboard")) return "/demo/whiteboard.jpg";
-  if (p.includes("receipt")) return "/demo/receipt.jpg";
+  if (p.includes("receipt") || p.includes("print-shop")) return "/demo/receipt.jpg";
   if (p.includes("memory-palace")) return "/demo/book.jpg";
   if (p.includes("bengaluru")) return "/demo/city.jpg";
   if (p.includes("retrieval-pipeline")) return "/demo/diagram.jpg";
