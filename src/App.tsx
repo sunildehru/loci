@@ -223,7 +223,7 @@ export default function App() {
             {visited.settings && <div className="view-wrap" hidden={view !== "settings"}>
               <SettingsView stats={state?.stats ?? null} shelves={state?.shelves ?? []} onAddShelf={() => setDialogOpen(true)}
                 onRemoveShelf={removeShelf} onIndexShelf={indexing.start} indexingShelf={indexingShelf}
-                active={view === "settings"} externalBusy={workflowBusy} onBusyChange={setSettingsBusy} onRefresh={refresh} />
+                active={view === "settings"} externalBusy={workflowBusy} onBusyChange={setSettingsBusy} onRefresh={refresh} notify={notify} />
             </div>}
           </main>
 

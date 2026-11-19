@@ -1,4 +1,7 @@
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { Fragment } from "react";
+import { ShelfRulesEditor } from "../components/ShelfRulesEditor";
+import type { Notify } from "../state/useToasts";
 import { useCallback, useEffect, useState } from "react";
 import { BRAND } from "../brand";
 import { Kbd } from "../components/Bits";
@@ -30,8 +33,9 @@ export function SettingsView({
   onAddShelf,
   onRemoveShelf,
   onIndexShelf,
-  indexingShelf, active, externalBusy, onBusyChange, onRefresh,
+  indexingShelf, active, externalBusy, onBusyChange, onRefresh, notify,
 }: {
+  notify: Notify;
   stats: Stats | null;
   shelves: Shelf[];
   onAddShelf: () => void;
@@ -43,6 +47,7 @@ export function SettingsView({
   onBusyChange: (busy:boolean) => void;
   onRefresh: () => Promise<void>;
 }) {
+  const [rulesFor, setRulesFor] = useState<number | null>(null);
   return (
     <div className="view settings">
       <header className="page-head">
@@ -65,7 +70,8 @@ export function SettingsView({
         </motion.div>
         <div className="settings-shelves">
           {shelves.map((s) => (
-            <motion.div className="settings-shelf" key={s.id} variants={rowIn}>
+            <Fragment key={s.id}>
+            <motion.div className="settings-shelf" variants={rowIn}>
               <span className="settings-shelf-icon"><Icon name="folder" size={17} /></span>
               <div className="settings-shelf-text">
                 <span className="settings-shelf-name">{s.name}</span>
@@ -76,10 +82,18 @@ export function SettingsView({
               <button className="btn ghost sm" onClick={() => onIndexShelf(s.id)} disabled={indexingShelf !== null || externalBusy}>
                 <Icon name="refresh" size={13} /> {indexingShelf === s.id ? "Reading…" : "Index"}
               </button>
+              <button className={`btn ghost sm ${rulesFor === s.id ? "on" : ""}`} aria-expanded={rulesFor === s.id}
+                onClick={() => setRulesFor(rulesFor === s.id ? null : s.id)} title="Watching, exclusions and photo privacy">
+                <Icon name="settings" size={13} /> Rules
+              </button>
               <button className="icon-btn danger" onClick={() => onRemoveShelf(s.id)} disabled={indexingShelf !== null || externalBusy} title={`Remove ${s.name} from the index`}>
                 <Icon name="trash" size={14} />
               </button>
             </motion.div>
+            <AnimatePresence initial={false}>
+              {rulesFor === s.id && <ShelfRulesEditor shelfId={s.id} notify={notify} onSaved={() => void onRefresh()} />}
+            </AnimatePresence>
+            </Fragment>
           ))}
           {shelves.length === 0 && (
             <p className="settings-empty">No shelves yet. Add a folder to start building your library.</p>
