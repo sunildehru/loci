@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment } from "react";
 import { ShelfRulesEditor } from "../components/ShelfRulesEditor";
+import { LibraryDataPanel, LocalModelPanel } from "../components/SettingsPanels";
 import type { Notify } from "../state/useToasts";
 import { useCallback, useEffect, useState } from "react";
 import { BRAND } from "../brand";
@@ -113,9 +114,13 @@ export function SettingsView({
             <dt>Original files</dt>
             <dd>Read-only. Never written to or moved.</dd>
             <dt>Network</dt>
-            <dd>Only when you ask for a model download. No telemetry, no update pings.</dd>
+            <dd>Only when you ask for a model download. An optional local model for Ask is reached on this computer only. No telemetry.</dd>
+            <dt>Deleting</dt>
+            <dd>Removed shelves and forgotten files are overwritten in the database, not just unlinked.</dd>
+            <dt>Photos</dt>
+            <dd>Each shelf decides whether locations and camera details are kept (Rules).</dd>
             <dt>Search</dt>
-            <dd>SQLite FTS5 (BM25) + sketch re-ranking + optional CLIP visual similarity.</dd>
+            <dd>Words (SQLite FTS5), meaning and look (optional local models), fused by rank.</dd>
           </dl>
         </motion.section>
 
@@ -129,19 +134,26 @@ export function SettingsView({
           </div>
           <dl className="kv">
             <dt>Documents</dt>
-            <dd>Markdown, text, Word (.docx), RTF, HTML, EPUB</dd>
+            <dd>Markdown, text, Word (.docx), RTF, HTML, EPUB, email (.eml), notebooks (.ipynb)</dd>
             <dt>PDF</dt>
-            <dd>Existing text layers only. Image-only scans are flagged, not transcribed.</dd>
+            <dd>Text layers, and scanned pages through the photo recognizer (up to 40 pages)</dd>
             <dt>Office</dt>
-            <dd>PowerPoint, Excel, OpenDocument</dd>
+            <dd>PowerPoint, Excel (.xlsx, .xls), OpenDocument (.odt, .ods)</dd>
+            <dt>Archives</dt>
+            <dd>ZIP member names and the text of text-like members</dd>
             <dt>Photos</dt>
             <dd>Dimensions, EXIF (camera, lens, exposure, date, GPS) and text through the best available recognizer</dd>
             <dt>Anything else</dt>
-            <dd>Printable text is recovered from unknown binaries; media and archives are listed by name</dd>
+            <dd>Printable text is recovered from unknown binaries; audio and video are listed by name</dd>
             <dt>Indexed now</dt>
             <dd>{stats ? `${stats.cards.toLocaleString()} files · ${bytes(stats.bytes)}` : "—"}</dd>
           </dl>
         </motion.section>
+      </div>
+
+      <div className="settings-grid">
+        <LocalModelPanel notify={notify} />
+        <LibraryDataPanel notify={notify} />
       </div>
 
       <div className="settings-grid">
@@ -150,6 +162,8 @@ export function SettingsView({
           <ul className="shortcuts">
             <li><span>Focus search</span><span><Kbd>{platform() === "mac" ? "⌘F" : "Ctrl+F"}</Kbd></span></li>
             <li><span>Command palette</span><span><Kbd>{platform() === "mac" ? "⌘K" : "Ctrl+K"}</Kbd></span></li>
+            <li><span>Ask your library</span><span><Kbd>{platform() === "mac" ? "⌘J" : "Ctrl+J"}</Kbd></span></li>
+            <li><span>Quick search from anywhere</span><span><Kbd>{platform() === "mac" ? "⌘⇧Space" : "Ctrl+Shift+Space"}</Kbd></span></li>
             <li><span>Move through results</span><span><Kbd>↑</Kbd> <Kbd>↓</Kbd></span></li>
             <li><span>Open the selected file</span><span><Kbd>↵</Kbd></span></li>
             <li><span>Close panel or clear search</span><span><Kbd>esc</Kbd></span></li>
@@ -164,6 +178,7 @@ export function SettingsView({
             <span>Version {BRAND.version}</span>
             <span>{BRAND.origin}</span>
             <span>Engine: mnemoteca-core — Rust, SQLite FTS5, ONNX</span>
+            <span>Also a command line and MCP server: <code>mnemoteca</code></span>
           </div>
         </motion.section>
       </div>
