@@ -35,7 +35,9 @@
 }
 
 .btn.primary:hover {
-  background: #23262c;
+  /* A step toward the ink's neighbour, in either theme. */
+  background: var(--ink-2);
+  border-color: var(--ink-2);
 }
 
 .btn.ghost {
