@@ -6,6 +6,7 @@ import { Inspector } from "./components/Inspector";
 import { ShelfDialog } from "./components/ShelfDialog";
 import { Sidebar, type View } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
+import { Welcome, WELCOMED_KEY } from "./components/Welcome";
 import { forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile } from "./lib/bridge";
 import { basename } from "./lib/format";
 import { viewVariants } from "./lib/motion";
@@ -43,6 +44,7 @@ export default function App() {
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [visited, setVisited] = useState({ workflows: false, settings: false });
   const [focusRequest, setFocusRequest] = useState(0);
+  const [welcome, setWelcome] = useState(false);
   const [askRequest, setAskRequest] = useState<{ question: string; nonce: number } | null>(null);
   const [saved, setSaved] = useState<SavedSearch[]>(() => {
     try { return decodeSaved(localStorage.getItem(SAVED_KEY)); } catch { return []; }
@@ -83,6 +85,14 @@ export default function App() {
     if (!first) return;
     addShelf(basename(first), first).catch(e => notify("Could not add that folder", String(e), "warn"));
   }), [addShelf, notify]);
+
+  // First run: an empty library that has not seen the welcome yet.
+  useEffect(() => {
+    if (!state || state.shelves.length > 0) return;
+    let seen = false;
+    try { seen = localStorage.getItem(WELCOMED_KEY) === "1"; } catch { /* show it */ }
+    if (!seen) setWelcome(true);
+  }, [state]);
 
   // The OS-wide shortcut brings the window forward with the palette open.
   useEffect(() => onQuickSearch(() => setPaletteOpen(true)), []);
@@ -266,7 +276,11 @@ export default function App() {
           onSearch={q => { search.setQuery(q); go("search"); }}
           onAsk={q => { go("ask"); setAskRequest(r => ({ question: q, nonce: (r?.nonce ?? 0) + 1 })); }}
           onTheme={themeState.toggle}
+          onWelcome={() => setWelcome(true)}
         />
+
+        <Welcome open={welcome} onClose={() => setWelcome(false)}
+          onAddShelf={() => setDialogOpen(true)} onSettings={() => go("settings")} />
 
         <ShelfDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={addShelf} />
         <Toast toast={toast} onDone={dismiss} />
