@@ -17,7 +17,13 @@ function hash(value: string): number {
   return result >>> 0;
 }
 
-/** Prefer photographs with actual annotations. Stable across API ordering. */
+/** "IMG_2041 (1).jpg", "photo - Copy.png", "scan copy 2.jpg", "bild-kopie.jpg". */
+export function looksLikeCopy(path: string): boolean {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  return /\(\d+\)(\.[^.]+)?$|[ _-]copy( \d+)?(\.[^.]+)?$|\bcopy of\b|[ _-]kopie(\.[^.]+)?$/i.test(name);
+}
+
+/** Prefer photographs with actual annotations, and originals over copies. Stable across API ordering. */
 export function dailyMemory(cards: Card[], today = new Date()): Card | null {
   const photos = cards.filter((card) => card.kind === "image");
   if (!photos.length) return modifiedNewest(cards)[0] ?? null;
@@ -25,7 +31,9 @@ export function dailyMemory(cards: Card[], today = new Date()): Card | null {
     const meta = parseMeta(card);
     return Boolean(card.excerpt.trim() || meta.camera || meta.lens || meta.taken_at || meta.gps);
   });
-  const pool = annotated.length ? annotated : photos;
+  const annotatedPool = annotated.length ? annotated : photos;
+  const originals = annotatedPool.filter(card => !looksLikeCopy(card.path));
+  const pool = originals.length ? originals : annotatedPool;
   const day = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   return [...pool].sort((a, b) => {
     const score = (card: Card) => hash(`${day}:${card.id}:${card.path}`);

@@ -51,3 +51,15 @@ describe("cameraDate", () => {
     expect(cameraDate(midnight, "en-US")).toBe("Jan 2, 2026");
   });
 });
+
+import { looksLikeCopy } from "./story";
+
+describe("copies are not the memory of the day", () => {
+  it("recognises common copy names on every platform", () => {
+    for (const p of ["/x/IMG_2041 (1).jpg", "C:\\Users\\me\\Downloads\\photo - Copy.png", "/x/scan copy 2.jpg", "/x/Copy of beach.jpg", "/x/bild-kopie.jpg"])
+      expect(looksLikeCopy(p), p).toBe(true);
+    // A folder called "copy" must not make its files look like copies.
+    for (const p of ["/x/IMG_2041.jpg", "/x/copywriting-notes.png", "/x/(1) intro.jpg", "C:\\copy\\beach.jpg", "/copy (2)/beach.jpg"])
+      expect(looksLikeCopy(p), p).toBe(false);
+  });
+});

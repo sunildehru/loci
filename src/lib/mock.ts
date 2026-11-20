@@ -391,7 +391,7 @@ const seeds: Seed[] = [
     }),
     size: 235_431,
     excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
-    age: 5 * D,
+    age: 41 * D,
   },];
 
 const shelves: Shelf[] = [
