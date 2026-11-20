@@ -36,7 +36,9 @@ export function CommandPalette({
   onSearch,
   onAsk,
   onTheme,
+  onWelcome,
 }: {
+  onWelcome: () => void;
   onSearch: (q: string) => void;
   onAsk: (q: string) => void;
   onTheme: () => void;
@@ -74,6 +76,7 @@ export function CommandPalette({
       { id: "go-tidy", group: "Go to", label: "Tidy", sub: "Copies and look-alikes", icon: "copies", run: () => onView("tidy") },
       { id: "go-workflows", group: "Go to", label: "Workflows", sub: "Local routines and saved searches", icon: "layers", run: () => onView("workflows") },
       { id: "theme", group: "Go to", label: "Switch theme", sub: "System, night, daylight", icon: "moon", run: onTheme },
+      { id: "welcome", group: "Go to", label: "Show the welcome tour", icon: "info", run: onWelcome },
       { id: "go-settings", group: "Go to", label: "Settings", icon: "settings", run: () => onView("settings") },
       { id: "add-shelf", group: "Go to", label: "Add a shelf…", icon: "plus", run: onAddShelf },
     ];
@@ -103,14 +106,19 @@ export function CommandPalette({
     const matches = base.filter(
       (a) => a.label.toLowerCase().includes(q) || (a.sub ?? "").toLowerCase().includes(q),
     );
-    // Typing a phrase offers it to Search and Ask first; a question leads with Ask.
+    // A phrase is offered to Search and Ask (Ask first for a question). A
+    // command or shelf whose *name* matches stays on top, so "welcome" or
+    // "tidy" + Enter still runs the command.
     const question = isQuestion(raw);
     const phrase: Action[] = [
       { id: "do-search", group: "With this phrase", label: `Search for “${raw}”`, icon: "search", run: () => onSearch(raw) },
       { id: "do-ask", group: "With this phrase", label: `Ask: “${raw}”`, sub: "Quoted answers with sources", icon: "ask", run: () => onAsk(raw) },
     ];
-    return [...(question ? phrase.reverse() : phrase), ...matches];
-  }, [query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme]);
+    const offered = question ? phrase.reverse() : phrase;
+    const named = matches.filter(a => a.group !== "Files" && a.label.toLowerCase().includes(q));
+    if (named.length && !question) return [...named, ...offered, ...matches.filter(a => !named.includes(a))];
+    return [...offered, ...matches];
+  }, [query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme, onWelcome]);
 
   useEffect(() => setIndex(0), [query]);
 
