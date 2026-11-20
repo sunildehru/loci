@@ -309,7 +309,7 @@ function ResultRow({
         <span className="result-top">
           <span className="result-title">{hit.title}</span>
           {(hit.channels ?? []).filter(c => CHANNEL_LABEL[c]).map(c => (
-            <span key={c} className={`result-tag channel ch-${c}`} title={`Found by ${CHANNEL_LABEL[c].toLowerCase()}`}>
+            <span key={c} className={`result-tag channel ch-${c}${c === "visual" ? " visual" : ""}`} title={`Found by ${CHANNEL_LABEL[c].toLowerCase()}`}>
               <Icon name={c === "visual" ? "image" : c === "semantic" ? "sparkle" : "sort"} size={10} /> {CHANNEL_LABEL[c]}
             </span>
           ))}
