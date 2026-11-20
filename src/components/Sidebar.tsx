@@ -1,7 +1,7 @@
 import { MotionConfig, motion } from "framer-motion";
 import { BRAND } from "../brand";
 import { platform } from "../lib/bridge";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { bytes } from "../lib/format";
 import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
@@ -9,14 +9,14 @@ import { Logo } from "./Logo";
 
 export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
 
-const nav: { id: View; label: string; icon: IconName; hint: string }[] = [
-  { id: "library", label: "Library", icon: "library", hint: "" },
-  { id: "search", label: "Search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F" },
-  { id: "ask", label: "Ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J" },
-  { id: "timeline", label: "Timeline", icon: "calendar", hint: "" },
-  { id: "collections", label: "Collections", icon: "bookmark", hint: "" },
-  { id: "workflows", label: "Workflows", icon: "layers", hint: "" },
-  { id: "tidy", label: "Tidy", icon: "copies", hint: "" },
+const nav: { id: View; label: string; icon: IconName; hint: string; group: string }[] = [
+  { id: "library", label: "Library", icon: "library", hint: "", group: "Read" },
+  { id: "search", label: "Search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: "Read" },
+  { id: "ask", label: "Ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: "Read" },
+  { id: "timeline", label: "Timeline", icon: "calendar", hint: "", group: "Browse" },
+  { id: "collections", label: "Collections", icon: "bookmark", hint: "", group: "Browse" },
+  { id: "workflows", label: "Workflows", icon: "layers", hint: "", group: "Keep" },
+  { id: "tidy", label: "Tidy", icon: "copies", hint: "", group: "Keep" },
 ];
 
 export function Sidebar({
@@ -50,11 +50,13 @@ export function Sidebar({
       </div>
 
       <nav className="nav" aria-label="Main">
-        {nav.map((item) => {
+        {nav.map((item, i) => {
           const active = view === item.id;
+          const first = i === 0 || nav[i - 1].group !== item.group;
           return (
+            <Fragment key={item.id}>
+            {first && i > 0 && <span className="nav-group" aria-hidden="true">{item.group}</span>}
             <button
-              key={item.id}
               aria-current={active ? "page" : undefined}
               className={`nav-item ${active ? "active" : ""}`}
               onClick={() => onView(item.id)}
@@ -74,6 +76,7 @@ export function Sidebar({
                 <span className="nav-hint">{item.hint}</span>
               )}
             </button>
+            </Fragment>
           );
         })}
       </nav>
