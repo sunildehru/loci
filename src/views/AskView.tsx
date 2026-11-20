@@ -20,8 +20,10 @@ export function citations(text: string): (string | number)[] {
   });
 }
 
-export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch }: {
+export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch, handoff }: {
   focusRequest: number;
+  /** A question handed over from elsewhere (the palette); asked on arrival. */
+  handoff?: { question: string; nonce: number } | null;
   shelfId: number | null;
   shelfName: string | null;
   onOpenCard: (id: number) => void;
@@ -37,6 +39,10 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
   const request = useRef(0);
 
   useEffect(() => { input.current?.focus(); }, [focusRequest]);
+  useEffect(() => {
+    if (handoff?.question) void submit(handoff.question);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoff?.nonce]);
 
   const submit = async (q = question) => {
     const text = q.trim();

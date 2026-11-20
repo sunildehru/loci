@@ -11,13 +11,18 @@ import type { View } from "./Sidebar";
 
 type Action = {
   id: string;
-  group: "Go to" | "Shelves" | "Files";
+  group: "With this phrase" | "Go to" | "Shelves" | "Files";
   label: string;
   sub?: string;
   icon?: IconName;
   card?: Card;
   run: () => void;
 };
+
+/** A phrase that reads like a question goes to Ask before Search. */
+export function isQuestion(text: string): boolean {
+  return /\?\s*$|^(what|when|where|who|why|how|which|did|do|does|is|are|can|was|were)\b/i.test(text.trim());
+}
 
 export function CommandPalette({
   open,
@@ -28,7 +33,13 @@ export function CommandPalette({
   onView,
   onShelf,
   onAddShelf,
+  onSearch,
+  onAsk,
+  onTheme,
 }: {
+  onSearch: (q: string) => void;
+  onAsk: (q: string) => void;
+  onTheme: () => void;
   open: boolean;
   onClose: () => void;
   shelves: Shelf[];
@@ -57,7 +68,12 @@ export function CommandPalette({
     const base: Action[] = [
       { id: "go-library", group: "Go to", label: "Library", icon: "library", run: () => onView("library") },
       { id: "go-search", group: "Go to", label: "Search your library", icon: "search", run: () => onView("search") },
+      { id: "go-ask", group: "Go to", label: "Ask your library", sub: "Answers quoted from your files", icon: "ask", run: () => onView("ask") },
+      { id: "go-timeline", group: "Go to", label: "Timeline", sub: "Months and places", icon: "calendar", run: () => onView("timeline") },
+      { id: "go-collections", group: "Go to", label: "Collections", icon: "bookmark", run: () => onView("collections") },
+      { id: "go-tidy", group: "Go to", label: "Tidy", sub: "Copies and look-alikes", icon: "copies", run: () => onView("tidy") },
       { id: "go-workflows", group: "Go to", label: "Workflows", sub: "Local routines and saved searches", icon: "layers", run: () => onView("workflows") },
+      { id: "theme", group: "Go to", label: "Switch theme", sub: "System, night, daylight", icon: "moon", run: onTheme },
       { id: "go-settings", group: "Go to", label: "Settings", icon: "settings", run: () => onView("settings") },
       { id: "add-shelf", group: "Go to", label: "Add a shelf…", icon: "plus", run: onAddShelf },
     ];
@@ -81,12 +97,20 @@ export function CommandPalette({
         run: () => onOpenCard(c),
       });
     }
-    const q = query.trim().toLowerCase();
+    const raw = query.trim();
+    const q = raw.toLowerCase();
     if (!q) return base;
-    return base.filter(
+    const matches = base.filter(
       (a) => a.label.toLowerCase().includes(q) || (a.sub ?? "").toLowerCase().includes(q),
     );
-  }, [query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard]);
+    // Typing a phrase offers it to Search and Ask first; a question leads with Ask.
+    const question = isQuestion(raw);
+    const phrase: Action[] = [
+      { id: "do-search", group: "With this phrase", label: `Search for “${raw}”`, icon: "search", run: () => onSearch(raw) },
+      { id: "do-ask", group: "With this phrase", label: `Ask: “${raw}”`, sub: "Quoted answers with sources", icon: "ask", run: () => onAsk(raw) },
+    ];
+    return [...(question ? phrase.reverse() : phrase), ...matches];
+  }, [query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme]);
 
   useEffect(() => setIndex(0), [query]);
 
