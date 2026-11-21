@@ -72,6 +72,11 @@ jobs:
         run: pnpm test
       - name: Type-check and build
         run: pnpm build
+      - name: Browser smoke test (sample library)
+        run: |
+          pnpm preview --port 4173 --strictPort &
+          npx --yes wait-on@8 http://localhost:4173/
+          CHROMIUM=/usr/bin/google-chrome BASE=http://localhost:4173/ pnpm test:ui
 
   desktop:
     name: Desktop shell (Tauri)
