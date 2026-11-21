@@ -203,3 +203,63 @@ p {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Accessibility ---------- */
+
+/* One visible keyboard-focus ring for every control; mouse clicks stay quiet. */
+:where(button, a, select, summary, [role="button"], [role="tab"], [role="option"], [role="switch"], [tabindex]):focus-visible {
+  outline: 2px solid var(--bronze);
+  outline-offset: 2px;
+  border-radius: max(4px, inherit);
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 100;
+  transform: translate(-50%, -160%);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s var(--ease-out);
+}
+.skip-link:focus {
+  transform: translate(-50%, 0);
+}
+
+/* Higher contrast when the OS asks for it: firmer lines, darker secondary
+   text, less translucency. */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-3: #4a4f57;
+    --ink-4: #61666e;
+    --line: #cfc5b1;
+    --line-soft: #ddd4c2;
+    --glass: var(--card);
+    --glass-strong: var(--card);
+  }
+  :root[data-theme="night"] {
+    --ink-3: #c2b9a8;
+    --ink-4: #a39a89;
+    --line: #5a5042;
+    --line-soft: #463e33;
+    --glass: var(--card);
+    --glass-strong: var(--card);
+  }
+}
+
+/* Windows high-contrast themes: let system colours through. */
+@media (forced-colors: active) {
+  .glass,
+  .river-fill,
+  .qchip,
+  .tag {
+    forced-color-adjust: auto;
+    border: 1px solid CanvasText;
+  }
+}

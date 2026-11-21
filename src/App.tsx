@@ -146,6 +146,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="app">
+        <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
         <TitleBar crumb={CRUMB[view]} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)}
           themePref={themeState.pref} theme={themeState.theme} onTheme={themeState.toggle} />
 
@@ -160,7 +161,7 @@ export default function App() {
             onAddShelf={() => setDialogOpen(true)}
           />
 
-          <main className={`main ${openCard ? "has-inspector" : ""}`}>
+          <main id="main" tabIndex={-1} className={`main ${openCard ? "has-inspector" : ""}`} aria-label={CRUMB[view]}>
             {indexingShelf !== null && (
               <div className="run-banner" role="status">
                 <span className="dot pulse" /> Reading shelf · {progress?.seen ?? 0} checked
