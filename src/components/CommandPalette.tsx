@@ -62,7 +62,9 @@ export function CommandPalette({
     if (open) {
       setQuery("");
       setIndex(0);
-      window.setTimeout(() => input.current?.focus(), 40);
+      // Focus on mount (autoFocus) so typing straight after Ctrl+K is kept;
+      // this re-asserts it once the entrance animation has settled.
+      input.current?.focus();
     }
   }, [open]);
 
@@ -180,6 +182,7 @@ export function CommandPalette({
               <Icon name="search" size={18} />
               <input
                 ref={input}
+                autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Search commands, shelves and files"
