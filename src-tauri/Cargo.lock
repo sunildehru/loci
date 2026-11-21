@@ -2806,7 +2806,7 @@ dependencies = [
 
 [[package]]
 name = "mnemoteca"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "globset",
  "mnemoteca-core",
@@ -2827,7 +2827,7 @@ dependencies = [
 
 [[package]]
 name = "mnemoteca-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "calamine",
  "globset",

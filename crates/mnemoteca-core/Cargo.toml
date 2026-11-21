@@ -1,6 +1,6 @@
 [package]
 name = "mnemoteca-core"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 description = "Indexing, storage and retrieval engine for Mnemoteca"
 license = "Apache-2.0"
