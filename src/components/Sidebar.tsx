@@ -6,17 +6,18 @@ import { bytes } from "../lib/format";
 import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
+import { t } from "../lib/i18n";
 
 export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
 
 const nav: { id: View; label: string; icon: IconName; hint: string; group: string }[] = [
-  { id: "library", label: "Library", icon: "library", hint: "", group: "Read" },
-  { id: "search", label: "Search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: "Read" },
-  { id: "ask", label: "Ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: "Read" },
-  { id: "timeline", label: "Timeline", icon: "calendar", hint: "", group: "Browse" },
-  { id: "collections", label: "Collections", icon: "bookmark", hint: "", group: "Browse" },
-  { id: "workflows", label: "Workflows", icon: "layers", hint: "", group: "Keep" },
-  { id: "tidy", label: "Tidy", icon: "copies", hint: "", group: "Keep" },
+  { id: "library", label: t("nav.library"), icon: "library", hint: "", group: t("nav.group.read") },
+  { id: "search", label: t("nav.search"), icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: t("nav.group.read") },
+  { id: "ask", label: t("nav.ask"), icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: t("nav.group.read") },
+  { id: "timeline", label: t("nav.timeline"), icon: "calendar", hint: "", group: t("nav.group.browse") },
+  { id: "collections", label: t("nav.collections"), icon: "bookmark", hint: "", group: t("nav.group.browse") },
+  { id: "workflows", label: t("nav.workflows"), icon: "layers", hint: "", group: t("nav.group.keep") },
+  { id: "tidy", label: t("nav.tidy"), icon: "copies", hint: "", group: t("nav.group.keep") },
 ];
 
 export function Sidebar({
@@ -83,7 +84,7 @@ export function Sidebar({
 
       <div className="sidebar-section">
         <div className="section-head">
-          <span>Shelves</span>
+          <span>{t("shelves.title")}</span>
           <button className="icon-btn" onClick={onAddShelf} title="Add a shelf" aria-label="Add a shelf">
             <Icon name="plus" size={15} />
           </button>
@@ -94,7 +95,7 @@ export function Sidebar({
             onClick={() => onShelf(null)}
           >
             <Icon name="layers" size={15} />
-            <span className="shelf-name">Everything</span>
+            <span className="shelf-name">{t("shelves.everything")}</span>
             <span className="shelf-count">{stats?.cards ?? 0}</span>
           </button>
           {shelves.map((s) => (
@@ -110,7 +111,7 @@ export function Sidebar({
             </button>
           ))}
           {shelves.length === 0 && (
-            <p className="shelf-empty">No shelves yet. Point {BRAND.name} at a folder.</p>
+            <p className="shelf-empty">{t("shelves.empty", { app: BRAND.name })}</p>
           )}
         </div>
       </div>
@@ -118,11 +119,11 @@ export function Sidebar({
       <div className="sidebar-foot">
         <div className="storage">
           <div className="storage-line">
-            <span>On this machine</span>
+            <span>{t("storage.here")}</span>
             <span className="storage-value">{stats ? bytes(stats.bytes) : "—"}</span>
           </div>
           <span className="storage-note">
-            {stats?.chunks.toLocaleString() ?? 0} passages · {stats?.shelves ?? 0} shelves
+            {t("storage.note", { passages: stats?.chunks.toLocaleString() ?? 0, shelves: stats?.shelves ?? 0 })}
           </span>
         </div>
         <button
@@ -133,7 +134,7 @@ export function Sidebar({
             <motion.span layoutId="nav-active" className="nav-active" transition={{ type: "spring", stiffness: 500, damping: 40 }} />
           )}
           <Icon name="settings" size={16} />
-          <span className="nav-label">Settings</span>
+          <span className="nav-label">{t("nav.settings")}</span>
         </button>
       </div>
     </aside>
