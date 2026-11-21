@@ -4,6 +4,73 @@ All notable changes to Mnemoteca are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] — 2026-12-16
+
+### Added
+
+- **Ask** (`Ctrl/⌘+J`): answers as sentences quoted verbatim from your files, scored by
+  IDF-weighted coverage of the question, meaning similarity and source rank, each with a
+  numbered source. "Not found in your library" when nothing answers. Optional summaries from a
+  model on this computer (Ollama-compatible, loopback-only endpoint, passages only, no paths).
+- **Meaning search** with an optional bge-small-en-v1.5 model (~34 MB, pinned SHA-256): passages
+  are embedded while indexing (int8-stored) and can be backfilled from Settings.
+- **Query language**: `"phrases"`, `-exclusions`, `kind:`, `ext:`, `shelf:`, `tag:`,
+  `after:`/`before:`/`on:`/`year:`, `size:>`, `has:ocr|gps|visual|tags|notes`; AND first, then an
+  any-word fallback that ignores stop-words; *did you mean* from the index vocabulary.
+- **Rank fusion**: words, sketch, meaning and look channels combined by reciprocal rank instead of
+  added scores; CLIP results need a real similarity; every hit lists its channels.
+- **Timeline** (months, empty ones kept) and **Places** (offline map of geotagged photos).
+- **On this day**: files from today's date in earlier years on the library front page.
+- **Tags, margin notes and collections** (manual, or smart = a saved query), all searchable and
+  stored in the library database.
+- **Tidy**: byte-identical files (SHA-256) and look-alike photos (64-bit dHash, banded).
+- **Related cards** in the inspector, by meaning, look or distinctive words.
+- **Live file watching** per shelf, debounced into incremental scans.
+- **Per-shelf rules**: exclude patterns, `.gitignore`/`.ignore`, a size cap, keep/round/drop photo
+  GPS, keep/drop camera details.
+- **Readers**: scanned PDFs (embedded page images through the OCR chain, up to 40 pages), email
+  (`.eml`), Jupyter notebooks, legacy `.xls`/`.xlsb`/`.ods` (calamine), text inside ZIP members
+  (bounded against zip bombs).
+- **Configurable Tesseract languages**, validated before they reach the command line.
+- **Secure deletion** (`secure_delete` + compaction), **forget a file** (optionally excluding it),
+  **backup** and **staged restore** that keeps the replaced library.
+- **Night reading room** theme with a system/night/day toggle; first-run **welcome**; grouped
+  sidebar; command palette that can *Search for* or *Ask* any phrase; **global quick-search**
+  shortcut (`Ctrl/⌘+Shift+Space`) and a **tray** icon.
+- **Command line and MCP server** (`crates/mnemoteca-cli`): `search`, `ask`, `card`, `shelves`,
+  `stats`, and four read-only MCP tools over stdio.
+- **Local logs** (seven days, never search text) and a redacted **diagnostics** report.
+- **Accessibility**: a visible focus ring on every control, a skip link, `prefers-contrast` and
+  forced-colours support; groundwork for **translations** (typed message catalog).
+- **Tag-driven releases** for Linux, macOS and Windows with generated notes and checksums.
+
+### Changed
+
+- Search never waits for indexing: one writer and a pool of WAL reader connections.
+- Indexing extracts, recognises and embeds on a worker pool (cores − 1, max 8); text formats first.
+- Schema migrations are numbered (`PRAGMA user_version`); newer libraries are refused, not
+  downgraded. Schema 4.
+- File opening and revealing go through card ids confined to their shelf.
+- IPC types are generated from Rust (ts-rs) and checked in CI; the stylesheet is split by area.
+- `INDEX_VERSION` is `index-v3`: existing cards are processed once more (content hashes, titles).
+
+### Fixed
+
+- **Windows OCR crashed the process** on the first photo (a dangling COM factory after the probe
+  thread's apartment ended); the MTA is now pinned for the process.
+- Engine tests assumed `/tmp`, so 10 failed on Windows.
+- Typing straight after `Ctrl+F` or `Ctrl+K` lost the first characters.
+- Primary buttons disappeared on hover in the night theme.
+- "Memory of the day" could feature a "(1)" copy.
+- Did-you-mean, answers and related cards failed on read-only connections.
+
+### Known limits
+
+- The index is not encrypted. Renames re-index as new cards (tags and notes do not follow).
+- Meaning search is English-first and similarity, not understanding.
+- macOS paths (Apple Vision, the tray, the global shortcut) compile in CI but were not run on a Mac
+  for this release.
+
 ## [0.3.0] — 2026-11-07
 
 ### Added
