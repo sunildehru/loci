@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BRAND } from "../brand";
 import { platform } from "../lib/bridge";
 import { useFocusTrap } from "../lib/useFocusTrap";
@@ -37,6 +37,15 @@ export function Welcome({ open, onAddShelf, onSettings, onClose }: {
     setStep(0);
     onClose();
   };
+  // Escape skips wherever focus is: on first launch it may still be on <body>.
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") finishRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <AnimatePresence>
@@ -44,8 +53,7 @@ export function Welcome({ open, onAddShelf, onSettings, onClose }: {
         <motion.div className="welcome-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div ref={panel} className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title"
             initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12 }}
-            transition={{ type: "spring", stiffness: 260, damping: 28 }}
-            onKeyDown={e => { if (e.key === "Escape") finish(); }}>
+            transition={{ type: "spring", stiffness: 260, damping: 28 }}>
             <div className="welcome-steps" aria-hidden="true">
               {STEPS.map((s, i) => <span key={s} className={i === step ? "on" : i < step ? "done" : ""} />)}
             </div>

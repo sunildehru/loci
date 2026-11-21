@@ -23,10 +23,11 @@ describe("<Welcome>", () => {
     expect(localStorage.getItem(WELCOMED_KEY)).toBe("1");
   });
 
-  it("can be skipped with Escape", () => {
+  it("can be skipped with Escape even before focus enters it", () => {
     const onClose = vi.fn();
     render(<Welcome open onClose={onClose} onAddShelf={() => {}} onSettings={() => {}} />);
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
