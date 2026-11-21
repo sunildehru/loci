@@ -33,3 +33,17 @@ describe("sample Call, related, duplicates and time", () => {
     expect(setSetting("llm.endpoint", "http://localhost:11434").llm_endpoint).toBe("http://localhost:11434");
   });
 });
+
+import { onThisDay, yearsAgo } from "./mock";
+
+describe("on this day", () => {
+  it("measures whole calendar years, leap days included", () => {
+    const from = new Date("2025-03-01T12:00:00Z");
+    expect(yearsAgo(1, from)).toBe(365 * 86400);
+    expect(yearsAgo(1, new Date("2024-03-01T12:00:00Z"))).toBe(366 * 86400);
+  });
+  it("finds only earlier years on today's date, newest first", () => {
+    const found = onThisDay();
+    expect(found.map(c => c.title)).toEqual(["Journal — the week the library began", "Reading notes — The Art of Memory"]);
+  });
+});

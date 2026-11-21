@@ -1,5 +1,6 @@
 import { MotionConfig, motion } from "framer-motion";
 import "../styles/room.css";
+import { OnThisDay } from "../components/OnThisDay";
 import { BRAND, GREETING } from "../brand";
 import { CountUp } from "../components/Bits";
 import { EmptyState } from "../components/Feedback";
@@ -191,6 +192,8 @@ export function LibraryView({
           }
         />
       )}
+
+      {!shelf && <OnThisDay revision={state} onOpenCard={onOpenCard} />}
 
       {(state?.shelves.length ?? 0) > 0 && (
         <section className="chapters-section">

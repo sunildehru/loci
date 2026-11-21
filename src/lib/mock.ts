@@ -30,6 +30,13 @@ const D = 86400;
 
 type Seed = Omit<Card, "id" | "shelf_id" | "modified"> & { shelf: number; age: number };
 
+/** Seconds since `now` to this calendar date `years` ago (leap-day safe). */
+export function yearsAgo(years: number, from = new Date()): number {
+  const then = new Date(from);
+  then.setFullYear(from.getFullYear() - years);
+  return Math.round((from.getTime() - then.getTime()) / 1000);
+}
+
 const seeds: Seed[] = [
   {
     shelf: 1,
@@ -392,7 +399,30 @@ const seeds: Seed[] = [
     size: 235_431,
     excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
     age: 41 * D,
-  },];
+  },
+  {
+    shelf: 2,
+    title: "Journal — the week the library began",
+    path: "/Users/sunildehru/Notes/journal/library-week-one.md",
+    ext: "md",
+    kind: "doc",
+    meta: "{}",
+    size: 3_400,
+    excerpt: "Pointed the first prototype at ten years of notes. It found the bike-shop receipt in four seconds. Keep it local; keep it quiet.",
+    age: yearsAgo(1),
+  },
+  {
+    shelf: 1,
+    title: "Reading notes — The Art of Memory",
+    path: "/Users/sunildehru/Research/reading/art-of-memory.md",
+    ext: "md",
+    kind: "doc",
+    meta: "{}",
+    size: 5_100,
+    excerpt: "Yates on memory palaces: places as the scaffolding of recall. A library is a building you can walk through.",
+    age: yearsAgo(2),
+  },
+];
 
 const shelves: Shelf[] = [
   { id: 1, name: "Research", path: "/Users/sunildehru/Research", cards: 128, indexed_at: now() - 2 * H },
@@ -822,4 +852,14 @@ export function setSetting(key: string, value: string): SampleSettings {
 export function forgetCard(id: number) {
   const i = cards.findIndex(c => c.id === id);
   if (i >= 0) { embedded.delete(id); cards.splice(i, 1); }
+}
+
+export function onThisDay(limit = 12, today = new Date()): Card[] {
+  const md = (d: Date) => `${d.getMonth()}-${d.getDate()}`;
+  return cards
+    .map(c => ({ c, d: new Date(whenOf(c) * 1000) }))
+    .filter(({ d }) => md(d) === md(today) && d.getFullYear() < today.getFullYear())
+    .sort((a, b) => b.d.getTime() - a.d.getTime())
+    .slice(0, limit)
+    .map(({ c }) => detail(c.id)!.card);
 }

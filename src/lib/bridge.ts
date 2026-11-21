@@ -408,3 +408,9 @@ export function onQuickSearch(handler: () => void): () => void {
 export function onWatchFinished(handler: () => void): () => void {
   return listenOnce<unknown>("watch://finished", () => handler());
 }
+
+/** This date in earlier years. */
+export async function onThisDay(limit = 12): Promise<LibraryState["recent"]> {
+  if (!isDesktop) return mock.onThisDay(limit);
+  return invoke<LibraryState["recent"]>("on_this_day", { limit });
+}
