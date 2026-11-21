@@ -136,6 +136,18 @@ pub async fn month_cards(
 }
 
 #[tauri::command]
+pub async fn on_this_day(app: tauri::AppHandle, limit: Option<usize>) -> Result<Vec<Card>, String> {
+    blocking(app, move |state| {
+        state
+            .library
+            .read()
+            .on_this_day(mnemoteca_core::now(), limit.unwrap_or(12))
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn places(app: tauri::AppHandle, shelf_id: Option<i64>) -> Result<Vec<Place>, String> {
     blocking(app, move |state| {
         state.library.read().places(shelf_id).map_err(err)

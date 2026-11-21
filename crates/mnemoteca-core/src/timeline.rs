@@ -66,6 +66,22 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    /// Files from this calendar day (UTC month and day) in earlier years,
+    /// newest year first: photos by capture date, everything else by when
+    /// it last changed. `today` is Unix seconds.
+    pub fn on_this_day(&self, today: i64, limit: usize) -> Result<Vec<crate::Card>> {
+        let sql = format!(
+            "SELECT id, shelf_id, title, path, ext, kind, meta, size, modified, excerpt
+             FROM cards
+             WHERE strftime('%m-%d', {WHEN}, 'unixepoch') = strftime('%m-%d', ?1, 'unixepoch')
+               AND strftime('%Y', {WHEN}, 'unixepoch') < strftime('%Y', ?1, 'unixepoch')
+             ORDER BY {WHEN} DESC, kind = 'image' DESC LIMIT ?2"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![today, limit as i64], super::map_card)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     /// Every photo with stored GPS (as the shelf's privacy rules allowed).
     pub fn places(&self, shelf_id: Option<i64>) -> Result<Vec<Place>> {
         let mut stmt = self.conn.prepare(
@@ -146,5 +162,39 @@ mod tests {
         let places = s.places(None).unwrap();
         assert_eq!(places.len(), 1);
         assert_eq!((places[0].card_id, places[0].lat), (photo, 38.7));
+    }
+
+    #[test]
+    fn on_this_day_finds_earlier_years_only() {
+        let s = Store::in_memory().unwrap();
+        s.add_shelf("T", &crate::test_root()).unwrap();
+        let put = |path: &str, modified: i64| {
+            s.put_card(
+                1,
+                path,
+                path,
+                "md",
+                "doc",
+                "{}",
+                1,
+                modified,
+                "b",
+                &["b".into()],
+            )
+            .unwrap()
+            .1
+        };
+        let today = 1_765_108_800; // 2025-12-07 12:00 UTC
+        let last_year = put("/2024.md", 1_733_572_800); // 2024-12-07 12:00
+        let older = put("/2021.md", 1_638_878_400); // 2021-12-07 12:00
+        put("/today.md", today); // this year: not a memory yet
+        put("/next-day.md", 1_733_659_200); // 2024-12-08
+        let ids: Vec<i64> = s
+            .on_this_day(today, 10)
+            .unwrap()
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        assert_eq!(ids, [last_year, older]);
     }
 }
