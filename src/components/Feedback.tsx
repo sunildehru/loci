@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect } from "react";
 import { Icon } from "./Icons";
@@ -42,19 +43,21 @@ export function Toast({ toast, onDone }: { toast: ToastData | null; onDone: () =
   );
 }
 
-export function EmptyState({
-  title,
-  body,
-  action,
-  icon = "sparkle",
-}: {
+type EmptyProps = {
   title: string;
   body: string;
   action?: React.ReactNode;
   icon?: "sparkle" | "search";
-}) {
+};
+
+// forwardRef: AnimatePresence mode="popLayout" measures its children by ref.
+export const EmptyState = forwardRef<HTMLDivElement, EmptyProps>(function EmptyState(
+  { title, body, action, icon = "sparkle" },
+  ref,
+) {
   return (
     <motion.div
+      ref={ref}
       className="empty"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
@@ -70,4 +73,4 @@ export function EmptyState({
       {action}
     </motion.div>
   );
-}
+});
