@@ -1,0 +1,33 @@
+# git-cliff: release notes from conventional commits.
+[changelog]
+header = ""
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {{ commit.message | split(pat="\n") | first | trim }}\
+{% endfor %}
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+commit_parsers = [
+  { message = "^feat", group = "Features" },
+  { message = "^core", group = "Engine" },
+  { message = "^ui", group = "Interface" },
+  { message = "^tauri", group = "Desktop" },
+  { message = "^a11y", group = "Accessibility" },
+  { message = "^i18n", group = "Interface" },
+  { message = "^privacy|^security", group = "Privacy & security" },
+  { message = "^fix", group = "Fixes" },
+  { message = "^perf", group = "Performance" },
+  { message = "^refactor", group = "Refactoring" },
+  { message = "^test", group = "Tests" },
+  { message = "^docs", group = "Documentation" },
+  { message = "^(ci|build|chore)", group = "Build & CI" },
+]
+tag_pattern = "v[0-9].*"
