@@ -89,7 +89,8 @@ pub fn default_threads() -> usize {
 // fingerprints through the pinned manifest, without hashing model files here.
 // v2 (0.4): every card also records a content hash (and photos a dHash) for
 // duplicate detection, so existing cards are processed once more.
-const INDEX_VERSION: &str = "index-v2";
+// v3: scanned-PDF titles skip "[page N]" markers.
+const INDEX_VERSION: &str = "index-v3";
 
 fn recognition_signature(
     pipeline: Pipeline<'_>,

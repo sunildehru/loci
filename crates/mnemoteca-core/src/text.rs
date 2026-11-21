@@ -119,7 +119,9 @@ pub fn title_for(path: &Path, text: &str) -> String {
             continue;
         }
         let stripped = line.trim_start_matches('#').trim();
-        if stripped.len() >= 3 {
+        // "[page 3]" markers from scanned-PDF OCR are structure, not titles.
+        let marker = stripped.starts_with("[page ") && stripped.ends_with(']');
+        if stripped.len() >= 3 && !marker {
             return stripped.chars().take(120).collect();
         }
     }
@@ -133,6 +135,17 @@ pub fn title_for(path: &Path, text: &str) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn page_markers_are_not_titles() {
+        let title = title_for(
+            &PathBuf::from("/x/warranty-scan.pdf"),
+            "[page 1]
+WARRANTY CERTIFICATE
+Dishwasher",
+        );
+        assert_eq!(title, "WARRANTY CERTIFICATE");
+    }
 
     #[test]
     fn normalises_blank_lines() {
