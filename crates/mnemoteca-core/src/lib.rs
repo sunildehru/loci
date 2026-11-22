@@ -67,3 +67,9 @@ pub(crate) fn test_root() -> String {
 
 #[cfg(test)]
 mod relevance_tests;
+
+#[cfg(test)]
+mod property_tests;
+
+#[cfg(test)]
+pub(crate) use store::answer::split_sentences as answer_split;
