@@ -104,6 +104,42 @@ pub async fn set_setting(
     .await
 }
 
+/// Interface state kept in the library (so it is backed up, restored and
+/// securely deleted with it) rather than in webview storage.
+const UI_KEYS: &[&str] = &["ui.saved_searches", "ui.workflow_runs"];
+const UI_MAX_BYTES: usize = 64 * 1024;
+
+#[tauri::command]
+pub async fn get_ui_state(
+    app: tauri::AppHandle,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    blocking(app, |state| {
+        let store = state.library.read();
+        let mut out = std::collections::HashMap::new();
+        for key in UI_KEYS {
+            if let Some(v) = store.setting(key).map_err(err)? {
+                out.insert(key.to_string(), v);
+            }
+        }
+        Ok(out)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_ui_state(app: tauri::AppHandle, key: String, value: String) -> Result<(), String> {
+    if !UI_KEYS.contains(&key.as_str()) {
+        return Err(format!("unknown interface state {key}"));
+    }
+    if value.len() > UI_MAX_BYTES || serde_json::from_str::<serde_json::Value>(&value).is_err() {
+        return Err("interface state must be JSON under 64 KB".into());
+    }
+    blocking(app, move |state| {
+        state.library.write().set_setting(&key, &value).map_err(err)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

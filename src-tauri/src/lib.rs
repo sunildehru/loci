@@ -706,6 +706,8 @@ pub fn run() {
             curation::set_shelf_rules,
             settings::get_settings,
             settings::set_setting,
+            settings::get_ui_state,
+            settings::set_ui_state,
             privacy::forget_card,
             privacy::export_library,
             privacy::stage_restore,
