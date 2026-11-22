@@ -87,7 +87,7 @@ describe("actual result processing", () => {
     expect(scopedFiles([], 7, null)).toEqual([]);
   });
   it("reports real index counts and only the count of errors", () => {
-    const report: IndexReport = { shelf_id: 7, indexed: 2, updated: 1, skipped: 3, removed: 4, by_kind: {}, embedded: 0, errors: ["secret/file.jpg: error"], duration_ms: 200, cancelled: false };
+    const report: IndexReport = { shelf_id: 7, indexed: 2, updated: 1, skipped: 3, removed: 4, moved: 0, by_kind: {}, embedded: 0, errors: ["secret/file.jpg: error"], duration_ms: 200, cancelled: false };
     expect(reportSummary(report)).toBe("2 new · 1 updated · 3 skipped · 4 removed · 1 errors");
     expect(reportSummary(report)).not.toContain("secret");
   });
