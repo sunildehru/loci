@@ -33,7 +33,7 @@ export function useIndexing(refresh: () => Promise<void>, notify: Notify, others
       const changed = r.indexed + r.updated;
       notify(
         r.cancelled ? "Scan stopped" : changed ? `${changed} file${changed === 1 ? "" : "s"} indexed` : r.errors.length ? "Scan finished with warnings" : "Shelf is up to date",
-        `${r.skipped} skipped · ${r.removed} removed · ${(r.duration_ms / 1000).toFixed(1)}s${r.embedded ? ` · ${r.embedded} photos embedded` : ""}${r.errors.length ? ` · ${r.errors.length} warnings` : ""}`,
+        `${r.skipped} skipped · ${r.removed} removed${r.moved ? ` · ${r.moved} moved` : ""} · ${(r.duration_ms / 1000).toFixed(1)}s${r.embedded ? ` · ${r.embedded} photos embedded` : ""}${r.errors.length ? ` · ${r.errors.length} warnings` : ""}`,
         r.errors.length ? "warn" : "ok",
       );
     } catch (e) { notify("Indexing failed", String(e), "warn"); }

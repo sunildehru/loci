@@ -661,7 +661,7 @@ export function simulateIndex(shelfId: number, onProgress: (p: Progress) => void
     if (settled) return;
     settled = true; window.clearInterval(timer);
     if (!cancelled && shelf) shelf.indexed_at = now();
-    done({ shelf_id: shelfId, indexed: 0, updated: 0, skipped: seen, removed: 0, by_kind: {}, embedded: 0, errors: [], duration_ms: Date.now() - start, cancelled });
+    done({ shelf_id: shelfId, indexed: 0, updated: 0, skipped: seen, removed: 0, moved: 0, by_kind: {}, embedded: 0, errors: [], duration_ms: Date.now() - start, cancelled });
   };
   const timer = window.setInterval(() => {
     const c = entries[seen];
