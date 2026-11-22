@@ -532,3 +532,49 @@ fn changing_privacy_rules_changes_the_photo_fingerprint() {
     );
     assert_ne!(a, b);
 }
+
+#[test]
+fn a_renamed_file_keeps_its_card_tags_and_note() {
+    let (dir, store) = shelf_with(&[(
+        "draft.md",
+        "# Plan
+
+The greenhouse wiring plan.",
+    )]);
+    index_all(&store);
+    let id = store.recent(1).unwrap()[0].id;
+    store.set_tags(id, &["garden".into()]).unwrap();
+    store.set_note(id, "Check with the electrician").unwrap();
+
+    std::fs::create_dir(dir.path().join("final")).unwrap();
+    std::fs::rename(
+        dir.path().join("draft.md"),
+        dir.path().join("final/plan.md"),
+    )
+    .unwrap();
+    let report = index_all(&store);
+    assert_eq!(report.moved, 1);
+    assert_eq!(report.indexed, 0, "no new card");
+    assert_eq!(report.removed, 0, "the old card was not deleted");
+    let card = store.card(id).unwrap().unwrap().card;
+    assert!(card.path.ends_with("plan.md"), "{}", card.path);
+    assert_eq!(store.tags_for(id).unwrap(), ["garden"]);
+    assert_eq!(
+        store.note_for(id).unwrap().as_deref(),
+        Some("Check with the electrician")
+    );
+}
+
+#[test]
+fn a_copy_is_a_new_card_not_a_move() {
+    let (dir, store) = shelf_with(&[(
+        "a.md",
+        "# A
+
+same words",
+    )]);
+    index_all(&store);
+    std::fs::copy(dir.path().join("a.md"), dir.path().join("b.md")).unwrap();
+    let report = index_all(&store);
+    assert_eq!((report.moved, report.indexed), (0, 1));
+}

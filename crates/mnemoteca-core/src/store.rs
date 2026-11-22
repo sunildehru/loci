@@ -625,6 +625,46 @@ impl Store {
         Ok(())
     }
 
+    /// A card in this shelf with the same file bytes whose file is gone: the
+    /// file was moved or renamed. Its id (and so its tags, notes and
+    /// collections) can follow the file to `new_path`.
+    pub fn moved_card(
+        &self,
+        shelf_id: i64,
+        content_hash: &str,
+        new_path: &str,
+    ) -> Result<Option<i64>> {
+        let exists: bool = self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM cards WHERE path = ?1)",
+            params![new_path],
+            |r| r.get(0),
+        )?;
+        if exists {
+            return Ok(None);
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT id, path FROM cards WHERE shelf_id = ?1 AND content_hash = ?2 ORDER BY id",
+        )?;
+        let rows: Vec<(i64, String)> = stmt
+            .query_map(params![shelf_id, content_hash], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows
+            .into_iter()
+            .find(|(_, path)| !Path::new(path).exists())
+            .map(|(id, _)| id))
+    }
+
+    /// Point a card at its file's new location (the next put_card refreshes it).
+    pub fn move_card(&self, card_id: i64, new_path: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE cards SET path = ?2 WHERE id = ?1",
+            params![card_id, new_path],
+        )?;
+        Ok(())
+    }
+
     pub fn forget_missing(&self, shelf_id: i64, keep_paths: &[String]) -> Result<usize> {
         let mut stmt = self
             .conn

@@ -145,6 +145,8 @@ pub struct IndexReport {
     pub updated: usize,
     pub skipped: usize,
     pub removed: usize,
+    /// Cards that followed a renamed or moved file instead of being re-created.
+    pub moved: usize,
     pub by_kind: HashMap<String, usize>,
     /// Photos that received a visual embedding in this pass.
     pub embedded: usize,
@@ -527,6 +529,20 @@ fn write_prepared(
         report.skipped += 1;
         progress.skipped += 1;
         return;
+    }
+    // A renamed or moved file keeps its card (and its tags and notes).
+    if let Some(hash) = content_hash.as_deref() {
+        match store.moved_card(shelf.id, hash, &job.path_str) {
+            Ok(Some(id)) => {
+                if let Err(e) = store.move_card(id, &job.path_str) {
+                    report.errors.push(format!("{}: {e}", job.path_str));
+                } else {
+                    report.moved += 1;
+                }
+            }
+            Ok(None) => {}
+            Err(e) => report.errors.push(format!("{}: {e}", job.path_str)),
+        }
     }
     match store.put_card(
         shelf.id,
