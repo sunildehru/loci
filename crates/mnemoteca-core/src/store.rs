@@ -358,6 +358,11 @@ impl Store {
         if !Path::new(path).exists() {
             return Err(Error::Invalid(format!("no such folder: {path}")));
         }
+        // One separator style per platform: a shelf typed as D:/a/b on
+        // Windows would otherwise give card paths like D:/a/b\c.jpg.
+        let normalised: std::path::PathBuf = Path::new(path).components().collect();
+        let path = normalised.to_string_lossy();
+        let path = path.as_ref();
         self.conn.execute(
             "INSERT INTO shelves (name, path, created_at) VALUES (?1, ?2, ?3)
              ON CONFLICT(path) DO UPDATE SET name = excluded.name",

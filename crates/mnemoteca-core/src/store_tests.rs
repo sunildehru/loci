@@ -337,3 +337,14 @@ fn reader_connections_can_suggest_answer_and_relate() {
         .is_empty());
     r.related(a, 5).unwrap();
 }
+
+#[cfg(windows)]
+#[test]
+fn shelf_paths_use_one_separator_style() {
+    let dir = tempfile::tempdir().unwrap();
+    let forward = dir.path().to_string_lossy().replace('\\', "/");
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", &forward).unwrap();
+    let stored = &s.shelves().unwrap()[0].path;
+    assert!(!stored.contains('/'), "{stored}");
+}
