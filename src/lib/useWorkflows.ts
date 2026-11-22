@@ -1,7 +1,8 @@
+import { libraryStorage } from "./libraryStorage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDesktop, modelStatus, onIndexProgress, onVisualProgress, search, visualIndex } from "./bridge";
 import type { Hit, IndexReport, Kind, LibraryState, ModelStatus, Progress, VisualProgress } from "./types";
-import { browserStorage, HISTORY_LIMIT, initialSteps, loadHistory, prerequisite, reportSummary, saveHistory, scopedFiles, stopSteps, transitionStep, type RecipeId, type RunMetadata, type WorkflowStep } from "./workflows";
+import { HISTORY_LIMIT, initialSteps, loadHistory, prerequisite, reportSummary, saveHistory, scopedFiles, stopSteps, transitionStep, type RecipeId, type RunMetadata, type WorkflowStep } from "./workflows";
 
 export interface WorkflowsProps {
   state: LibraryState | null;
@@ -34,7 +35,7 @@ export function useWorkflows(props: WorkflowsProps) {
   const [report, setReport] = useState<IndexReport | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<RunMetadata["status"] | null>(null);
-  const storage = useRef(browserStorage());
+  const storage = useRef(libraryStorage());
   const [loaded] = useState(() => loadHistory(storage.current));
   const [history, setHistory] = useState(loaded.runs);
   const [storageWarning, setStorageWarning] = useState(loaded.warning);

@@ -8,15 +8,18 @@ import "./styles/tokens.css";
 import "./styles/index.css";
 import App from "./App";
 import { apply, readPref, resolve } from "./lib/theme";
+import { hydrateLibraryStorage } from "./lib/libraryStorage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 // Apply the theme before the first frame so night mode never flashes white.
 apply(resolve(readPref(), typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches));
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+// Saved searches and run history live in the library on desktop; load them
+// first (a failure only means they are session-only for this run).
+void hydrateLibraryStorage().catch(() => {}).finally(() => ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </React.StrictMode>,
-);
+));

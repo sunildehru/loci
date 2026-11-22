@@ -12,6 +12,7 @@ import { basename } from "./lib/format";
 import { viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
 import { useTheme } from "./lib/theme";
+import { libraryStorage } from "./lib/libraryStorage";
 import { useIndexing } from "./state/useIndexing";
 import { useInspector } from "./state/useInspector";
 import { useLibrary } from "./state/useLibrary";
@@ -47,7 +48,7 @@ export default function App() {
   const [welcome, setWelcome] = useState(false);
   const [askRequest, setAskRequest] = useState<{ question: string; nonce: number } | null>(null);
   const [saved, setSaved] = useState<SavedSearch[]>(() => {
-    try { return decodeSaved(localStorage.getItem(SAVED_KEY)); } catch { return []; }
+    try { return decodeSaved(libraryStorage()?.getItem(SAVED_KEY) ?? null); } catch { return []; }
   });
 
   const indexing = useIndexing(refresh, notify, workflowBusy || settingsBusy);
@@ -55,8 +56,9 @@ export default function App() {
   const { query, hits, searching, selected } = search;
 
   const saveSearches = (next: SavedSearch[]) => {
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); setSaved(next); }
-    catch { notify("Could not save this search", "Local storage is unavailable.", "warn"); }
+    const store = libraryStorage();
+    try { if (!store) throw new Error("no storage"); store.setItem(SAVED_KEY, JSON.stringify(next)); setSaved(next); }
+    catch { notify("Could not save this search", "Storage is unavailable.", "warn"); }
   };
   const recallSearch = (s: SavedSearch) => {
     if (s.shelfId !== null && !state?.shelves.some(sh => sh.id === s.shelfId)) {
