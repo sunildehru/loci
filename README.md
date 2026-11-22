@@ -82,7 +82,7 @@ after a scan.
 **Freshness.** Shelves are watched while the app is open: a burst of changes becomes one
 incremental scan a few seconds later, and unchanged files are skipped by their
 [fingerprints](crates/mnemoteca-core/INCREMENTAL.md). Watching is per shelf and can be turned off.
-A renamed file is currently re-indexed as a new card (its tags and notes do not follow it).
+A renamed or moved file (same bytes, within the shelf) keeps its card, with its tags and notes.
 
 ## Search, meaning and answers
 
@@ -141,8 +141,8 @@ model is reached on this computer only. There is no cloud search and no telemetr
 - **Backup and restore**: *Back up…* writes a consistent copy (index, tags, notes, collections);
   *Restore…* verifies a backup and swaps it in at the next launch, keeping the replaced library.
 - The index is **not encrypted** in 0.4. Protect the data folder as you would your documents
-  (full-disk encryption covers it). Saved searches and workflow history still use the webview's
-  local storage.
+  (full-disk encryption covers it). Saved searches and workflow history are stored in the library
+  too, so they are backed up and restored with it.
 
 ## The interface
 
@@ -229,7 +229,7 @@ notes and SHA-256 checksums. Signing runs only when its secrets are configured; 
 ## Roadmap
 
 - An encrypted index (SQLCipher with the key in the OS keychain)
-- Renames that keep a card's tags and notes; HEIC/AVIF decoding
+- HEIC/AVIF decoding
 - Optional local transcription of audio and video
 - Multilingual meaning search and more OCR languages for PaddleOCR
 - Signed, auto-updating installers

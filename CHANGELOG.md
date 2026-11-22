@@ -25,6 +25,10 @@ All notable changes to Mnemoteca are recorded here. The format follows
   stored in the library database.
 - **Tidy**: byte-identical files (SHA-256) and look-alike photos (64-bit dHash, banded).
 - **Related cards** in the inspector, by meaning, look or distinctive words.
+- **Renames keep their card**: a moved or renamed file (same bytes) keeps its tags, notes and
+  collections.
+- Saved searches and workflow history are stored **in the library** (backed up with it), moved
+  from 0.3's webview storage on first launch.
 - **Live file watching** per shelf, debounced into incremental scans.
 - **Per-shelf rules**: exclude patterns, `.gitignore`/`.ignore`, a size cap, keep/round/drop photo
   GPS, keep/drop camera details.
@@ -66,7 +70,8 @@ All notable changes to Mnemoteca are recorded here. The format follows
 
 ### Known limits
 
-- The index is not encrypted. Renames re-index as new cards (tags and notes do not follow).
+- The index is not encrypted. A file that is renamed *and* edited before the next scan is treated
+  as a new card.
 - Meaning search is English-first and similarity, not understanding.
 - macOS paths (Apple Vision, the tray, the global shortcut) compile in CI but were not run on a Mac
   for this release.

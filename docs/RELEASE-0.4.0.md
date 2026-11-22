@@ -24,7 +24,7 @@ are in Settings → Recognition: meaning (~34 MB), photos by look (~149 MB), and
 
 | Check | Result |
 |---|---|
-| Engine | 109 tests passed on Windows 11, without models and with real PaddleOCR, Windows Media OCR and bge-small loaded (CLIP not loaded in this run; its tests skip). rustfmt and `clippy -D warnings` clean. |
+| Engine | 111 tests passed on Windows 11, without models and with real PaddleOCR, Windows Media OCR and bge-small loaded (CLIP not loaded in this run; its tests skip). rustfmt and `clippy -D warnings` clean. |
 | Relevance | Keyword queries MRR 1.000, recall@3 1.000 (n=18). With bge-small, all queries MRR 0.958, recall@3 0.958 (n=24); keyword subset unchanged at 1.000. One meaning query is still missed and is left as a known gap. |
 | CLI and MCP | 6 tests: arguments, read-only connection refuses writes, MCP handshake, tools, JSON-RPC errors. |
 | Desktop shell | 5 tests (busy guard, loopback-only model endpoint, settings whitelist, staged restore, grounded prompt); fmt and clippy clean; debug build links on Windows with ONNX Runtime statically linked. |
@@ -53,6 +53,7 @@ updates are manual.
 
 - macOS (Apple Vision, the tray, the global shortcut) and Linux packaging compile in CI but were
   not exercised on devices for this candidate.
-- The index is not encrypted; renames re-index as new cards; meaning search is English-first.
+- The index is not encrypted; a file renamed *and* edited between scans becomes a new card;
+  meaning search is English-first.
 - Ask quotes are only as good as retrieval: a question whose answer spans several files may get
   partial quotes. "Not found" is the honest answer when retrieval finds nothing.
