@@ -265,7 +265,9 @@ mod tests {
             json!({"jsonrpc":"2.0","id":4,"method":"tools/call",
             "params":{"name":"ask","arguments":{"question":"how much is the monthly rent"}}}),
         );
-        let t = r["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{r}"));
+        let t = r["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{r}"));
         assert!(t.starts_with("Monthly rent is 950 EUR"), "{t}");
     }
 
