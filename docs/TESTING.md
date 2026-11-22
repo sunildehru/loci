@@ -73,10 +73,13 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333 src-tauri/tar
 
 The app uses the real `%APPDATA%\com.mnemoteca.desktop` (and WebView2 data under `%LOCALAPPDATA%`);
 move or delete both after a test run. The 0.4 run on Windows 11 indexed a fixture shelf (Markdown,
-email, notebook, text, a receipt photo and an image-only PDF), found the email, the scanned PDF via
-Windows OCR, the photo text, an invoice by meaning ("what did my computer cost"), answered a rent
+email, notebook, text, a receipt photo and an image-only PDF), found the email, the scanned PDF's
+words via Windows OCR, an invoice by meaning ("what did my computer cost"), answered a rent
 question with the verbatim sentence, picked up a new file through the watcher, and logged no
-console errors.
+console errors. The receipt photo (the small, low-contrast sample image) yielded **no** recognised
+text from Windows OCR or PaddleOCR; it was found only by its file name. Use a sharp, high-contrast
+photo of text when checking photo OCR, and confirm the inspector shows an OCR engine badge rather
+than inferring recognition from a search hit.
 
 ### Privacy and data
 
