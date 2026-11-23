@@ -414,3 +414,9 @@ export async function onThisDay(limit = 12): Promise<LibraryState["recent"]> {
   if (!isDesktop) return mock.onThisDay(limit);
   return invoke<LibraryState["recent"]>("on_this_day", { limit });
 }
+
+/** Shelves the app is watching right now. The sample watches every shelf. */
+export async function watchedShelves(): Promise<number[]> {
+  if (!isDesktop) return mock.libraryState().shelves.map(s => s.id);
+  return invoke<number[]>("watched_shelves");
+}

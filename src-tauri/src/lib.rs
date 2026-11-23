@@ -717,7 +717,8 @@ pub fn run() {
             explore::timeline,
             explore::month_cards,
             explore::places,
-            explore::on_this_day
+            explore::on_this_day,
+            watch::watched_shelves
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mnemoteca");

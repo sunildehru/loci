@@ -1,7 +1,7 @@
 import { MotionConfig, motion } from "framer-motion";
 import { BRAND } from "../brand";
-import { platform } from "../lib/bridge";
-import { Fragment, useState } from "react";
+import { platform, watchedShelves } from "../lib/bridge";
+import { Fragment, useEffect, useState } from "react";
 import { bytes } from "../lib/format";
 import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
@@ -38,6 +38,12 @@ export function Sidebar({
   onAddShelf: () => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
+  const [watched, setWatched] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    watchedShelves().then(ids => { if (live) setWatched(ids); }).catch(() => {});
+    return () => { live = false; };
+  }, [shelves]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -107,6 +113,7 @@ export function Sidebar({
             >
               <Icon name="folder" size={15} />
               <span className="shelf-name">{s.name}</span>
+              {watched.includes(s.id) && <span className="watch-dot" title="Watching for changes" aria-label="watching" />}
               <span className="shelf-count">{s.cards}</span>
             </button>
           ))}

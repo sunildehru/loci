@@ -127,3 +127,16 @@ pub fn sync(state: &AppState) {
         }
     }
 }
+
+/// Shelves with a live watcher right now (not merely the rule).
+#[tauri::command]
+pub fn watched_shelves(state: tauri::State<'_, AppState>) -> Vec<i64> {
+    let mut ids: Vec<i64> = state
+        .watcher
+        .active
+        .lock()
+        .map(|a| a.keys().copied().collect())
+        .unwrap_or_default();
+    ids.sort_unstable();
+    ids
+}
