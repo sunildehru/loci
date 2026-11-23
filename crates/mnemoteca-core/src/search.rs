@@ -269,13 +269,16 @@ impl Store {
 
     fn lexical(&self, expr: &str, filter: &Filter, pool: usize) -> Result<Vec<Candidate>> {
         let sql = format!(
-            "SELECT {CARD_COLUMNS}, snippet(chunks_fts, 0, '«', '»', '…', 16), bm25(chunks_fts) AS rank
+            // f.rank (FTS5's hidden column) lets FTS5 pick the top rows itself
+            // before snippets are built; bm25() in ORDER BY made SQLite
+            // build a snippet for every match, then sort.
+            "SELECT {CARD_COLUMNS}, snippet(chunks_fts, 0, '«', '»', '…', 16), f.rank
              FROM chunks_fts f
              JOIN chunks ch ON ch.id = f.chunk_id
              JOIN cards c ON c.id = f.card_id
              JOIN shelves s ON s.id = c.shelf_id
              WHERE chunks_fts MATCH ? AND {}
-             ORDER BY rank LIMIT ?",
+             ORDER BY f.rank LIMIT ?",
             filter.sql
         );
         let mut args = vec![Value::Text(expr.to_string())];
@@ -291,12 +294,12 @@ impl Store {
         // Notes are a second lexical source; a hit there ranks the card too.
         let sql = format!(
             "SELECT c.id, 0, c.title, c.path, c.ext, c.kind, s.id, s.name,
-                    snippet(notes_fts, 0, '«', '»', '…', 16), bm25(notes_fts) AS rank
+                    snippet(notes_fts, 0, '«', '»', '…', 16), n.rank
              FROM notes_fts n
              JOIN cards c ON c.id = n.card_id
              JOIN shelves s ON s.id = c.shelf_id
              WHERE notes_fts MATCH ? AND {}
-             ORDER BY rank LIMIT ?",
+             ORDER BY n.rank LIMIT ?",
             filter.sql
         );
         let mut stmt = self.conn.prepare(&sql)?;
