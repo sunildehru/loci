@@ -44,3 +44,8 @@ tempfile = "3"
 little_exif = "0.6"
 ab_glyph = "0.2"
 proptest = "1"
+criterion = { version = "0.5", default-features = false }
+
+[[bench]]
+name = "search"
+harness = false
