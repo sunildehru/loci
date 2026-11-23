@@ -63,3 +63,82 @@ proptest! {
         prop_assert!((exact - cosine_q8(&v, &quantize(&w))).abs() < 0.02);
     }
 }
+
+mod extractors {
+    use crate::extract::{extract, Format, Office};
+    use crate::Ocr;
+    use proptest::prelude::*;
+
+    /// A tiny valid .docx so mutations start from realistic structure.
+    fn docx() -> Vec<u8> {
+        use std::io::Write;
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut buf);
+            let o: zip::write::SimpleFileOptions = Default::default();
+            z.start_file("word/document.xml", o).unwrap();
+            z.write_all(br#"<w:document><w:body><w:p><w:r><w:t>Hello lease</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
+            z.finish().unwrap();
+        }
+        buf.into_inner()
+    }
+
+    const FORMATS: &[(Format, &str)] = &[
+        (Format::Zip(Office::Docx), "docx"),
+        (Format::Zip(Office::Xlsx), "xlsx"),
+        (Format::Zip(Office::Epub), "epub"),
+        (Format::Archive, "zip"),
+        (Format::Pdf, "pdf"),
+        (Format::Email, "eml"),
+        (Format::Notebook, "ipynb"),
+        (Format::Rtf, "rtf"),
+        (Format::Html, "html"),
+        (Format::Workbook, "xls"),
+        (Format::Unknown, "bin"),
+    ];
+
+    fn run_all(bytes: &[u8]) {
+        let dir = tempfile::tempdir().unwrap();
+        let ocr = Ocr::disabled();
+        for (format, ext) in FORMATS {
+            let path = dir.path().join(format!("f.{ext}"));
+            std::fs::write(&path, bytes).unwrap();
+            // Errors are fine; panics are not.
+            let _ = extract(&path, *format, &ocr);
+        }
+    }
+
+    proptest! {
+        // Default config: 256 cases, raised with PROPTEST_CASES for a longer campaign.
+
+        /// Arbitrary bytes, whatever their extension claims.
+        #[test]
+        fn readers_never_panic_on_garbage(bytes in proptest::collection::vec(any::<u8>(), 0..4096)) {
+            run_all(&bytes);
+        }
+
+        /// Bytes that start like a PDF, so the parser gets past the header.
+        #[test]
+        fn pdf_reader_never_panics_past_the_header(tail in proptest::collection::vec(any::<u8>(), 0..2048)) {
+            let mut bytes = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_vec();
+            bytes.extend(tail);
+            run_all(&bytes);
+        }
+
+        /// A real document with random bytes flipped and a random cut.
+        #[test]
+        fn readers_never_panic_on_damaged_files(
+            flips in proptest::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 0..24),
+            cut in any::<prop::sample::Index>(),
+        ) {
+            let mut bytes = docx();
+            for (at, value) in flips {
+                let i = at.index(bytes.len());
+                bytes[i] = value;
+            }
+            let keep = cut.index(bytes.len() + 1);
+            bytes.truncate(keep.max(1));
+            run_all(&bytes);
+        }
+    }
+}
