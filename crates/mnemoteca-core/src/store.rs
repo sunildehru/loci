@@ -91,6 +91,9 @@ const MIGRATIONS: &[Migration] = &[
 pub struct Store {
     conn: Connection,
     embedder: HashedEmbedder,
+    /// Learned passage vectors held in memory for this connection; see
+    /// search::VectorCache. Rebuilt whenever the database changes.
+    vectors: std::cell::RefCell<Option<search::VectorCache>>,
 }
 
 impl Store {
@@ -119,6 +122,7 @@ impl Store {
         Ok(Self {
             conn,
             embedder: HashedEmbedder::new(),
+            vectors: Default::default(),
         })
     }
 
@@ -140,6 +144,7 @@ impl Store {
         let store = Self {
             conn,
             embedder: HashedEmbedder::new(),
+            vectors: Default::default(),
         };
         store.migrate()?;
         Ok(store)

@@ -239,3 +239,74 @@ fn edit_distance_counts_swaps_once() {
     assert_eq!(edit_distance("kitten", "sitting"), 3);
     assert_eq!(edit_distance("", "abc"), 3);
 }
+
+#[test]
+fn the_vector_cache_sees_vectors_written_by_another_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    let w = Store::open(&db).unwrap();
+    w.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    let unit = |i: usize| {
+        let mut v = vec![0.0f32; crate::textembed::DIM];
+        v[i] = 1.0;
+        v
+    };
+    let (_, a) = w
+        .put_card(
+            1,
+            "/a.md",
+            "Alpha",
+            "md",
+            "doc",
+            "{}",
+            1,
+            1,
+            "alpha",
+            &["alpha".into()],
+        )
+        .unwrap();
+    w.put_chunk_vectors(a, &[unit(0)]).unwrap();
+    let r = Store::open_reader(&db).unwrap();
+    let q = unit(1);
+    let search = |s: &Store| {
+        s.search_full(
+            "zzz",
+            Vectors {
+                text: Some(&q),
+                image: None,
+            },
+            10,
+            None,
+            None,
+        )
+        .unwrap()
+        .hits
+        .into_iter()
+        .map(|h| h.title)
+        .collect::<Vec<_>>()
+    };
+    assert!(
+        search(&r).is_empty(),
+        "nothing similar yet (and the cache is now warm)"
+    );
+    let (_, b) = w
+        .put_card(
+            1,
+            "/b.md",
+            "Beta",
+            "md",
+            "doc",
+            "{}",
+            1,
+            1,
+            "beta",
+            &["beta".into()],
+        )
+        .unwrap();
+    w.put_chunk_vectors(b, &[unit(1)]).unwrap();
+    assert_eq!(
+        search(&r),
+        ["Beta"],
+        "a stale cache would miss the new vector"
+    );
+}

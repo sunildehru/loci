@@ -41,6 +41,18 @@ const VISUAL_TOP: usize = 12;
 /// unrelated recipe scored 0.44 against an invoice query, the invoice 0.72.
 pub const SEMANTIC_FLOOR: f32 = 0.60;
 
+/// Every learned passage vector, int8, in one contiguous block, valid for a
+/// given database state. A query is one pass of multiply-adds over it
+/// instead of reading and decoding thousands of rows from SQLite.
+pub(crate) struct VectorCache {
+    key: (i64, u64),
+    ids: Vec<i64>,
+    /// `ids.len() * DIM` quantised components.
+    data: Vec<i8>,
+    /// Per vector: scale / |dequantised vector|, so dot * this = cosine.
+    factor: Vec<f32>,
+}
+
 /// Optional query vectors, computed by the caller from loaded models.
 #[derive(Default, Clone, Copy)]
 pub struct Vectors<'a> {
@@ -412,33 +424,116 @@ impl Store {
             .collect())
     }
 
-    /// Nearest passages by learned text embedding (int8-quantised store).
+    /// The database state the vector cache must match: data_version moves when
+    /// another connection commits, total_changes when this one writes.
+    fn vector_key(&self) -> Result<(i64, u64)> {
+        let version: i64 = self
+            .conn
+            .query_row("PRAGMA data_version", [], |r| r.get(0))?;
+        Ok((version, self.conn.total_changes()))
+    }
+
+    fn load_vectors(&self) -> Result<VectorCache> {
+        let dim = crate::textembed::DIM;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT chunk_id, vec FROM chunk_vectors")?;
+        let mut cache = VectorCache {
+            key: self.vector_key()?,
+            ids: Vec::new(),
+            data: Vec::new(),
+            factor: Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?)))?;
+        for row in rows {
+            let (id, blob) = row?;
+            if blob.len() != dim + 4 {
+                continue;
+            }
+            let scale = f32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]);
+            let comps = blob[4..].iter().map(|b| *b as i8);
+            let norm: f32 = blob[4..]
+                .iter()
+                .map(|b| {
+                    let v = (*b as i8) as f32 * scale;
+                    v * v
+                })
+                .sum::<f32>()
+                .sqrt();
+            if norm <= 0.0 {
+                continue;
+            }
+            cache.ids.push(id);
+            cache.data.extend(comps);
+            cache.factor.push(scale / norm);
+        }
+        Ok(cache)
+    }
+
+    /// (similarity, chunk id) above the floor, best first, at most `limit`.
+    fn semantic_candidates(&self, q: &[f32], limit: usize) -> Result<Vec<(f32, i64)>> {
+        let key = self.vector_key()?;
+        let stale = self.vectors.borrow().as_ref().is_none_or(|c| c.key != key);
+        if stale {
+            let fresh = self.load_vectors()?;
+            *self.vectors.borrow_mut() = Some(fresh);
+        }
+        let cache = self.vectors.borrow();
+        let Some(cache) = cache.as_ref() else {
+            return Ok(Vec::new());
+        };
+        let dim = crate::textembed::DIM;
+        if q.len() != dim {
+            return Ok(Vec::new());
+        }
+        let mut out: Vec<(f32, i64)> = cache
+            .data
+            .chunks_exact(dim)
+            .zip(&cache.ids)
+            .zip(&cache.factor)
+            .filter_map(|((v, id), f)| {
+                let dot: f32 = v.iter().zip(q).map(|(a, b)| *a as f32 * b).sum();
+                let sim = dot * f;
+                (sim >= SEMANTIC_FLOOR).then_some((sim, *id))
+            })
+            .collect();
+        out.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        out.truncate(limit);
+        Ok(out)
+    }
+
+    /// Nearest passages by learned text embedding, then the query's filters.
     fn semantic(&self, qvec: &[f32], filter: &Filter, pool: usize) -> Result<Vec<Candidate>> {
+        // Over-fetch so filters (kind:, shelf:, dates) still leave enough.
+        let candidates = self.semantic_candidates(qvec, (pool * 8).max(400))?;
+        if candidates.is_empty() {
+            return Ok(Vec::new());
+        }
+        let sim: HashMap<i64, f32> = candidates.iter().map(|(s, id)| (*id, *s)).collect();
+        let marks = vec!["?"; candidates.len()].join(",");
         let sql = format!(
-            "SELECT {CARD_COLUMNS}, ch.body, v.vec
-             FROM chunk_vectors v
-             JOIN chunks ch ON ch.id = v.chunk_id
+            "SELECT {CARD_COLUMNS}, ch.body
+             FROM chunks ch
              JOIN cards c ON c.id = ch.card_id
              JOIN shelves s ON s.id = c.shelf_id
-             WHERE {}",
+             WHERE ch.id IN ({marks}) AND {}",
             filter.sql
         );
+        let mut args: Vec<Value> = candidates
+            .iter()
+            .map(|(_, id)| Value::Integer(*id))
+            .collect();
+        args.extend(filter.args.iter().cloned());
         let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map(params_from_iter(filter.args.iter()), |r| {
-            let blob: Vec<u8> = r.get(9)?;
-            let sim = crate::textembed::cosine_q8(qvec, &blob);
-            Ok((sim, r.get::<_, i64>(1)?, r.get::<_, String>(8)?, {
-                hit_from_row(r, String::new())?
-            }))
+        let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
+            let body: String = r.get(8)?;
+            hit_from_row(r, crate::text::excerpt(&body, 180))
         })?;
-        let mut scored: Vec<(f32, Hit)> = Vec::new();
-        for row in rows {
-            let (sim, _, body, mut hit) = row?;
-            if sim >= SEMANTIC_FLOOR {
-                hit.snippet = crate::text::excerpt(&body, 180);
-                scored.push((sim, hit));
-            }
-        }
+        let mut scored: Vec<(f32, Hit)> = rows
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .into_iter()
+            .map(|h| (sim.get(&h.chunk_id).copied().unwrap_or(0.0), h))
+            .collect();
         scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
         scored.truncate(pool);
         Ok(scored
