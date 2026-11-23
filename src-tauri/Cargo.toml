@@ -35,5 +35,7 @@ tempfile = "3"
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+# Unwind (not abort) so a crashing file reader is caught per file
+# (indexer.rs) instead of ending the app.
+panic = "unwind"
 strip = true

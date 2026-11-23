@@ -373,7 +373,18 @@ where
                         if extract::check_cancel(cancel) {
                             return;
                         }
-                        let _ = tx.send(prepare(job, pipeline, &rules));
+                        let path = job.path_str.clone();
+                        // A panicking third-party parser (PDF, Office, image
+                        // codecs) costs one file, not the whole scan.
+                        let prepared =
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                prepare(job, pipeline, &rules)
+                            }))
+                            .unwrap_or_else(|_| {
+                                tracing::warn!(%path, "a reader crashed on this file");
+                                Err(format!("{path}: the reader crashed on this file"))
+                            });
+                        let _ = tx.send(prepared);
                     });
                 });
             });
