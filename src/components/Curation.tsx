@@ -17,6 +17,7 @@ import type { Notify } from "../state/useToasts";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
 import "../styles/curation.css";
+import { t } from "../lib/i18n";
 
 /** Normalise a typed tag the way the engine does (lowercase, dashes, no #). */
 export function cleanTag(raw: string): string {
@@ -54,7 +55,7 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
       setSavedNote(extras.note ?? "");
       setMember(extras.collections);
       setShelves(cols.filter(c => !c.query));
-      setKnown(all.map(([t]) => t));
+      setKnown(all.map(([tag]) => tag));
     }).catch(e => notify("Could not read this card's notes", String(e), "warn"));
     fetchRelated(card.id, 5).then(r => { if (live.current === card.id) setRelated(r); }).catch(() => setRelated([]));
   }, [card.id, notify]);
@@ -62,8 +63,8 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
   // Save the note shortly after typing stops, and on leaving the field.
   useEffect(() => {
     if (note === savedNote) return;
-    const t = window.setTimeout(() => void saveNote(), 700);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => void saveNote(), 700);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note]);
 
@@ -87,9 +88,9 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
     catch (e) { notify("Tags were not saved", String(e), "warn"); }
   };
   const addTag = (raw: string) => {
-    const t = cleanTag(raw);
+    const tag = cleanTag(raw);
     setDraft("");
-    if (t && !tags.includes(t)) void writeTags([...tags, t]);
+    if (tag && !tags.includes(tag)) void writeTags([...tags, tag]);
   };
 
   const toggleCollection = async (c: Collection) => {
@@ -113,18 +114,18 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
     } catch (e) { notify("Could not create the collection", String(e), "warn"); }
   };
 
-  const suggestions = draft ? known.filter(t => t.startsWith(cleanTag(draft)) && !tags.includes(t)).slice(0, 5) : [];
+  const suggestions = draft ? known.filter(tag => tag.startsWith(cleanTag(draft)) && !tags.includes(tag)).slice(0, 5) : [];
 
   return (
     <div className="curation">
       <section className="cur-block" aria-label="Tags">
-        <div className="inspector-label"><span><Icon name="tag" size={12} /> Tags</span></div>
+        <div className="inspector-label"><span><Icon name="tag" size={12} /> {t("cur.tags")}</span></div>
         <div className="tag-field">
           <AnimatePresence initial={false}>
-            {tags.map(t => (
-              <motion.span key={t} className="tag" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
-                #{t}
-                <button aria-label={`Remove tag ${t}`} onClick={() => void writeTags(tags.filter(x => x !== t))}><Icon name="close" size={10} /></button>
+            {tags.map(tag => (
+              <motion.span key={tag} className="tag" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
+                #{tag}
+                <button aria-label={t("cur.removeTag", { tag })} onClick={() => void writeTags(tags.filter(x => x !== tag))}><Icon name="close" size={10} /></button>
               </motion.span>
             ))}
           </AnimatePresence>
@@ -135,35 +136,35 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
               if ((e.key === "Enter" || e.key === ",") && draft.trim()) { e.preventDefault(); addTag(draft); }
               else if (e.key === "Backspace" && !draft && tags.length) void writeTags(tags.slice(0, -1));
             }}
-            placeholder={tags.length ? "" : "Add a tag…"}
-            aria-label="Add a tag"
+            placeholder={tags.length ? "" : t("cur.addTag")}
+            aria-label={t("cur.addTagLabel")}
           />
         </div>
         {suggestions.length > 0 && (
           <div className="tag-suggest">
-            {suggestions.map(t => <button key={t} onClick={() => addTag(t)}>#{t}</button>)}
+            {suggestions.map(tag => <button key={tag} onClick={() => addTag(tag)}>#{tag}</button>)}
           </div>
         )}
       </section>
 
       <section className="cur-block" aria-label="Margin note">
         <div className="inspector-label">
-          <span><Icon name="pen" size={12} /> Margin</span>
-          <span className="inspector-meta">{noteState === "saving" ? "Saving…" : noteState === "saved" ? "Saved" : note ? "" : "Searchable"}</span>
+          <span><Icon name="pen" size={12} /> {t("cur.margin")}</span>
+          <span className="inspector-meta">{noteState === "saving" ? t("cur.saving") : noteState === "saved" ? t("cur.saved") : note ? "" : t("cur.searchable")}</span>
         </div>
         <textarea
           className="margin-note"
           value={note}
           onChange={e => { setNoteText(e.target.value); setNoteState("idle"); }}
           onBlur={() => void saveNote()}
-          placeholder="Why this matters, who it is from, what to do with it…"
+          placeholder={t("cur.notePlaceholder")}
           rows={note.split("\n").length > 2 ? 5 : 3}
           maxLength={20000}
         />
       </section>
 
       <section className="cur-block" aria-label="Collections">
-        <div className="inspector-label"><span><Icon name="bookmark" size={12} /> Collections</span></div>
+        <div className="inspector-label"><span><Icon name="bookmark" size={12} /> {t("cur.collections")}</span></div>
         <div className="col-pills">
           {shelves.map(c => (
             <button key={c.id} className={`col-pill ${member.includes(c.id) ? "on" : ""}`} aria-pressed={member.includes(c.id)} onClick={() => void toggleCollection(c)}>
@@ -171,9 +172,9 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
             </button>
           ))}
           {newCollection === null ? (
-            <button className="col-pill new" onClick={() => setNewCollection("")}><Icon name="plus" size={11} /> New collection</button>
+            <button className="col-pill new" onClick={() => setNewCollection("")}><Icon name="plus" size={11} /> {t("cur.newCollection")}</button>
           ) : (
-            <input className="col-new" autoFocus value={newCollection} placeholder="Name it…" aria-label="New collection name"
+            <input className="col-new" autoFocus value={newCollection} placeholder={t("cur.nameIt")} aria-label={t("cur.newCollectionLabel")}
               onChange={e => setNewCollection(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") void makeCollection(); if (e.key === "Escape") setNewCollection(null); }}
               onBlur={() => void makeCollection()} />
@@ -182,11 +183,11 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
       </section>
 
       <section className="cur-block" aria-label="Related">
-        <div className="inspector-label"><span><Icon name="link" size={12} /> Related</span></div>
+        <div className="inspector-label"><span><Icon name="link" size={12} /> {t("cur.related")}</span></div>
         {related === null ? (
           <div className="skeleton-stack"><div className="skeleton" style={{ width: "80%" }} /><div className="skeleton" style={{ width: "64%" }} /></div>
         ) : related.length === 0 ? (
-          <p className="cur-empty">Nothing closely related yet.</p>
+          <p className="cur-empty">{t("cur.noRelated")}</p>
         ) : (
           <ul className="related-list">
             {related.map(h => (

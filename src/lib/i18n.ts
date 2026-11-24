@@ -101,6 +101,21 @@ const en = {
   "welcome.back": "Back",
   "welcome.continue": "Continue",
   "welcome.start": "Start reading",
+  "cur.tags": "Tags",
+  "cur.addTag": "Add a tag…",
+  "cur.addTagLabel": "Add a tag",
+  "cur.removeTag": "Remove tag {tag}",
+  "cur.margin": "Margin",
+  "cur.saving": "Saving…",
+  "cur.saved": "Saved",
+  "cur.searchable": "Searchable",
+  "cur.notePlaceholder": "Why this matters, who it is from, what to do with it…",
+  "cur.collections": "Collections",
+  "cur.newCollection": "New collection",
+  "cur.nameIt": "Name it…",
+  "cur.newCollectionLabel": "New collection name",
+  "cur.related": "Related",
+  "cur.noRelated": "Nothing closely related yet.",
 } as const;
 
 export type MessageKey = keyof typeof en;
