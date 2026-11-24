@@ -50,6 +50,22 @@ const en = {
   "places.empty": "No photograph in this view kept a location.",
   "places.emptyHint": "Locations come from camera GPS, when a shelf's privacy rules keep it.",
   "places.note": "Drawn offline from your photos' coordinates: no map tiles, nothing requested from the network.",
+  "collections.eyebrow": "Gathered by you",
+  "collections.title": "Collections",
+  "collections.lede": "Files you put together by hand, or a saved question that keeps itself up to date. Files stay where they are.",
+  "collections.new": "New collection",
+  "collections.namePlaceholder": "Name, e.g. Taxes 2024",
+  "collections.queryPlaceholder": "Optional: keep it filled with a search, e.g. receipt year:2024 kind:image",
+  "collections.smartHint": "A smart collection: always shows what the search finds.",
+  "collections.manualHint": "A manual collection: add files from the inspector.",
+  "collections.cancel": "Cancel",
+  "collections.create": "Create",
+  "collections.empty": "No collections yet.",
+  "collections.emptyHint": "Start one here, or from any file's inspector under “Collections”.",
+  "collections.rename": "Rename",
+  "collections.delete": "Delete collection",
+  "collections.smartEmpty": "Nothing matches this search right now.",
+  "collections.manualEmpty": "Empty. Open any file and add it from the inspector.",
 } as const;
 
 export type MessageKey = keyof typeof en;

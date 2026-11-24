@@ -17,6 +17,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import type { Card, Kind } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/collections.css";
+import { t } from "../lib/i18n";
 
 type Member = { id: number; title: string; path: string; kind: Kind; ext: string; shelf_id: number; when: number | null };
 
@@ -82,12 +83,12 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
     <div className="view collections-view">
       <header className="page-head">
         <div>
-          <p className="eyebrow">Gathered by you</p>
-          <h1>Collections</h1>
-          <p className="lede">Files you put together by hand, or a saved question that keeps itself up to date. Files stay where they are.</p>
+          <p className="eyebrow">{t("collections.eyebrow")}</p>
+          <h1>{t("collections.title")}</h1>
+          <p className="lede">{t("collections.lede")}</p>
         </div>
         <div className="page-actions">
-          <button className="btn primary" onClick={() => setDraft({ name: "", query: "" })}><Icon name="plus" size={15} /> New collection</button>
+          <button className="btn primary" onClick={() => setDraft({ name: "", query: "" })}><Icon name="plus" size={15} /> {t("collections.new")}</button>
         </div>
       </header>
 
@@ -95,17 +96,17 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
         {draft && (
           <motion.form className="col-draft glass" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             onSubmit={e => { e.preventDefault(); void create(); }}>
-            <input autoFocus className="col-draft-name" placeholder="Name, e.g. Taxes 2024" value={draft.name}
+            <input autoFocus className="col-draft-name" placeholder={t("collections.namePlaceholder")} value={draft.name}
               onChange={e => setDraft({ ...draft, name: e.target.value })} aria-label="Collection name" />
             <label className="col-draft-query">
               <Icon name="bolt" size={14} />
-              <input placeholder="Optional: keep it filled with a search, e.g. receipt year:2024 kind:image" value={draft.query}
+              <input placeholder={t("collections.queryPlaceholder")} value={draft.query}
                 onChange={e => setDraft({ ...draft, query: e.target.value })} aria-label="Smart collection query" />
             </label>
             <div className="col-draft-actions">
-              <span>{draft.query.trim() ? "A smart collection: always shows what the search finds." : "A manual collection: add files from the inspector."}</span>
-              <button type="button" className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
-              <button type="submit" className="btn primary" disabled={!draft.name.trim()}>Create</button>
+              <span>{draft.query.trim() ? t("collections.smartHint") : t("collections.manualHint")}</span>
+              <button type="button" className="btn ghost" onClick={() => setDraft(null)}>{t("collections.cancel")}</button>
+              <button type="submit" className="btn primary" disabled={!draft.name.trim()}>{t("collections.create")}</button>
             </div>
           </motion.form>
         )}
@@ -116,8 +117,8 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
       ) : items.length === 0 && !draft ? (
         <div className="col-empty glass">
           <Icon name="bookmark" size={24} />
-          <p>No collections yet.</p>
-          <span>Start one here, or from any file's inspector under “Collections”.</span>
+          <p>{t("collections.empty")}</p>
+          <span>{t("collections.emptyHint")}</span>
         </div>
       ) : (
         <motion.div className="col-grid" variants={listStagger} initial="initial" animate="animate">
@@ -154,12 +155,12 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
               )}
               {current.query && <span className="col-smart"><Icon name="bolt" size={12} /> {current.query}</span>}
               <span className="spacer" />
-              <button className="btn sm ghost" onClick={() => setRenaming(current.name)}><Icon name="pen" size={13} /> Rename</button>
+              <button className="btn sm ghost" onClick={() => setRenaming(current.name)}><Icon name="pen" size={13} /> {t("collections.rename")}</button>
               {confirmDelete ? (
                 <button className="btn sm danger" onClick={async () => {
                   try { setItems(await deleteCollection(current.id)); setOpen(null); notify(`Deleted “${current.name}”`, "The files themselves were not touched."); }
                   catch (e) { notify("Could not delete", String(e), "warn"); }
-                }}><Icon name="trash" size={13} /> Delete collection</button>
+                }}><Icon name="trash" size={13} /> {t("collections.delete")}</button>
               ) : (
                 <button className="btn sm ghost" onClick={() => setConfirmDelete(true)}><Icon name="trash" size={13} /></button>
               )}
@@ -167,7 +168,7 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
             {members === null ? (
               <div className="skeleton" style={{ height: 120, borderRadius: 14 }} />
             ) : members.length === 0 ? (
-              <p className="lede">{current.query ? "Nothing matches this search right now." : "Empty. Open any file and add it from the inspector."}</p>
+              <p className="lede">{current.query ? t("collections.smartEmpty") : t("collections.manualEmpty")}</p>
             ) : (
               <motion.ul className="col-members" variants={listStagger} initial="initial" animate="animate">
                 {members.map(m => (
