@@ -8,6 +8,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import type { Card } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/tidy.css";
+import { t } from "../lib/i18n";
 
 export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
   shelfId: number | null;
@@ -33,9 +34,9 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
     <div className="view tidy-view">
       <header className="page-head">
         <div>
-          <p className="eyebrow">Tidy{shelfName ? ` · ${shelfName}` : ""}</p>
-          <h1>Copies and look-alikes</h1>
-          <p className="lede">Files with identical bytes, and photographs that look the same after resizing or re-saving. Nothing is deleted here: open the folder and decide.</p>
+          <p className="eyebrow">{t("tidy.eyebrow")}{shelfName ? ` · ${shelfName}` : ""}</p>
+          <h1>{t("tidy.title")}</h1>
+          <p className="lede">{t("tidy.lede")}</p>
         </div>
       </header>
 
@@ -43,17 +44,17 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
         <div className="tidy-ledger skeleton" style={{ height: 96 }} />
       ) : (
         <div className="tidy-ledger">
-          <div><strong>{identical.length}</strong><span>identical sets</span></div>
-          <div><strong>{bytes(reclaimable)}</strong><span>held by extra copies</span></div>
-          <div><strong>{similar.length}</strong><span>look-alike photo sets</span></div>
+          <div><strong>{identical.length}</strong><span>{t("tidy.identicalSets")}</span></div>
+          <div><strong>{bytes(reclaimable)}</strong><span>{t("tidy.heldByCopies")}</span></div>
+          <div><strong>{similar.length}</strong><span>{t("tidy.lookalikeSets")}</span></div>
         </div>
       )}
 
       {groups && groups.length === 0 && (
         <div className="tidy-empty glass">
           <Icon name="check" size={22} />
-          <p>Nothing doubled up.</p>
-          <span>Scanned files are compared by their bytes and photographs by a perceptual fingerprint.</span>
+          <p>{t("tidy.empty")}</p>
+          <span>{t("tidy.emptyHint")}</span>
         </div>
       )}
 
@@ -63,7 +64,7 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
             <header>
               <span className={`tidy-kind ${g.kind}`}>
                 <Icon name={g.kind === "identical" ? "copies" : "image"} size={13} />
-                {g.kind === "identical" ? "Identical files" : "Look alike"}
+                {g.kind === "identical" ? t("tidy.identical") : t("tidy.lookalike")}
               </span>
               <span className="tidy-count">{g.cards.length} files{g.reclaimable ? ` · ${bytes(g.reclaimable)} in copies` : ""}</span>
             </header>
@@ -72,13 +73,13 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
                 <div key={c.id} className="tidy-member">
                   <button className="tidy-preview" onClick={() => onOpenCard(c.id, c)} aria-label={`Open ${c.title}`}>
                     {c.kind === "image" ? <img src={imageSrc(c.path)} alt="" loading="lazy" /> : <KindIcon kind={c.kind} size={46} />}
-                    {j === 0 && <span className="tidy-badge">{g.kind === "identical" ? "Oldest" : "Largest"}</span>}
+                    {j === 0 && <span className="tidy-badge">{g.kind === "identical" ? t("tidy.oldest") : t("tidy.largest")}</span>}
                   </button>
                   <span className="tidy-title">{c.title}</span>
                   <span className="mono tidy-path" title={c.path}>{homeShort(c.path)}</span>
                   <span className="tidy-facts">{bytes(c.size)} · {relative(c.modified)}</span>
                   <button className="btn sm ghost" onClick={() => revealCard(c.id).catch(() => notify("Could not show that file", c.path, "warn"))}>
-                    <Icon name="folder" size={13} /> Show in folder
+                    <Icon name="folder" size={13} /> {t("tidy.show")}
                   </button>
                 </div>
               ))}

@@ -66,6 +66,19 @@ const en = {
   "collections.delete": "Delete collection",
   "collections.smartEmpty": "Nothing matches this search right now.",
   "collections.manualEmpty": "Empty. Open any file and add it from the inspector.",
+  "tidy.eyebrow": "Tidy",
+  "tidy.title": "Copies and look-alikes",
+  "tidy.lede": "Files with identical bytes, and photographs that look the same after resizing or re-saving. Nothing is deleted here: open the folder and decide.",
+  "tidy.identicalSets": "identical sets",
+  "tidy.heldByCopies": "held by extra copies",
+  "tidy.lookalikeSets": "look-alike photo sets",
+  "tidy.empty": "Nothing doubled up.",
+  "tidy.emptyHint": "Scanned files are compared by their bytes and photographs by a perceptual fingerprint.",
+  "tidy.identical": "Identical files",
+  "tidy.lookalike": "Look alike",
+  "tidy.oldest": "Oldest",
+  "tidy.largest": "Largest",
+  "tidy.show": "Show in folder",
 } as const;
 
 export type MessageKey = keyof typeof en;
