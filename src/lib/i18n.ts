@@ -22,6 +22,23 @@ const en = {
   "storage.here": "On this machine",
   "storage.note": "{passages} passages · {shelves} shelves",
   "skip": "Skip to content",
+  "ask.eyebrow": "Call · ask your library",
+  "ask.title.before": "What would you like to ",
+  "ask.title.em": "remember",
+  "ask.lede": "Answers are sentences quoted from your own files, each with its source. Nothing is invented.",
+  "ask.within": " Asking within {shelf}.",
+  "ask.placeholder": "Ask in your own words…",
+  "ask.label": "Question",
+  "ask.go": "Ask",
+  "ask.reading": "Reading",
+  "ask.try": "Try",
+  "ask.fromFiles": "From your files",
+  "ask.summary": "Summary · {model} on this computer",
+  "ask.notFound": "Not found in your library.",
+  "ask.notFoundHint": "No passage answers that directly. You can still search for the words, or ask differently.",
+  "ask.searchInstead": "Search instead",
+  "ask.sources": "Sources",
+  "ask.source": "Source {n}",
 } as const;
 
 export type MessageKey = keyof typeof en;

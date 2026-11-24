@@ -7,6 +7,7 @@ import { homeShort } from "../lib/format";
 import { listStagger, rowIn } from "../lib/motion";
 import type { Kind } from "../lib/types";
 import "../styles/ask.css";
+import { t } from "../lib/i18n";
 
 const EXAMPLES = isDesktop
   ? ["When is the rent due?", "What did the roof quote come to?", "Which camera did I use in Lisbon?"]
@@ -69,13 +70,13 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
   return (
     <div className="view ask-view">
       <header className="ask-head">
-        <motion.p className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>Call · ask your library</motion.p>
+        <motion.p className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{t("ask.eyebrow")}</motion.p>
         <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-          What would you like to <em>remember</em>?
+          {t("ask.title.before")}<em>{t("ask.title.em")}</em>?
         </motion.h1>
         <motion.p className="lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
-          Answers are sentences quoted from your own files, each with its source. Nothing is invented.
-          {shelfName ? ` Asking within ${shelfName}.` : ""}
+          {t("ask.lede")}
+          {shelfName ? t("ask.within", { shelf: shelfName }) : ""}
         </motion.p>
       </header>
 
@@ -93,18 +94,18 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
           value={question}
           onChange={e => setQuestion(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
-          placeholder="Ask in your own words…"
-          aria-label="Question"
+          placeholder={t("ask.placeholder")}
+          aria-label={t("ask.label")}
         />
         <button className="btn primary ask-go" type="submit" disabled={!question.trim() || asking}>
           {asking ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow-right" size={15} />}
-          <span>{asking ? "Reading" : "Ask"}</span>
+          <span>{asking ? t("ask.reading") : t("ask.go")}</span>
         </button>
       </motion.form>
 
       {!answer && !asking && (
         <div className="ask-examples">
-          <span className="eyebrow">Try</span>
+          <span className="eyebrow">{t("ask.try")}</span>
           {(history.length ? history : EXAMPLES).map(x => (
             <button key={x} className="ask-chip" onClick={() => void submit(x)}>{x}</button>
           ))}
@@ -118,19 +119,19 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
           <motion.section key={answer.question} className="ask-result" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             {found ? (
               <article className="ask-answer glass" aria-live="polite">
-                <p className="eyebrow">From your files</p>
+                <p className="eyebrow">{t("ask.fromFiles")}</p>
                 <ol className="ask-quotes">
                   {answer.sentences.map((s, i) => (
                     <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i }}>
                       <blockquote>“{s.text}”</blockquote>
                       <button className={`cite ${focus === s.source ? "on" : ""}`} onClick={() => setFocus(s.source)}
-                        onMouseEnter={() => setFocus(s.source)} aria-label={`Source ${s.source}`}>{s.source}</button>
+                        onMouseEnter={() => setFocus(s.source)} aria-label={t("ask.source", { n: s.source })}>{s.source}</button>
                     </motion.li>
                   ))}
                 </ol>
                 {answer.generated && (
                   <div className="ask-generated">
-                    <p className="eyebrow">Summary · {answer.model} on this computer</p>
+                    <p className="eyebrow">{t("ask.summary", { model: answer.model ?? "" })}</p>
                     <p>
                       {citations(answer.generated).map((part, i) => typeof part === "number"
                         ? <button key={i} className={`cite inline ${focus === part ? "on" : ""}`} onClick={() => setFocus(part)}>{part}</button>
@@ -141,15 +142,15 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
               </article>
             ) : (
               <article className="ask-answer empty glass">
-                <p className="ask-none">Not found in your library.</p>
-                <p className="lede">No passage answers that directly. You can still search for the words, or ask differently.</p>
-                <button className="btn" onClick={() => onSearch(answer.question)}><Icon name="search" size={14} /> Search instead</button>
+                <p className="ask-none">{t("ask.notFound")}</p>
+                <p className="lede">{t("ask.notFoundHint")}</p>
+                <button className="btn" onClick={() => onSearch(answer.question)}><Icon name="search" size={14} /> {t("ask.searchInstead")}</button>
               </article>
             )}
 
             {answer.sources.length > 0 && (
               <>
-                <p className="eyebrow ask-sources-head">Sources</p>
+                <p className="eyebrow ask-sources-head">{t("ask.sources")}</p>
                 <motion.ol className="ask-sources" variants={listStagger} initial="initial" animate="animate">
                   {answer.sources.map(s => (
                     <motion.li key={s.n} variants={rowIn}>
