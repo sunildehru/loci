@@ -9,6 +9,7 @@ import { aspect, barScale, cluster, fillMonths, fitBounds, gridStep, monthLabel,
 import type { Card } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/timeline-view.css";
+import { t } from "../lib/i18n";
 
 type Tab = "months" | "places";
 
@@ -64,15 +65,15 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
     <div className="view timeline-view">
       <header className="page-head">
         <div>
-          <p className="eyebrow">Your library through time{shelfName ? ` · ${shelfName}` : ""}</p>
-          <h1>Timeline</h1>
-          <p className="lede">Files by the month they were made: photographs by when they were taken, everything else by when it last changed.</p>
+          <p className="eyebrow">{t("timeline.eyebrow")}{shelfName ? ` · ${shelfName}` : ""}</p>
+          <h1>{t("timeline.title")}</h1>
+          <p className="lede">{t("timeline.lede")}</p>
         </div>
         <div className="segmented" role="tablist" aria-label="Timeline view">
-          {(["months", "places"] as Tab[]).map(t => (
-            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-              {tab === t && <motion.span layoutId="seg-pill" className="seg-pill" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}
-              <Icon name={t === "months" ? "calendar" : "pin"} size={14} /><span>{t === "months" ? "Months" : "Places"}</span>
+          {(["months", "places"] as Tab[]).map(id => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              {tab === id && <motion.span layoutId="seg-pill" className="seg-pill" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}
+              <Icon name={id === "months" ? "calendar" : "pin"} size={14} /><span>{t(id === "months" ? "timeline.months" : "timeline.places")}</span>
             </button>
           ))}
         </div>
@@ -83,7 +84,7 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
           {buckets === null ? (
             <div className="river skeleton" style={{ height: 180 }} />
           ) : months.length === 0 ? (
-            <p className="lede">Nothing dated yet. Add a shelf and its files will line up here.</p>
+            <p className="lede">{t("timeline.empty")}</p>
           ) : (
             <div className="river-wrap">
               <div className="river" role="listbox" aria-label="Months" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(14px, 46px))` }}>
@@ -112,7 +113,7 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
               <div className="river-years" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(14px, 46px))` }}>
                 {years.map(y => <span key={y.year} style={{ gridColumn: `${y.from + 1} / span ${y.count}` }}>{y.year}</span>)}
               </div>
-              <div className="river-legend"><span className="swatch files" /> files <span className="swatch photos" /> photographs</div>
+              <div className="river-legend"><span className="swatch files" /> {t("timeline.files")} <span className="swatch photos" /> {t("timeline.photos")}</div>
             </div>
           )}
 
@@ -170,8 +171,8 @@ function PlacesMap({ places, onOpenCard }: { places: Place[] | null; onOpenCard:
     return (
       <div className="places-empty glass">
         <Icon name="pin" size={22} />
-        <p>No photograph in this view kept a location.</p>
-        <span>Locations come from camera GPS, when a shelf's privacy rules keep it.</span>
+        <p>{t("places.empty")}</p>
+        <span>{t("places.emptyHint")}</span>
       </div>
     );
   }
@@ -224,7 +225,7 @@ function PlacesMap({ places, onOpenCard }: { places: Place[] | null; onOpenCard:
           );
         })()}
       </AnimatePresence>
-      <p className="places-note">Drawn offline from your photos' coordinates: no map tiles, nothing requested from the network.</p>
+      <p className="places-note">{t("places.note")}</p>
     </div>
   );
 }

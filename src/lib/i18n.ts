@@ -39,6 +39,17 @@ const en = {
   "ask.searchInstead": "Search instead",
   "ask.sources": "Sources",
   "ask.source": "Source {n}",
+  "timeline.eyebrow": "Your library through time",
+  "timeline.title": "Timeline",
+  "timeline.lede": "Files by the month they were made: photographs by when they were taken, everything else by when it last changed.",
+  "timeline.months": "Months",
+  "timeline.places": "Places",
+  "timeline.empty": "Nothing dated yet. Add a shelf and its files will line up here.",
+  "timeline.files": "files",
+  "timeline.photos": "photographs",
+  "places.empty": "No photograph in this view kept a location.",
+  "places.emptyHint": "Locations come from camera GPS, when a shelf's privacy rules keep it.",
+  "places.note": "Drawn offline from your photos' coordinates: no map tiles, nothing requested from the network.",
 } as const;
 
 export type MessageKey = keyof typeof en;
