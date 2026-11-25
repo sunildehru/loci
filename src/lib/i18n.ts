@@ -116,6 +116,21 @@ const en = {
   "cur.newCollectionLabel": "New collection name",
   "cur.related": "Related",
   "cur.noRelated": "Nothing closely related yet.",
+  "otd.title": "On this day",
+  "otd.note": "{date}, in earlier years",
+  "otd.yearAgo": "a year ago",
+  "otd.yearsAgo": "{n} years ago",
+  "theme.system": "Theme: follows your system",
+  "theme.night": "Theme: night reading room",
+  "theme.light": "Theme: daylight",
+  "theme.change": "click to change",
+  "search.syntax": "Search syntax",
+  "search.syntaxFoot": "Plain words must all appear; if none match together, files with any of them are shown. Filters combine.",
+  "search.showing": "Showing",
+  "search.remove": "Remove {label}",
+  "search.didYouMean": "Did you mean",
+  "search.relaxed": "No file holds every word, so files with any of them are shown.",
+  "search.foundBy": "Found by {channel}",
 } as const;
 
 export type MessageKey = keyof typeof en;

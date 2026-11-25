@@ -4,13 +4,14 @@ import { isDesktop, platform, win } from "../lib/bridge";
 import { Icon } from "./Icons";
 import { Kbd } from "./Bits";
 import "../styles/room.css";
+import { t } from "../lib/i18n";
 
 import type { ThemePref } from "../lib/theme";
 
-const THEME_LABEL: Record<ThemePref, string> = {
-  system: "Theme: follows your system",
-  night: "Theme: night reading room",
-  light: "Theme: daylight",
+const THEME_LABEL: Record<ThemePref, () => string> = {
+  system: () => t("theme.system"),
+  night: () => t("theme.night"),
+  light: () => t("theme.light"),
 };
 
 export function TitleBar({ crumb, indexing, onPalette, themePref, theme, onTheme }: {
@@ -46,7 +47,7 @@ export function TitleBar({ crumb, indexing, onPalette, themePref, theme, onTheme
         </div>
         <div className="titlebar-right">
           {indexing && <motion.span className="index-pill" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}><span className="dot pulse" /> Reading shelf</motion.span>}
-          <button className="tb-icon" onClick={onTheme} title={`${THEME_LABEL[themePref]} (click to change)`} aria-label={THEME_LABEL[themePref]}>
+          <button className="tb-icon" onClick={onTheme} title={`${THEME_LABEL[themePref]()} (${t("theme.change")})`} aria-label={THEME_LABEL[themePref]()}>
             <Icon name={theme === "night" ? "moon" : "sun"} size={15} />
             {themePref === "system" && <span className="tb-auto" aria-hidden="true">A</span>}
           </button>

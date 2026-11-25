@@ -5,6 +5,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import type { Card } from "../lib/types";
 import { KindIcon } from "./KindIcon";
 import "../styles/on-this-day.css";
+import { t } from "../lib/i18n";
 
 const year = (c: Card) => {
   try { return new Date(((JSON.parse(c.meta || "{}").taken_at as number | undefined) ?? c.modified) * 1000).getFullYear(); }
@@ -23,17 +24,17 @@ export function OnThisDay({ revision, onOpenCard }: { revision: unknown; onOpenC
   const today = new Date().toLocaleDateString(undefined, { month: "long", day: "numeric" });
   const thisYear = new Date().getFullYear();
   return (
-    <section className="otd-section" aria-label="On this day">
+    <section className="otd-section" aria-label={t("otd.title")}>
       <div className="story-label">
-        <span>On this day</span>
-        <span className="story-label-note">{today}, in earlier years</span>
+        <span>{t("otd.title")}</span>
+        <span className="story-label-note">{t("otd.note", { date: today })}</span>
       </div>
       <motion.div className="otd" variants={listStagger} initial="initial" animate="animate">
         {cards.map(c => {
           const y = year(c);
           return (
             <motion.button key={c.id} className="otd-card" variants={rowIn} onClick={() => onOpenCard(c)}>
-              <span className="otd-year">{y}<small>{thisYear - y === 1 ? "a year ago" : `${thisYear - y} years ago`}</small></span>
+              <span className="otd-year">{y}<small>{thisYear - y === 1 ? t("otd.yearAgo") : t("otd.yearsAgo", { n: thisYear - y })}</small></span>
               <KindIcon kind={c.kind} path={c.path} size={c.kind === "image" ? 120 : 40} thumb />
               <span className="otd-title">{c.title}</span>
               {c.kind !== "image" && c.excerpt && <span className="otd-excerpt">{c.excerpt}</span>}

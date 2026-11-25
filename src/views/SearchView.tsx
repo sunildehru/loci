@@ -11,6 +11,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats, type Shelf } from "../lib/types";
 import type { SearchResult } from "../lib/bridge";
 import "../styles/search-understanding.css";
+import { t } from "../lib/i18n";
 import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
 
 const SYNTAX: [string, string][] = [
@@ -113,7 +114,7 @@ export function SearchView({
           </button>
         )}
         <button className={`syntax-toggle ${showSyntax ? "on" : ""}`} onClick={() => setShowSyntax(v => !v)}
-          aria-expanded={showSyntax} aria-controls="search-syntax" title="Search syntax">
+          aria-expanded={showSyntax} aria-controls="search-syntax" title={t("search.syntax")}>
           <Icon name="info" size={15} />
         </button>
         <span className="search-hint">{platform() === "mac" ? "⌘K" : "Ctrl+K"} for commands</span>
@@ -129,24 +130,24 @@ export function SearchView({
                 </button>
               ))}
             </div>
-            <p className="syntax-foot">Plain words must all appear; if none match together, files with any of them are shown. Filters combine.</p>
+            <p className="syntax-foot">{t("search.syntaxFoot")}</p>
           </motion.div>
         )}
       </AnimatePresence>
 
       {(chips.length > 0 || result?.suggestion || result?.relaxed) && (
         <div className="understood" aria-live="polite">
-          {chips.length > 0 && <span className="understood-label">Showing</span>}
+          {chips.length > 0 && <span className="understood-label">{t("search.showing")}</span>}
           {chips.map(c => (
             <span key={c.key} className={`qchip qchip-${c.tone}`}>
               {c.label}
-              <button aria-label={`Remove ${c.label}`} onClick={() => onQuery(removeChip(query, c))}><Icon name="close" size={11} /></button>
+              <button aria-label={t("search.remove", { label: c.label })} onClick={() => onQuery(removeChip(query, c))}><Icon name="close" size={11} /></button>
             </span>
           ))}
           {result?.suggestion && (
-            <span className="did-you-mean">Did you mean <button onClick={() => onQuery(result.suggestion!)}>{result.suggestion}</button>?</span>
+            <span className="did-you-mean">{t("search.didYouMean")} <button onClick={() => onQuery(result.suggestion!)}>{result.suggestion}</button>?</span>
           )}
-          {result?.relaxed && <span className="relaxed-note">No file holds every word, so files with any of them are shown.</span>}
+          {result?.relaxed && <span className="relaxed-note">{t("search.relaxed")}</span>}
         </div>
       )}
 
@@ -309,7 +310,7 @@ function ResultRow({
         <span className="result-top">
           <span className="result-title">{hit.title}</span>
           {(hit.channels ?? []).filter(c => CHANNEL_LABEL[c]).map(c => (
-            <span key={c} className={`result-tag channel ch-${c}${c === "visual" ? " visual" : ""}`} title={`Found by ${CHANNEL_LABEL[c].toLowerCase()}`}>
+            <span key={c} className={`result-tag channel ch-${c}${c === "visual" ? " visual" : ""}`} title={t("search.foundBy", { channel: CHANNEL_LABEL[c].toLowerCase() })}>
               <Icon name={c === "visual" ? "image" : c === "semantic" ? "sparkle" : "sort"} size={10} /> {CHANNEL_LABEL[c]}
             </span>
           ))}
