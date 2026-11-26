@@ -15,6 +15,7 @@ import { rowIn } from "../lib/motion";
 import type { Notify } from "../state/useToasts";
 import { Icon } from "./Icons";
 import "../styles/settings-panels.css";
+import { t } from "../lib/i18n";
 
 /** Optional local model that writes a short summary under Ask's quotes. */
 export function LocalModelPanel({ notify }: { notify: Notify }) {
@@ -32,22 +33,18 @@ export function LocalModelPanel({ notify }: { notify: Notify }) {
   return (
     <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
       <div className="panel-head">
-        <h2>Ask, with a local model</h2>
-        <span className={`badge ${s.llm_enabled ? "" : "muted"}`}><Icon name="ask" size={12} /> {s.llm_enabled ? "Summaries on" : "Quotes only"}</span>
+        <h2>{t("llm.title")}</h2>
+        <span className={`badge ${s.llm_enabled ? "" : "muted"}`}><Icon name="ask" size={12} /> {s.llm_enabled ? t("llm.on") : t("llm.off")}</span>
       </div>
-      <p className="panel-copy">
-        Ask always answers with sentences quoted from your files. If you run a model on this computer
-        (Ollama or compatible), it can also write a short summary from those same quoted passages, with
-        citations. Only this computer’s address is accepted, so passages never leave the machine.
-      </p>
+      <p className="panel-copy">{t("llm.copy")}</p>
       <label className="rule-toggle">
-        <span className="rule-text"><span>Summarise answers with a local model</span><small>Off by default. Needs the model running.</small></span>
+        <span className="rule-text"><span>{t("llm.toggle")}</span><small>{t("llm.toggleHint")}</small></span>
         <input type="checkbox" role="switch" checked={s.llm_enabled} onChange={e => void save("llm.enabled", String(e.target.checked))} />
         <span className="switch" aria-hidden="true"><span /></span>
       </label>
       <div className="llm-fields">
-        <label>Endpoint<input className="mono" value={endpoint} onChange={e => setEndpoint(e.target.value)} onBlur={() => endpoint !== s.llm_endpoint && void save("llm.endpoint", endpoint)} spellCheck={false} /></label>
-        <label>Model<input className="mono" value={model} onChange={e => setModel(e.target.value)} onBlur={() => model !== s.llm_model && void save("llm.model", model)} spellCheck={false} /></label>
+        <label>{t("llm.endpoint")}<input className="mono" value={endpoint} onChange={e => setEndpoint(e.target.value)} onBlur={() => endpoint !== s.llm_endpoint && void save("llm.endpoint", endpoint)} spellCheck={false} /></label>
+        <label>{t("llm.model")}<input className="mono" value={model} onChange={e => setModel(e.target.value)} onBlur={() => model !== s.llm_model && void save("llm.model", model)} spellCheck={false} /></label>
       </div>
     </motion.section>
   );
@@ -81,27 +78,24 @@ export function LibraryDataPanel({ notify }: { notify: Notify }) {
   return (
     <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
       <div className="panel-head">
-        <h2>Your library’s data</h2>
-        <span className="panel-note">One file: library.db</span>
+        <h2>{t("data.title")}</h2>
+        <span className="panel-note">{t("data.note")}</span>
       </div>
       <div className="data-actions">
-        <button className="btn" onClick={() => void backup()}><Icon name="download" size={14} /> Back up…</button>
-        <button className="btn" onClick={() => void restore()}><Icon name="upload" size={14} /> Restore a backup…</button>
+        <button className="btn" onClick={() => void backup()}><Icon name="download" size={14} /> {t("data.backup")}</button>
+        <button className="btn" onClick={() => void restore()}><Icon name="upload" size={14} /> {t("data.restore")}</button>
         <button className="btn ghost" onClick={() => void openLogs().catch(e => notify("Could not open logs", String(e), "warn"))} disabled={!isDesktop}>
-          <Icon name="folder" size={14} /> Open logs
+          <Icon name="folder" size={14} /> {t("data.logs")}
         </button>
       </div>
-      <p className="panel-copy">
-        A backup is a consistent copy of the index, tags, notes and collections. Restoring swaps it in at the next
-        launch and keeps the replaced library next to it. Your original files are never part of either.
-      </p>
+      <p className="panel-copy">{t("data.copy")}</p>
       {diag && (
         <div className="diag">
           <pre className="mono">{report}</pre>
           <button className="btn sm ghost" onClick={async () => {
             try { await navigator.clipboard.writeText(report); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { /* no clipboard */ }
-          }}><Icon name={copied ? "check" : "copy"} size={13} /> {copied ? "Copied" : "Copy report"}</button>
-          <span className="diag-note">Versions, counts and engines only: no paths, file names or searches.</span>
+          }}><Icon name={copied ? "check" : "copy"} size={13} /> {copied ? t("data.copied") : t("data.copyReport")}</button>
+          <span className="diag-note">{t("data.diagNote")}</span>
         </div>
       )}
     </motion.section>

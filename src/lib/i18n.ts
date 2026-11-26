@@ -150,6 +150,23 @@ const en = {
   "rules.saved": "Saved",
   "rules.saving": "Saving…",
   "rules.save": "Save rules",
+  "llm.title": "Ask, with a local model",
+  "llm.on": "Summaries on",
+  "llm.off": "Quotes only",
+  "llm.copy": "Ask always answers with sentences quoted from your files. If you run a model on this computer (Ollama or compatible), it can also write a short summary from those same quoted passages, with citations. Only this computer’s address is accepted, so passages never leave the machine.",
+  "llm.toggle": "Summarise answers with a local model",
+  "llm.toggleHint": "Off by default. Needs the model running.",
+  "llm.endpoint": "Endpoint",
+  "llm.model": "Model",
+  "data.title": "Your library’s data",
+  "data.note": "One file: library.db",
+  "data.backup": "Back up…",
+  "data.restore": "Restore a backup…",
+  "data.logs": "Open logs",
+  "data.copy": "A backup is a consistent copy of the index, tags, notes and collections. Restoring swaps it in at the next launch and keeps the replaced library next to it. Your original files are never part of either.",
+  "data.copied": "Copied",
+  "data.copyReport": "Copy report",
+  "data.diagNote": "Versions, counts and engines only: no paths, file names or searches.",
 } as const;
 
 export type MessageKey = keyof typeof en;
