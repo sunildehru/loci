@@ -20,6 +20,7 @@ import {
 } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
 import { rowIn } from "../lib/motion";
+import { t } from "../lib/i18n";
 import {
   ENGINE_LABEL,
   type DownloadProgress,
@@ -53,12 +54,12 @@ export function SettingsView({
     <div className="view settings">
       <header className="page-head">
         <div>
-          <div className="eyebrow">Preferences</div>
-          <h1>Settings</h1>
-          <p className="lede">Private by architecture. No account, no sync, no telemetry.</p>
+          <div className="eyebrow">{t("settings.eyebrow")}</div>
+          <h1>{t("nav.settings")}</h1>
+          <p className="lede">{t("settings.lede")}</p>
         </div>
         <button className="btn primary" onClick={onAddShelf}>
-          <Icon name="plus" size={15} /> Add a shelf
+          <Icon name="plus" size={15} /> {t("shelves.add")}
         </button>
       </header>
 
@@ -66,8 +67,8 @@ export function SettingsView({
 
       <motion.section className="panel" initial="initial" animate="animate" variants={{ animate: { transition: { staggerChildren: 0.05 } } }}>
         <motion.div variants={rowIn} className="panel-head">
-          <h2>Shelves</h2>
-          <span className="panel-note">{shelves.length} folders in the library</span>
+          <h2>{t("shelves.title")}</h2>
+          <span className="panel-note">{t("settings.folders", { n: shelves.length })}</span>
         </motion.div>
         <div className="settings-shelves">
           {shelves.map((s) => (
@@ -78,16 +79,16 @@ export function SettingsView({
                 <span className="settings-shelf-name">{s.name}</span>
                 <span className="settings-shelf-path mono">{homeShort(s.path)}</span>
               </div>
-              <span className="settings-shelf-count">{s.cards} files</span>
-              <span className="settings-shelf-when">{s.indexed_at ? relative(s.indexed_at) : "never"}</span>
+              <span className="settings-shelf-count">{t("settings.files", { n: s.cards })}</span>
+              <span className="settings-shelf-when">{s.indexed_at ? relative(s.indexed_at) : t("settings.never")}</span>
               <button className="btn ghost sm" onClick={() => onIndexShelf(s.id)} disabled={indexingShelf !== null || externalBusy}>
-                <Icon name="refresh" size={13} /> {indexingShelf === s.id ? "Reading…" : "Index"}
+                <Icon name="refresh" size={13} /> {indexingShelf === s.id ? t("settings.reading") : t("settings.index")}
               </button>
               <button className={`btn ghost sm ${rulesFor === s.id ? "on" : ""}`} aria-expanded={rulesFor === s.id}
-                onClick={() => setRulesFor(rulesFor === s.id ? null : s.id)} title="Watching, exclusions and photo privacy">
-                <Icon name="settings" size={13} /> Rules
+                onClick={() => setRulesFor(rulesFor === s.id ? null : s.id)} title={t("settings.rulesHint")}>
+                <Icon name="settings" size={13} /> {t("settings.rules")}
               </button>
-              <button className="icon-btn danger" onClick={() => onRemoveShelf(s.id)} disabled={indexingShelf !== null || externalBusy} title={`Remove ${s.name} from the index`}>
+              <button className="icon-btn danger" onClick={() => onRemoveShelf(s.id)} disabled={indexingShelf !== null || externalBusy} title={t("settings.removeShelf", { name: s.name })}>
                 <Icon name="trash" size={14} />
               </button>
             </motion.div>
@@ -97,7 +98,7 @@ export function SettingsView({
             </Fragment>
           ))}
           {shelves.length === 0 && (
-            <p className="settings-empty">No shelves yet. Add a folder to start building your library.</p>
+            <p className="settings-empty">{t("settings.noShelves")}</p>
           )}
         </div>
       </motion.section>
@@ -105,48 +106,48 @@ export function SettingsView({
       <div className="settings-grid">
         <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
           <div className="panel-head">
-            <h2>Privacy</h2>
-            <span className="badge"><Icon name="shield" size={12} /> Local only</span>
+            <h2>{t("settings.privacy")}</h2>
+            <span className="badge"><Icon name="shield" size={12} /> {t("settings.localOnly")}</span>
           </div>
           <dl className="kv">
-            <dt>Index location</dt>
-            <dd>App data folder → library.db (SQLite, WAL mode)</dd>
-            <dt>Original files</dt>
-            <dd>Read-only. Never written to or moved.</dd>
-            <dt>Network</dt>
-            <dd>Only when you ask for a model download. An optional local model for Ask is reached on this computer only. No telemetry.</dd>
-            <dt>Deleting</dt>
-            <dd>Removed shelves and forgotten files are overwritten in the database, not just unlinked.</dd>
-            <dt>Photos</dt>
-            <dd>Each shelf decides whether locations and camera details are kept (Rules).</dd>
-            <dt>Search</dt>
-            <dd>Words (SQLite FTS5), meaning and look (optional local models), fused by rank.</dd>
+            <dt>{t("privacy.indexLocation")}</dt>
+            <dd>{t("privacy.indexLocationBody")}</dd>
+            <dt>{t("privacy.originals")}</dt>
+            <dd>{t("privacy.originalsBody")}</dd>
+            <dt>{t("privacy.network")}</dt>
+            <dd>{t("privacy.networkBody")}</dd>
+            <dt>{t("privacy.deleting")}</dt>
+            <dd>{t("privacy.deletingBody")}</dd>
+            <dt>{t("privacy.photos")}</dt>
+            <dd>{t("privacy.photosBody")}</dd>
+            <dt>{t("privacy.search")}</dt>
+            <dd>{t("privacy.searchBody")}</dd>
           </dl>
         </motion.section>
 
         <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
           <div className="panel-head">
-            <h2>Reading</h2>
+            <h2>{t("reading.title")}</h2>
             <span className={`badge ${stats?.ocr ? "" : "muted"}`}>
               <Icon name={stats?.ocr ? "eye" : "info"} size={12} />
-              {stats?.ocr_engine ? ENGINE_LABEL[stats.ocr_engine] ?? stats.ocr_engine : "No OCR"}
+              {stats?.ocr_engine ? ENGINE_LABEL[stats.ocr_engine] ?? stats.ocr_engine : t("reading.noOcr")}
             </span>
           </div>
           <dl className="kv">
-            <dt>Documents</dt>
-            <dd>Markdown, text, Word (.docx), RTF, HTML, EPUB, email (.eml), notebooks (.ipynb)</dd>
-            <dt>PDF</dt>
-            <dd>Text layers, and scanned pages through the photo recognizer (up to 40 pages)</dd>
-            <dt>Office</dt>
-            <dd>PowerPoint, Excel (.xlsx, .xls), OpenDocument (.odt, .ods)</dd>
-            <dt>Archives</dt>
-            <dd>ZIP member names and the text of text-like members</dd>
-            <dt>Photos</dt>
-            <dd>Dimensions, EXIF (camera, lens, exposure, date, GPS) and text through the best available recognizer</dd>
-            <dt>Anything else</dt>
-            <dd>Printable text is recovered from unknown binaries; audio and video are listed by name</dd>
-            <dt>Indexed now</dt>
-            <dd>{stats ? `${stats.cards.toLocaleString()} files · ${bytes(stats.bytes)}` : "—"}</dd>
+            <dt>{t("reading.documents")}</dt>
+            <dd>{t("reading.documentsBody")}</dd>
+            <dt>{t("reading.pdf")}</dt>
+            <dd>{t("reading.pdfBody")}</dd>
+            <dt>{t("reading.office")}</dt>
+            <dd>{t("reading.officeBody")}</dd>
+            <dt>{t("reading.archives")}</dt>
+            <dd>{t("reading.archivesBody")}</dd>
+            <dt>{t("reading.photos")}</dt>
+            <dd>{t("reading.photosBody")}</dd>
+            <dt>{t("reading.other")}</dt>
+            <dd>{t("reading.otherBody")}</dd>
+            <dt>{t("reading.indexed")}</dt>
+            <dd>{stats ? t("reading.indexedBody", { files: stats.cards.toLocaleString(), size: bytes(stats.bytes) }) : "—"}</dd>
           </dl>
         </motion.section>
       </div>
@@ -158,15 +159,15 @@ export function SettingsView({
 
       <div className="settings-grid">
         <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
-          <div className="panel-head"><h2>Keyboard</h2></div>
+          <div className="panel-head"><h2>{t("keys.title")}</h2></div>
           <ul className="shortcuts">
-            <li><span>Focus search</span><span><Kbd>{platform() === "mac" ? "⌘F" : "Ctrl+F"}</Kbd></span></li>
-            <li><span>Command palette</span><span><Kbd>{platform() === "mac" ? "⌘K" : "Ctrl+K"}</Kbd></span></li>
-            <li><span>Ask your library</span><span><Kbd>{platform() === "mac" ? "⌘J" : "Ctrl+J"}</Kbd></span></li>
-            <li><span>Quick search from anywhere</span><span><Kbd>{platform() === "mac" ? "⌘⇧Space" : "Ctrl+Shift+Space"}</Kbd></span></li>
-            <li><span>Move through results</span><span><Kbd>↑</Kbd> <Kbd>↓</Kbd></span></li>
-            <li><span>Open the selected file</span><span><Kbd>↵</Kbd></span></li>
-            <li><span>Close panel or clear search</span><span><Kbd>esc</Kbd></span></li>
+            <li><span>{t("keys.focus")}</span><span><Kbd>{platform() === "mac" ? "⌘F" : "Ctrl+F"}</Kbd></span></li>
+            <li><span>{t("keys.palette")}</span><span><Kbd>{platform() === "mac" ? "⌘K" : "Ctrl+K"}</Kbd></span></li>
+            <li><span>{t("keys.ask")}</span><span><Kbd>{platform() === "mac" ? "⌘J" : "Ctrl+J"}</Kbd></span></li>
+            <li><span>{t("keys.quick")}</span><span><Kbd>{platform() === "mac" ? "⌘⇧Space" : "Ctrl+Shift+Space"}</Kbd></span></li>
+            <li><span>{t("keys.move")}</span><span><Kbd>↑</Kbd> <Kbd>↓</Kbd></span></li>
+            <li><span>{t("keys.open")}</span><span><Kbd>↵</Kbd></span></li>
+            <li><span>{t("keys.close")}</span><span><Kbd>esc</Kbd></span></li>
           </ul>
         </motion.section>
 
@@ -175,10 +176,10 @@ export function SettingsView({
           <h2>{BRAND.name}</h2>
           <p>{BRAND.positioning}</p>
           <div className="about-meta">
-            <span>Version {BRAND.version}</span>
+            <span>{t("about.version", { v: BRAND.version })}</span>
             <span>{BRAND.origin}</span>
-            <span>Engine: mnemoteca-core — Rust, SQLite FTS5, ONNX</span>
-            <span>Also a command line and MCP server: <code>mnemoteca</code></span>
+            <span>{t("about.engine")}</span>
+            <span>{t("about.cli")} <code>mnemoteca</code></span>
           </div>
         </motion.section>
       </div>
