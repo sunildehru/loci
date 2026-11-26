@@ -8,10 +8,11 @@ import { Icon, type IconName } from "./Icons";
 import { Kbd } from "./Bits";
 import { KindIcon } from "./KindIcon";
 import type { View } from "./Sidebar";
+import { t } from "../lib/i18n";
 
 type Action = {
   id: string;
-  group: "With this phrase" | "Go to" | "Shelves" | "Files";
+  group: "phrase" | "goto" | "shelves" | "files";
   label: string;
   sub?: string;
   icon?: IconName;
@@ -70,22 +71,22 @@ export function CommandPalette({
 
   const actions = useMemo<Action[]>(() => {
     const base: Action[] = [
-      { id: "go-library", group: "Go to", label: "Library", icon: "library", run: () => onView("library") },
-      { id: "go-search", group: "Go to", label: "Search your library", icon: "search", run: () => onView("search") },
-      { id: "go-ask", group: "Go to", label: "Ask your library", sub: "Answers quoted from your files", icon: "ask", run: () => onView("ask") },
-      { id: "go-timeline", group: "Go to", label: "Timeline", sub: "Months and places", icon: "calendar", run: () => onView("timeline") },
-      { id: "go-collections", group: "Go to", label: "Collections", icon: "bookmark", run: () => onView("collections") },
-      { id: "go-tidy", group: "Go to", label: "Tidy", sub: "Copies and look-alikes", icon: "copies", run: () => onView("tidy") },
-      { id: "go-workflows", group: "Go to", label: "Workflows", sub: "Local routines and saved searches", icon: "layers", run: () => onView("workflows") },
-      { id: "theme", group: "Go to", label: "Switch theme", sub: "System, night, daylight", icon: "moon", run: onTheme },
-      { id: "welcome", group: "Go to", label: "Show the welcome tour", icon: "info", run: onWelcome },
-      { id: "go-settings", group: "Go to", label: "Settings", icon: "settings", run: () => onView("settings") },
-      { id: "add-shelf", group: "Go to", label: "Add a shelf…", icon: "plus", run: onAddShelf },
+      { id: "go-library", group: "goto", label: t("nav.library"), icon: "library", run: () => onView("library") },
+      { id: "go-search", group: "goto", label: t("palette.search"), icon: "search", run: () => onView("search") },
+      { id: "go-ask", group: "goto", label: t("palette.ask"), sub: t("palette.askSub"), icon: "ask", run: () => onView("ask") },
+      { id: "go-timeline", group: "goto", label: t("nav.timeline"), sub: t("palette.timelineSub"), icon: "calendar", run: () => onView("timeline") },
+      { id: "go-collections", group: "goto", label: t("nav.collections"), icon: "bookmark", run: () => onView("collections") },
+      { id: "go-tidy", group: "goto", label: t("nav.tidy"), sub: t("tidy.title"), icon: "copies", run: () => onView("tidy") },
+      { id: "go-workflows", group: "goto", label: t("nav.workflows"), sub: t("palette.workflowsSub"), icon: "layers", run: () => onView("workflows") },
+      { id: "theme", group: "goto", label: t("palette.theme"), sub: t("palette.themeSub"), icon: "moon", run: onTheme },
+      { id: "welcome", group: "goto", label: t("palette.welcome"), icon: "info", run: onWelcome },
+      { id: "go-settings", group: "goto", label: t("nav.settings"), icon: "settings", run: () => onView("settings") },
+      { id: "add-shelf", group: "goto", label: t("palette.addShelf"), icon: "plus", run: onAddShelf },
     ];
     for (const s of shelves) {
       base.push({
         id: `shelf-${s.id}`,
-        group: "Shelves",
+        group: "shelves",
         label: s.name,
         sub: s.path,
         icon: "folder",
@@ -95,7 +96,7 @@ export function CommandPalette({
     for (const c of recent.slice(0, 8)) {
       base.push({
         id: `card-${c.id}`,
-        group: "Files",
+        group: "files",
         label: c.title,
         sub: c.path,
         card: c,
@@ -113,11 +114,11 @@ export function CommandPalette({
     // "tidy" + Enter still runs the command.
     const question = isQuestion(raw);
     const phrase: Action[] = [
-      { id: "do-search", group: "With this phrase", label: `Search for “${raw}”`, icon: "search", run: () => onSearch(raw) },
-      { id: "do-ask", group: "With this phrase", label: `Ask: “${raw}”`, sub: "Quoted answers with sources", icon: "ask", run: () => onAsk(raw) },
+      { id: "do-search", group: "phrase", label: t("palette.searchFor", { q: raw }), icon: "search", run: () => onSearch(raw) },
+      { id: "do-ask", group: "phrase", label: t("palette.askFor", { q: raw }), sub: t("palette.askForSub"), icon: "ask", run: () => onAsk(raw) },
     ];
     const offered = question ? phrase.reverse() : phrase;
-    const named = matches.filter(a => a.group !== "Files" && a.label.toLowerCase().includes(q));
+    const named = matches.filter(a => a.group !== "files" && a.label.toLowerCase().includes(q));
     if (named.length && !question) return [...named, ...offered, ...matches.filter(a => !named.includes(a))];
     return [...offered, ...matches];
   }, [query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme, onWelcome]);
@@ -171,7 +172,7 @@ export function CommandPalette({
             className="palette"
             role="dialog"
             aria-modal="true"
-            aria-label="Command palette"
+            aria-label={t("palette.label")}
             variants={palette}
             initial="initial"
             animate="animate"
@@ -185,8 +186,8 @@ export function CommandPalette({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search commands, shelves and files"
-                placeholder="Search files, shelves, or jump somewhere…"
+                aria-label={t("palette.inputLabel")}
+                placeholder={t("palette.placeholder")}
                 spellCheck={false}
               />
               <Kbd>esc</Kbd>
@@ -195,7 +196,7 @@ export function CommandPalette({
               {actions.length === 0 && (
                 <div className="palette-empty">
                   <Icon name="sparkle" size={18} />
-                  <span>Nothing matches “{query}”</span>
+                  <span>{t("palette.nothing", { q: query })}</span>
                 </div>
               )}
               {actions.map((a, i) => {
@@ -203,7 +204,7 @@ export function CommandPalette({
                 lastGroup = a.group;
                 return (
                   <div key={a.id}>
-                    {header && <div className="palette-group">{header}</div>}
+                    {header && <div className="palette-group">{t(`palette.group.${header}`)}</div>}
                     <button
                       className={`palette-item ${i === index ? "selected" : ""}`}
                       onMouseEnter={() => setIndex(i)}
@@ -228,8 +229,8 @@ export function CommandPalette({
               })}
             </div>
             <div className="palette-foot">
-              <span><Kbd>↑</Kbd><Kbd>↓</Kbd> navigate</span>
-              <span><Kbd>↵</Kbd> open</span>
+              <span><Kbd>↑</Kbd><Kbd>↓</Kbd> {t("palette.navigate")}</span>
+              <span><Kbd>↵</Kbd> {t("palette.open")}</span>
               <span className="palette-brand"><Icon name="sparkle" size={12} /> {BRAND.name}</span>
             </div>
           </motion.div>
