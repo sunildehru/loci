@@ -6,6 +6,7 @@ import { KIND_LABEL, KINDS } from "../lib/types";
 import { useWorkflows, type WorkflowsProps } from "../lib/useWorkflows";
 import { RECIPES, recipeFor } from "../lib/workflows";
 import "../styles/workflows.css";
+import { t } from "../lib/i18n";
 
 export function WorkflowsView(props: WorkflowsProps) {
   const w = useWorkflows(props);
@@ -22,51 +23,51 @@ export function WorkflowsView(props: WorkflowsProps) {
     <div className="view workflows-view">
       <header className="page-head wf-page-head">
         <div>
-          <div className="eyebrow">Your library, in motion</div>
-          <h1>Workflows</h1>
-          <p className="lede">Refresh files, index photos, or find a file in a chosen shelf.</p>
+          <div className="eyebrow">{t("wf.eyebrow")}</div>
+          <h1>{t("nav.workflows")}</h1>
+          <p className="lede">{t("wf.lede")}</p>
         </div>
-        <span className="wf-mode"><Icon name={isDesktop ? "shield" : "eye"} size={14} />{isDesktop ? "On this desktop" : "Sample preview"}</span>
+        <span className="wf-mode"><Icon name={isDesktop ? "shield" : "eye"} size={14} />{isDesktop ? t("wf.desktop") : t("wf.preview")}</span>
       </header>
 
       <div className="wf-environment" role="note">
         <Icon name="info" size={16} />
-        <p>{isDesktop ? "Runs use your local library and installed models. Nothing is scheduled, and no model is downloaded here." : "You’re using a seeded sample library in the browser. Runs update sample data only, not files on your computer. History stays in this browser."}</p>
+        <p>{isDesktop ? t("wf.desktopNote") : t("wf.previewNote")}</p>
       </div>
 
-      <section className="wf-recipes" aria-label="Choose a workflow recipe">
+      <section className="wf-recipes" aria-label={t("wf.recipes")}>
         {RECIPES.map((item, index) => (
           <button key={item.id} className={`wf-recipe ${w.recipe === item.id ? "is-selected" : ""}`} aria-pressed={w.recipe === item.id} disabled={controlsDisabled} onClick={() => w.chooseRecipe(item.id)}>
             <span className="wf-recipe-top"><span className="wf-recipe-icon"><Icon name={item.icon} size={19} /></span><span className="wf-recipe-no">0{index + 1}</span></span>
             <span className="wf-recipe-title">{item.title}</span>
             <span className="wf-recipe-description">{item.description}</span>
-            <span className="wf-recipe-bottom">3 steps <Icon name="arrow-right" size={14} /></span>
+            <span className="wf-recipe-bottom">{t("wf.steps", { n: item.steps.length })} <Icon name="arrow-right" size={14} /></span>
           </button>
         ))}
       </section>
 
       <section className="wf-editor" aria-labelledby="wf-editor-title">
         <div className="wf-editor-head">
-          <div><span className="wf-overline">Recipe workspace</span><h2 id="wf-editor-title">{recipe.title}</h2></div>
-          <span className={`wf-status ${w.runStatus ?? "ready"}`}><span />{w.busy ? "Running" : w.runStatus ? w.runStatus[0].toUpperCase() + w.runStatus.slice(1) : "On demand"}</span>
+          <div><span className="wf-overline">{t("wf.workspace")}</span><h2 id="wf-editor-title">{recipe.title}</h2></div>
+          <span className={`wf-status ${w.runStatus ?? "ready"}`}><span />{w.busy ? t("wf.state.running") : w.runStatus ? t(`wf.state.${w.runStatus}`) : t("wf.onDemand")}</span>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); void w.run(); }}>
           <div className="wf-config">
             <div className="wf-field">
-              <label htmlFor="wf-shelf">Choose a shelf <span>Required</span></label>
+              <label htmlFor="wf-shelf">{t("wf.shelf")} <span>{t("wf.required")}</span></label>
               <select id="wf-shelf" value={w.shelfId ?? ""} onChange={(e) => w.setShelfId(e.target.value === "" ? null : Number(e.target.value))} disabled={controlsDisabled || !props.state} aria-describedby="wf-shelf-help">
-                <option value="">Select a shelf…</option>
+                <option value="">{t("wf.selectShelf")}</option>
                 {props.state?.shelves.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.cards} files</option>)}
               </select>
-              <p id="wf-shelf-help" className="wf-field-help">{shelf ? homeShort(shelf.path) : props.state?.shelves.length === 0 ? "No shelves yet. Add a folder in Settings." : "No shelf is selected automatically."}</p>
+              <p id="wf-shelf-help" className="wf-field-help">{shelf ? homeShort(shelf.path) : props.state?.shelves.length === 0 ? t("wf.noShelves") : t("wf.noAuto")}</p>
             </div>
             {w.recipe === "find" ? <>
-              <div className="wf-field wf-query"><label htmlFor="wf-query">Phrase or filename</label><input id="wf-query" value={w.query} onChange={(e) => w.setQuery(e.target.value)} placeholder="A phrase, a filename, a half-memory…" disabled={controlsDisabled} maxLength={500} /></div>
-              <div className="wf-field wf-kind"><label htmlFor="wf-kind">File type</label><select id="wf-kind" value={w.kind ?? ""} onChange={(e) => w.setKind(e.target.value === "" ? null : e.target.value as typeof w.kind)} disabled={controlsDisabled}><option value="">All types</option>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></div>
-            </> : <div className="wf-scope-note"><Icon name={w.recipe === "photos" ? "layers" : "folder"} size={18} /><div><strong>Only this shelf</strong><p>{w.recipe === "photos" ? "Process unembedded photos in this folder only, using the installed visual model. Nothing is downloaded." : "Read changes in this folder. Your original files are never modified."}</p></div></div>}
+              <div className="wf-field wf-query"><label htmlFor="wf-query">{t("wf.query")}</label><input id="wf-query" value={w.query} onChange={(e) => w.setQuery(e.target.value)} placeholder={t("wf.queryPlaceholder")} disabled={controlsDisabled} maxLength={500} /></div>
+              <div className="wf-field wf-kind"><label htmlFor="wf-kind">{t("wf.kind")}</label><select id="wf-kind" value={w.kind ?? ""} onChange={(e) => w.setKind(e.target.value === "" ? null : e.target.value as typeof w.kind)} disabled={controlsDisabled}><option value="">{t("wf.allKinds")}</option>{KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></div>
+            </> : <div className="wf-scope-note"><Icon name={w.recipe === "photos" ? "layers" : "folder"} size={18} /><div><strong>{t("wf.onlyShelf")}</strong><p>{w.recipe === "photos" ? t("wf.photosScope") : t("wf.refreshScope")}</p></div></div>}
           </div>
           {w.recipe === "photos" && <div className="wf-photo-options">
-            <div className="wf-model-status"><Icon name={w.models?.visual ? "check" : "info"} size={16} /><span>{w.checkingModels ? "Checking installed models…" : w.models?.visual ? `Visual model installed · ready for shelf indexing` : "Visual model not verified or not installed"}</span><button type="button" className="btn ghost sm" onClick={() => void w.checkModels()} disabled={w.busy || w.checkingModels || externallyBusy}>Check again</button><button type="button" className="btn ghost sm" onClick={props.onSettings} disabled={w.busy}>Model settings <Icon name="external" size={12} /></button></div>
+            <div className="wf-model-status"><Icon name={w.models?.visual ? "check" : "info"} size={16} /><span>{w.checkingModels ? t("wf.checkingModels") : w.models?.visual ? t("wf.visualReady") : t("wf.visualMissing")}</span><button type="button" className="btn ghost sm" onClick={() => void w.checkModels()} disabled={w.busy || w.checkingModels || externallyBusy}>{t("wf.checkAgain")}</button><button type="button" className="btn ghost sm" onClick={props.onSettings} disabled={w.busy}>{t("wf.modelSettings")} <Icon name="external" size={12} /></button></div>
             {w.modelError && <p className="wf-error" role="alert">{w.modelError}</p>}
           </div>}
 
