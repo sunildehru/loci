@@ -198,7 +198,7 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
   const [note, setNote] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    try { setStatus(await modelStatus()); } catch (e) { setNote(`Could not check recognition: ${String(e)}`); }
+    try { setStatus(await modelStatus()); } catch (e) { setNote(t("recog.checkFailed", { error: String(e) })); }
   }, []);
 
   useEffect(() => {
@@ -222,7 +222,7 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
     try {
       await downloadModels(kind, setDownload);
       await Promise.all([refresh(), onRefresh()]);
-      setNote(kind === "ocr" ? "Recognizer ready. Index a shelf again to process older photos." : kind === "visual" ? "Visual model ready. Embed your photos next." : "Meaning model ready. Embed your passages next; new files are embedded as they are indexed.");
+      setNote(kind === "ocr" ? t("recog.ocrReady") : kind === "visual" ? t("recog.visualReady") : t("recog.textReady"));
     } catch (e) {
       setNote(String(e));
     } finally {
@@ -239,7 +239,7 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
     try {
       const n = await visualIndex(setEmbed);
       await Promise.all([refresh(), onRefresh()]);
-      setNote(n ? `Added ${n} photo${n === 1 ? "" : "s"} to visual search.` : "No new photos were embedded. Unsupported or unreadable photos may remain.");
+      setNote(n ? t(n === 1 ? "recog.addedPhoto" : "recog.addedPhotos", { n }) : t("recog.noPhotos"));
     } catch (e) {
       setNote(String(e));
     } finally {
@@ -256,7 +256,7 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
     try {
       const n = await textIndex(setEmbed);
       await Promise.all([refresh(), onRefresh()]);
-      setNote(n ? `${n.toLocaleString()} passage${n === 1 ? "" : "s"} can now be found by meaning.` : "Every passage already has a meaning vector.");
+      setNote(n ? t(n === 1 ? "recog.embeddedPassage" : "recog.embeddedPassages", { n: n.toLocaleString() }) : t("recog.allPassages"));
     } catch (e) {
       setNote(String(e));
     } finally {
@@ -270,7 +270,7 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
     try {
       const saved = await setSetting("ocr.tesseract_languages", langs.trim() || "eng");
       setLangs(saved.tesseract_languages);
-      setNote("Tesseract languages saved. Reindex shelves to read older photos with them.");
+      setNote(t("recog.langsSaved"));
     } catch (e) { setNote(String(e)); }
   };
 
@@ -291,8 +291,8 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
       transition={{ duration: 0.4 }}
     >
       <div className="panel-head">
-        <h2>Recognition</h2>
-        <span className="panel-note">Best engine available, on this machine</span>
+        <h2>{t("recog.title")}</h2>
+        <span className="panel-note">{t("recog.note")}</span>
       </div>
 
       <div className="recog-grid">
@@ -300,30 +300,30 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
           <div className="recog-head">
             <span className="recog-icon"><Icon name="eye" size={16} /></span>
             <div>
-              <span className="recog-title">Text in photos</span>
+              <span className="recog-title">{t("recog.ocr")}</span>
               <span className="recog-sub">
                 {ocrReady
-                  ? `Reading with ${ENGINE_LABEL[status?.ocr_engine ?? ""] ?? status?.ocr_engine}`
-                  : status ? "No recognizer yet" : "Checking recognizers…"}
+                  ? t("recog.readingWith", { engine: ENGINE_LABEL[status?.ocr_engine ?? ""] ?? status?.ocr_engine ?? "" })
+                  : status ? t("recog.none") : t("recog.checking")}
               </span>
             </div>
-            <span className={`badge ${ocrReady ? "" : "muted"}`}>{ocrReady ? "Ready" : "Optional"}</span>
+            <span className={`badge ${ocrReady ? "" : "muted"}`}>{ocrReady ? t("recog.ready") : t("recog.optional")}</span>
           </div>
           <p className="recog-body">
             {status?.engines.includes("apple-vision")
-              ? "Apple Vision reads photos with the system engine — nothing to download."
+              ? t("recog.apple")
               : status?.engines.includes("windows-media")
-                ? "Windows OCR reads photos with the system engine. Install more language packs in Windows settings for other scripts."
-                : status?.ocr_engine === "tesseract" ? "System Tesseract is available. Install the optional PaddleOCR model to try it before Tesseract."
-                : "PaddleOCR reads signs, screenshots and phone photos offline using its English recognition model. About 13 MiB, downloaded once."}
+                ? t("recog.windows")
+                : status?.ocr_engine === "tesseract" ? t("recog.tesseract")
+                : t("recog.paddle")}
           </p>
           <div className="recog-actions">
             {offerPaddle ? (
               <button className="btn ghost sm" onClick={() => getModels("ocr")} disabled={busy !== null || unavailable || !status}>
-                <Icon name="download" size={13} /> {busy === "ocr" ? `Downloading… ${pct}%` : "Download OCR models"}
+                <Icon name="download" size={13} /> {busy === "ocr" ? t("recog.downloading", { pct }) : t("recog.getOcr")}
               </button>
             ) : (
-              <span className="recog-foot">{ocrReady ? "Photos are read during indexing." : "Checking local availability."}</span>
+              <span className="recog-foot">{ocrReady ? t("recog.ocrFoot") : t("recog.checkingLocal")}</span>
             )}
           </div>
           {busy === "ocr" && download && (
@@ -337,31 +337,31 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
           <div className="recog-head">
             <span className="recog-icon"><Icon name="image" size={16} /></span>
             <div>
-              <span className="recog-title">Photos by what they show</span>
+              <span className="recog-title">{t("recog.visual")}</span>
               <span className="recog-sub">
                 {visualReady
-                  ? `${embedded.toLocaleString()} of ${images.toLocaleString()} photos embedded`
-                  : "CLIP visual model not downloaded"}
+                  ? t("recog.photosEmbedded", { done: embedded.toLocaleString(), total: images.toLocaleString() })
+                  : t("recog.noVisual")}
               </span>
             </div>
-            <span className={`badge ${visualReady ? "" : "muted"}`}>{visualReady ? "On" : "Optional"}</span>
+            <span className={`badge ${visualReady ? "" : "muted"}`}>{visualReady ? t("recog.on") : t("recog.optional")}</span>
           </div>
           <p className="recog-body">
-            Search for “a paper receipt” even when the filename says IMG_0042. CLIP compares your words with the photo on this device. About 149 MiB, downloaded once.
+            {t("recog.visualBody")}
           </p>
           <div className="recog-actions">
             {!visualReady ? (
               <button className="btn ghost sm" onClick={() => getModels("visual")} disabled={busy !== null || unavailable || !status}>
-                <Icon name="download" size={13} /> {busy === "visual" && !embed ? `Downloading… ${pct}%` : "Download visual model"}
+                <Icon name="download" size={13} /> {busy === "visual" && !embed ? t("recog.downloading", { pct }) : t("recog.getVisual")}
               </button>
             ) : (
               <button className="btn ghost sm" onClick={embedPhotos} disabled={busy !== null || unavailable || embedded >= images}>
-                <Icon name="sparkle" size={13} /> {busy === "visual" && embed ? `Embedding ${embed.done}/${embed.total}` : "Embed photos"}
+                <Icon name="sparkle" size={13} /> {busy === "visual" && embed ? t("recog.embedding", { done: embed.done, total: embed.total }) : t("recog.embedPhotos")}
               </button>
             )}
             {status && (
               <span className="recog-size">
-                {bytes(status.visual_bytes)} {visualReady ? "installed" : "download"}
+                {bytes(status.visual_bytes)} {visualReady ? t("recog.installed") : t("recog.download")}
               </span>
             )}
           </div>
@@ -381,26 +381,26 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
           <div className="recog-head">
             <span className="recog-icon"><Icon name="sparkle" size={16} /></span>
             <div>
-              <span className="recog-title">Passages by meaning</span>
+              <span className="recog-title">{t("recog.text")}</span>
               <span className="recog-sub">
                 {textReady
-                  ? `${(status?.text_vectors ?? 0).toLocaleString()} of ${(status?.chunks ?? 0).toLocaleString()} passages (${textCoverage}%)`
-                  : "Meaning model not downloaded"}
+                  ? t("recog.passagesEmbedded", { done: (status?.text_vectors ?? 0).toLocaleString(), total: (status?.chunks ?? 0).toLocaleString(), pct: textCoverage })
+                  : t("recog.noText")}
               </span>
             </div>
-            <span className={`badge ${textReady ? "" : "muted"}`}>{textReady ? "On" : "Optional"}</span>
+            <span className={`badge ${textReady ? "" : "muted"}`}>{textReady ? t("recog.on") : t("recog.optional")}</span>
           </div>
           <p className="recog-body">
-            Find “what did my laptop cost” in an invoice that never says laptop. bge-small turns passages into meaning vectors on this device. About {status ? bytes(status.text_bytes) : "34 MB"}, downloaded once.
+            {t("recog.textBody", { size: status ? bytes(status.text_bytes) : "34 MB" })}
           </p>
           <div className="recog-actions">
             {!textReady ? (
               <button className="btn ghost sm" onClick={() => getModels("text")} disabled={busy !== null || unavailable || !status}>
-                <Icon name="download" size={13} /> {busy === "text" && !embed ? `Downloading… ${pct}%` : "Download meaning model"}
+                <Icon name="download" size={13} /> {busy === "text" && !embed ? t("recog.downloading", { pct }) : t("recog.getText")}
               </button>
             ) : (
               <button className="btn ghost sm" onClick={embedPassages} disabled={busy !== null || unavailable || (status?.text_vectors ?? 0) >= (status?.chunks ?? 0)}>
-                <Icon name="sparkle" size={13} /> {busy === "text" && embed ? `Embedding ${embed.done.toLocaleString()}/${embed.total.toLocaleString()}` : "Embed passages"}
+                <Icon name="sparkle" size={13} /> {busy === "text" && embed ? t("recog.embedding", { done: embed.done.toLocaleString(), total: embed.total.toLocaleString() }) : t("recog.embedPassages")}
               </button>
             )}
           </div>
@@ -413,10 +413,10 @@ function RecognitionPanel({ stats, active, unavailable, onBusyChange, onRefresh 
       </div>
 
       <div className="recog-langs">
-        <label htmlFor="tess-langs">Tesseract languages</label>
+        <label htmlFor="tess-langs">{t("recog.langs")}</label>
         <input id="tess-langs" className="mono" value={langs ?? ""} placeholder="eng" spellCheck={false}
           onChange={e => setLangs(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void saveLangs(); }} onBlur={() => void saveLangs()} />
-        <span>Codes joined with +, e.g. <code>eng+por+deu</code>. Each needs its language data installed. Used when the system engine and PaddleOCR find nothing.</span>
+        <span>{t("recog.langsLead")} <code>eng+por+deu</code>. {t("recog.langsBody")}</span>
       </div>
       {note && <p className="recog-note" role="status">{note}</p>}
     </motion.section>
