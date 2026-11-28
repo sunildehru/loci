@@ -1,3 +1,5 @@
+import { locale } from "./i18n";
+
 export function bytes(n: number): string {
   if (!n) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -17,7 +19,7 @@ export function relative(ts: number | null | undefined): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
-  return new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(ts * 1000).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
 export function compact(n: number): string {

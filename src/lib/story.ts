@@ -1,8 +1,9 @@
+import { locale } from "./i18n";
 import { parseMeta, type Card } from "./types";
 
 /** Camera timestamps encode a wall-clock date, not a viewer-local instant. */
-export function cameraDate(timestamp: number, locale?: string): string {
-  return new Date(timestamp * 1000).toLocaleDateString(locale, {
+export function cameraDate(timestamp: number, lang: string = locale()): string {
+  return new Date(timestamp * 1000).toLocaleDateString(lang, {
     month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
   });
 }

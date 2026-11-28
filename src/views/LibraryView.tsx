@@ -18,7 +18,7 @@ import {
   type LibraryState,
   type Shelf,
 } from "../lib/types";
-import { t } from "../lib/i18n";
+import { locale, t } from "../lib/i18n";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -29,8 +29,8 @@ const dayLabel = (ts: number): string => {
   const diff = Math.round((startOf(today) - startOf(d)) / 86400000);
   if (diff <= 0) return t("lib.today");
   if (diff === 1) return t("lib.yesterday");
-  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  if (diff < 7) return d.toLocaleDateString(locale(), { weekday: "long" });
+  return d.toLocaleDateString(locale(), { month: "long", day: "numeric" });
 };
 
 const initials = (title: string): string =>
@@ -42,7 +42,7 @@ const initials = (title: string): string =>
     .join("");
 
 const clock = (ts: number): string =>
-  new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  new Date(ts * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export function LibraryView({
   state,
@@ -98,7 +98,7 @@ export function LibraryView({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            {now.toLocaleDateString(undefined, {
+            {now.toLocaleDateString(locale(), {
               weekday: "long",
               month: "long",
               day: "numeric",

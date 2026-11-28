@@ -3,12 +3,13 @@
 import type { Query } from "./generated/Query";
 import { bytes } from "./format";
 import { KIND_LABEL, type Kind } from "./types";
+import { locale } from "./i18n";
 
 export type Chip = { key: string; label: string; tone: "filter" | "phrase" | "exclude"; remove: RegExp };
 
 const month = (t: number, end = false) => {
   const d = new Date((end ? t - 1 : t) * 1000);
-  return d.toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString(locale(), { month: "short", year: "numeric", timeZone: "UTC" });
 };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const field = (names: string, value = "\\S+") => new RegExp(`(^|\\s)(?:${names}):${value}(?=\\s|$)`, "i");

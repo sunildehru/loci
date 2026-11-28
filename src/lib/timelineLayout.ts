@@ -2,6 +2,7 @@
 // and an offline equirectangular projection fitted to the photos' extent.
 import type { MonthBucket } from "./generated/MonthBucket";
 import type { Place } from "./generated/Place";
+import { locale } from "./i18n";
 
 /** Every month from the newest to the oldest bucket, empty months included. */
 export function fillMonths(buckets: MonthBucket[], max = 120): MonthBucket[] {
@@ -23,7 +24,7 @@ export function fillMonths(buckets: MonthBucket[], max = 120): MonthBucket[] {
 export function monthLabel(month: string, style: "short" | "long" = "short"): string {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1, 1));
-  return d.toLocaleDateString(undefined, { month: style === "long" ? "long" : "short", year: style === "long" ? "numeric" : undefined, timeZone: "UTC" });
+  return d.toLocaleDateString(locale(), { month: style === "long" ? "long" : "short", year: style === "long" ? "numeric" : undefined, timeZone: "UTC" });
 }
 
 /** Bar height in [min, 1] on a square-root scale, so one busy month does not flatten the rest. */

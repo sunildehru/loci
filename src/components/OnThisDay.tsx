@@ -5,7 +5,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import type { Card } from "../lib/types";
 import { KindIcon } from "./KindIcon";
 import "../styles/on-this-day.css";
-import { t } from "../lib/i18n";
+import { locale, t } from "../lib/i18n";
 
 const year = (c: Card) => {
   try { return new Date(((JSON.parse(c.meta || "{}").taken_at as number | undefined) ?? c.modified) * 1000).getFullYear(); }
@@ -21,7 +21,7 @@ export function OnThisDay({ revision, onOpenCard }: { revision: unknown; onOpenC
     return () => { live = false; };
   }, [revision]);
   if (!cards.length) return null;
-  const today = new Date().toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  const today = new Date().toLocaleDateString(locale(), { month: "long", day: "numeric" });
   const thisYear = new Date().getFullYear();
   return (
     <section className="otd-section" aria-label={t("otd.title")}>
