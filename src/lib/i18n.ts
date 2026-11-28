@@ -2,6 +2,7 @@
 // any key a translation has not covered yet; adding a language means adding
 // one catalog below (see CONTRIBUTING.md). Strings with {name} placeholders
 // are filled by t(key, { name }).
+import { es } from "./locales/es";
 
 const en = {
   "nav.library": "Library",
@@ -472,7 +473,7 @@ const en = {
 export type MessageKey = keyof typeof en;
 type Catalog = Partial<Record<MessageKey, string>>;
 
-const catalogs: Record<string, Catalog> = { en };
+const catalogs: Record<string, Catalog> = { en, es };
 
 /** Best supported locale for a list of preferences ("pt-BR" falls back to "pt"). */
 export function pickLocale(preferred: readonly string[], available = Object.keys(catalogs)): string {

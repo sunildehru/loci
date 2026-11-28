@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { es } from "./locales/es";
 import { missingKeys, pickLocale, placeholderMismatches, t } from "./i18n";
 
 describe("i18n", () => {
@@ -19,5 +20,8 @@ describe("i18n", () => {
     expect(placeholderMismatches({ "otd.yearsAgo": "hace {n} años" })).toEqual([]);
     expect(placeholderMismatches({ "otd.yearsAgo": "hace {count} años" })).toEqual(["otd.yearsAgo"]);
     expect(placeholderMismatches({ "storage.note": "{shelves} estantes" })).toEqual(["storage.note"]);
+  });
+  it("keeps the Spanish catalog's placeholders in step with English", () => {
+    expect(placeholderMismatches(es)).toEqual([]);
   });
 });
