@@ -2,6 +2,7 @@
 // any key a translation has not covered yet; adding a language means adding
 // one catalog below (see CONTRIBUTING.md). Strings with {name} placeholders
 // are filled by t(key, { name }).
+import { useSyncExternalStore } from "react";
 import { es } from "./locales/es";
 
 const en = {
@@ -468,6 +469,9 @@ const en = {
   "app.starting": "Starting…",
   "app.stop": "Stop scan",
   "app.retry": "Library unavailable · Retry",
+  "lang.title": "Language",
+  "lang.system": "Same as the system ({name})",
+  "lang.note": "Applies at once. The names of your files, folders and tags are never translated.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -486,10 +490,73 @@ export function pickLocale(preferred: readonly string[], available = Object.keys
   return "en";
 }
 
-let active: Catalog = catalogs[pickLocale(typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language])];
+/** Languages offered in Settings, each named in itself. */
+export const LANGUAGES = [
+  { id: "en", name: "English" },
+  { id: "es", name: "Español" },
+] as const;
 
-export function setLocale(locale: string) {
-  active = catalogs[pickLocale([locale])];
+/** "system" follows the OS languages; anything else pins a catalog. */
+export type LocalePref = "system" | (typeof LANGUAGES)[number]["id"];
+export const LOCALE_KEY = "mnemoteca.locale";
+
+// Read at import, so it must survive environments whose global
+// localStorage is missing, throws, or is a stub without methods (Node 25).
+function safeStorage(): Storage | null {
+  try { return typeof localStorage?.getItem === "function" ? localStorage : null; } catch { return null; }
+}
+
+function systemLanguages(): readonly string[] {
+  if (typeof navigator === "undefined") return [];
+  return navigator.languages ?? [navigator.language];
+}
+
+export function readLocalePref(storage: Pick<Storage, "getItem"> | null = safeStorage()): LocalePref {
+  let v: string | null | undefined;
+  try { v = storage?.getItem(LOCALE_KEY); } catch { v = null; }
+  return LANGUAGES.some(l => l.id === v) ? (v as LocalePref) : "system";
+}
+
+/** The catalog a preference resolves to. */
+export function resolveLocale(pref: LocalePref, system: readonly string[] = systemLanguages()): string {
+  return pickLocale(pref === "system" ? system : [pref]);
+}
+
+let current = resolveLocale(readLocalePref());
+let active: Catalog = catalogs[current];
+const listeners = new Set<() => void>();
+
+export function locale(): string {
+  return current;
+}
+
+export function setLocale(next: string) {
+  current = pickLocale([next]);
+  active = catalogs[current];
+  if (typeof document !== "undefined") document.documentElement.lang = current;
+  listeners.forEach(fn => fn());
+}
+
+/** Save a language preference and apply it at once. */
+export function setLocalePref(pref: LocalePref, storage: Pick<Storage, "setItem" | "removeItem"> | null = safeStorage()) {
+  try {
+    if (pref === "system") storage?.removeItem(LOCALE_KEY); else storage?.setItem(LOCALE_KEY, pref);
+  } catch { /* the choice still applies for this session */ }
+  setLocale(resolveLocale(pref));
+}
+
+export function onLocaleChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/**
+ * The active locale, re-rendering on change. Used at the app root (nothing
+ * below it is memoised, so every t() call re-runs) and as a dependency by
+ * anything that caches translated strings.
+ */
+export function useLocale(): string {
+  return useSyncExternalStore(onLocaleChange, locale);
 }
 
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {

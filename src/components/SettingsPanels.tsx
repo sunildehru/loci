@@ -15,7 +15,25 @@ import { rowIn } from "../lib/motion";
 import type { Notify } from "../state/useToasts";
 import { Icon } from "./Icons";
 import "../styles/settings-panels.css";
-import { t } from "../lib/i18n";
+import { LANGUAGES, readLocalePref, resolveLocale, setLocalePref, t, type LocalePref } from "../lib/i18n";
+
+/** Interface language: follow the system, or pin one catalog. */
+export function LanguagePanel() {
+  const [pref, setPref] = useState<LocalePref>(readLocalePref);
+  const systemName = LANGUAGES.find(l => l.id === resolveLocale("system"))?.name ?? "English";
+  return (
+    <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
+      <div className="panel-head"><h2>{t("lang.title")}</h2></div>
+      <label className="lang-field">
+        <select aria-label={t("lang.title")} value={pref} onChange={e => { const next = e.target.value as LocalePref; setPref(next); setLocalePref(next); }}>
+          <option value="system">{t("lang.system", { name: systemName })}</option>
+          {LANGUAGES.map(l => <option key={l.id} value={l.id} lang={l.id}>{l.name}</option>)}
+        </select>
+      </label>
+      <p className="panel-copy">{t("lang.note")}</p>
+    </motion.section>
+  );
+}
 
 /** Optional local model that writes a short summary under Ask's quotes. */
 export function LocalModelPanel({ notify }: { notify: Notify }) {

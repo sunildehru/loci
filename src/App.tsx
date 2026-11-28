@@ -13,7 +13,7 @@ import { viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
 import { useTheme } from "./lib/theme";
 import { libraryStorage } from "./lib/libraryStorage";
-import { t } from "./lib/i18n";
+import { t, useLocale } from "./lib/i18n";
 import { useIndexing } from "./state/useIndexing";
 import { useInspector } from "./state/useInspector";
 import { useLibrary } from "./state/useLibrary";
@@ -33,6 +33,8 @@ const crumbFor = (view: View) => t(`nav.${view}`);
 
 export default function App() {
   const themeState = useTheme();
+  // A language change re-renders from here down; views keep their state.
+  useLocale();
   const { toast, notify, dismiss } = useToasts();
   const library = useLibrary(notify);
   const { state, loadFailed, refresh, shelfFilter, setShelfFilter, activeShelf } = library;

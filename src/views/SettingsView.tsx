@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment } from "react";
 import { ShelfRulesEditor } from "../components/ShelfRulesEditor";
-import { LibraryDataPanel, LocalModelPanel } from "../components/SettingsPanels";
+import { LanguagePanel, LibraryDataPanel, LocalModelPanel } from "../components/SettingsPanels";
 import type { Notify } from "../state/useToasts";
 import { useCallback, useEffect, useState } from "react";
 import { BRAND } from "../brand";
@@ -158,6 +158,8 @@ export function SettingsView({
       </div>
 
       <div className="settings-grid">
+        <div className="settings-stack">
+        <LanguagePanel />
         <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
           <div className="panel-head"><h2>{t("keys.title")}</h2></div>
           <ul className="shortcuts">
@@ -170,6 +172,7 @@ export function SettingsView({
             <li><span>{t("keys.close")}</span><span><Kbd>esc</Kbd></span></li>
           </ul>
         </motion.section>
+        </div>
 
         <motion.section className="panel about" variants={rowIn} initial="initial" animate="animate">
           <div className="about-mark"><Icon name="library" size={26} /></div>

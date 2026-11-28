@@ -465,4 +465,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "app.starting": "Empezando…",
   "app.stop": "Detener escaneo",
   "app.retry": "Biblioteca no disponible · Reintentar",
+  "lang.title": "Idioma",
+  "lang.system": "Igual que el sistema ({name})",
+  "lang.note": "Se aplica al instante. Los nombres de tus archivos, carpetas y etiquetas nunca se traducen.",
 };

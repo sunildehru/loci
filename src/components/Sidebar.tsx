@@ -6,18 +6,19 @@ import { bytes } from "../lib/format";
 import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
-import { t } from "../lib/i18n";
+import { t, type MessageKey } from "../lib/i18n";
 
 export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
 
-const nav: { id: View; label: string; icon: IconName; hint: string; group: string }[] = [
-  { id: "library", label: t("nav.library"), icon: "library", hint: "", group: t("nav.group.read") },
-  { id: "search", label: t("nav.search"), icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: t("nav.group.read") },
-  { id: "ask", label: t("nav.ask"), icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: t("nav.group.read") },
-  { id: "timeline", label: t("nav.timeline"), icon: "calendar", hint: "", group: t("nav.group.browse") },
-  { id: "collections", label: t("nav.collections"), icon: "bookmark", hint: "", group: t("nav.group.browse") },
-  { id: "workflows", label: t("nav.workflows"), icon: "layers", hint: "", group: t("nav.group.keep") },
-  { id: "tidy", label: t("nav.tidy"), icon: "copies", hint: "", group: t("nav.group.keep") },
+// Keys, not strings: translated at render so a language change applies.
+const nav: { id: View; icon: IconName; hint: string; group: MessageKey }[] = [
+  { id: "library", icon: "library", hint: "", group: "nav.group.read" },
+  { id: "search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: "nav.group.read" },
+  { id: "ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: "nav.group.read" },
+  { id: "timeline", icon: "calendar", hint: "", group: "nav.group.browse" },
+  { id: "collections", icon: "bookmark", hint: "", group: "nav.group.browse" },
+  { id: "workflows", icon: "layers", hint: "", group: "nav.group.keep" },
+  { id: "tidy", icon: "copies", hint: "", group: "nav.group.keep" },
 ];
 
 export function Sidebar({
@@ -62,7 +63,7 @@ export function Sidebar({
           const first = i === 0 || nav[i - 1].group !== item.group;
           return (
             <Fragment key={item.id}>
-            {first && i > 0 && <span className="nav-group" aria-hidden="true">{item.group}</span>}
+            {first && i > 0 && <span className="nav-group" aria-hidden="true">{t(item.group)}</span>}
             <button
               aria-current={active ? "page" : undefined}
               className={`nav-item ${active ? "active" : ""}`}
@@ -78,7 +79,7 @@ export function Sidebar({
                 />
               )}
               <Icon name={item.icon} size={17} />
-              <span className="nav-label">{item.label}</span>
+              <span className="nav-label">{t(`nav.${item.id}`)}</span>
               {item.hint && (hover === item.id || active) && (
                 <span className="nav-hint">{item.hint}</span>
               )}

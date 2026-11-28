@@ -8,7 +8,7 @@ import { Icon, type IconName } from "./Icons";
 import { Kbd } from "./Bits";
 import { KindIcon } from "./KindIcon";
 import type { View } from "./Sidebar";
-import { t } from "../lib/i18n";
+import { t, useLocale } from "../lib/i18n";
 
 type Action = {
   id: string;
@@ -69,6 +69,7 @@ export function CommandPalette({
     }
   }, [open]);
 
+  const lang = useLocale();
   const actions = useMemo<Action[]>(() => {
     const base: Action[] = [
       { id: "go-library", group: "goto", label: t("nav.library"), icon: "library", run: () => onView("library") },
@@ -121,7 +122,7 @@ export function CommandPalette({
     const named = matches.filter(a => a.group !== "files" && a.label.toLowerCase().includes(q));
     if (named.length && !question) return [...named, ...offered, ...matches.filter(a => !named.includes(a))];
     return [...offered, ...matches];
-  }, [query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme, onWelcome]);
+  }, [lang, query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme, onWelcome]);
 
   useEffect(() => setIndex(0), [query]);
 

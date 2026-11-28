@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { es } from "./locales/es";
-import { missingKeys, pickLocale, placeholderMismatches, t } from "./i18n";
+import { LOCALE_KEY, missingKeys, pickLocale, placeholderMismatches, readLocalePref, resolveLocale, setLocale, setLocalePref, t } from "./i18n";
 
 describe("i18n", () => {
   it("fills placeholders and leaves unknown ones visible", () => {
@@ -24,5 +24,27 @@ describe("i18n", () => {
   it("keeps the Spanish catalog's placeholders in step with English", () => {
     expect(placeholderMismatches(es)).toEqual([]);
     expect(missingKeys(es)).toEqual([]);
+  });
+  it("reads, resolves and applies a language preference", () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    };
+    expect(readLocalePref(storage)).toBe("system");
+    data.set(LOCALE_KEY, "klingon");
+    expect(readLocalePref(storage)).toBe("system");
+    expect(resolveLocale("system", ["es-MX", "en"])).toBe("es");
+    expect(resolveLocale("en", ["es-MX"])).toBe("en");
+
+    setLocalePref("es", storage);
+    expect(data.get(LOCALE_KEY)).toBe("es");
+    expect(t("nav.library")).toBe("Biblioteca");
+    expect(t("otd.yearsAgo", { n: 3 })).toBe("hace 3 años");
+    setLocalePref("system", storage);
+    expect(data.has(LOCALE_KEY)).toBe(false);
+    setLocale("en");
+    expect(t("nav.library")).toBe("Library");
   });
 });

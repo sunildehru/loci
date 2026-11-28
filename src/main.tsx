@@ -10,6 +10,9 @@ import App from "./App";
 import { apply, readPref, resolve } from "./lib/theme";
 import { hydrateLibraryStorage } from "./lib/libraryStorage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { locale } from "./lib/i18n";
+
+document.documentElement.lang = locale();
 
 // Apply the theme before the first frame so night mode never flashes white.
 apply(resolve(readPref(), typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches));
