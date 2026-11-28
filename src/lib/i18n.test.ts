@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingKeys, pickLocale, t } from "./i18n";
+import { missingKeys, pickLocale, placeholderMismatches, t } from "./i18n";
 
 describe("i18n", () => {
   it("fills placeholders and leaves unknown ones visible", () => {
@@ -14,5 +14,10 @@ describe("i18n", () => {
   it("reports untranslated keys", () => {
     expect(missingKeys({ "nav.library": "Biblioteca" })).toContain("nav.search");
     expect(missingKeys({ "nav.library": "Biblioteca" })).not.toContain("nav.library");
+  });
+  it("catches translations that drop or rename a placeholder", () => {
+    expect(placeholderMismatches({ "otd.yearsAgo": "hace {n} años" })).toEqual([]);
+    expect(placeholderMismatches({ "otd.yearsAgo": "hace {count} años" })).toEqual(["otd.yearsAgo"]);
+    expect(placeholderMismatches({ "storage.note": "{shelves} estantes" })).toEqual(["storage.note"]);
   });
 });

@@ -500,3 +500,10 @@ export function t(key: MessageKey, vars: Record<string, string | number> = {}): 
 export function missingKeys(catalog: Catalog): MessageKey[] {
   return (Object.keys(en) as MessageKey[]).filter(k => !(k in catalog));
 }
+
+const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(",");
+
+/** Translations whose {placeholders} differ from English: a renamed or dropped one would show raw braces. */
+export function placeholderMismatches(catalog: Catalog): MessageKey[] {
+  return (Object.keys(catalog) as MessageKey[]).filter(k => k in en && placeholders(catalog[k] ?? "") !== placeholders(en[k]));
+}
