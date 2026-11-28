@@ -13,6 +13,7 @@ import { viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
 import { useTheme } from "./lib/theme";
 import { libraryStorage } from "./lib/libraryStorage";
+import { t } from "./lib/i18n";
 import { useIndexing } from "./state/useIndexing";
 import { useInspector } from "./state/useInspector";
 import { useLibrary } from "./state/useLibrary";
@@ -27,7 +28,8 @@ import { TimelineView } from "./views/TimelineView";
 import { SettingsView } from "./views/SettingsView";
 import { WorkflowsView } from "./views/WorkflowsView";
 
-const CRUMB: Record<View, string> = { library: "Library", search: "Search", ask: "Ask", timeline: "Timeline", collections: "Collections", tidy: "Tidy", settings: "Settings", workflows: "Workflows" };
+// Read at render time so a locale change applies without a reload.
+const crumbFor = (view: View) => t(`nav.${view}`);
 
 export default function App() {
   const themeState = useTheme();
@@ -149,7 +151,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="app">
         <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
-        <TitleBar crumb={CRUMB[view]} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)}
+        <TitleBar crumb={crumbFor(view)} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)}
           themePref={themeState.pref} theme={themeState.theme} onTheme={themeState.toggle} />
 
         <div className="app-body">
@@ -163,15 +165,15 @@ export default function App() {
             onAddShelf={() => setDialogOpen(true)}
           />
 
-          <main id="main" tabIndex={-1} className={`main ${openCard ? "has-inspector" : ""}`} aria-label={CRUMB[view]}>
+          <main id="main" tabIndex={-1} className={`main ${openCard ? "has-inspector" : ""}`} aria-label={crumbFor(view)}>
             {indexingShelf !== null && (
               <div className="run-banner" role="status">
-                <span className="dot pulse" /> Reading shelf · {progress?.seen ?? 0} checked
-                <span className="mono">{progress?.current ? basename(progress.current) : "Starting…"}</span>
-                <button onClick={indexing.cancel}>Stop scan</button>
+                <span className="dot pulse" /> {t("app.scanning", { n: progress?.seen ?? 0 })}
+                <span className="mono">{progress?.current ? basename(progress.current) : t("app.starting")}</span>
+                <button onClick={indexing.cancel}>{t("app.stop")}</button>
               </div>
             )}
-            {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>Library unavailable · Retry</button>}
+            {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>{t("app.retry")}</button>}
             <AnimatePresence mode="popLayout" initial={false}>
               {(view === "library" || view === "search" || view === "ask" || view === "timeline" || view === "collections" || view === "tidy") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (

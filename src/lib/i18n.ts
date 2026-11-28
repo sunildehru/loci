@@ -454,6 +454,19 @@ const en = {
   "search.visualTag": "Visual",
   "search.result": "{n} result",
   "search.results": "{n} results",
+  "win.controls": "Window controls",
+  "win.close": "Close window",
+  "win.minimize": "Minimize",
+  "win.minimizeLabel": "Minimize window",
+  "win.maximize": "Toggle maximize",
+  "win.sampleHint": "Browser preview uses sample files, not your local library",
+  "win.reading": "Reading shelf",
+  "win.paletteHint": "Command palette ({combo})",
+  "win.openPalette": "Open command palette",
+  "app.scanning": "Reading shelf · {n} checked",
+  "app.starting": "Starting…",
+  "app.stop": "Stop scan",
+  "app.retry": "Library unavailable · Retry",
 } as const;
 
 export type MessageKey = keyof typeof en;
