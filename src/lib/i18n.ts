@@ -423,6 +423,16 @@ const en = {
   "lib.openNamed": "Open {name} shelf",
   "lib.keepOne": "You keep {files} files across {shelves} shelf.",
   "lib.keepMany": "You keep {files} files across {shelves} shelves.",
+  "shelfdlg.lede": "A folder {app} can read. Everything inside becomes searchable.",
+  "shelfdlg.preview": "Sample library preview. Local folders can be added in the desktop app.",
+  "shelfdlg.name": "Name",
+  "shelfdlg.namePlaceholder": "Research",
+  "shelfdlg.folder": "Folder",
+  "shelfdlg.browseDesktop": "Folder browsing is available in the desktop app",
+  "shelfdlg.browse": "Browse",
+  "shelfdlg.readonly": "Read-only. Files are indexed in place and never moved or modified.",
+  "shelfdlg.adding": "Adding…",
+  "shelfdlg.add": "Add shelf",
 } as const;
 
 export type MessageKey = keyof typeof en;
