@@ -106,10 +106,10 @@ export function SearchView({
           placeholder="A phrase, a filename, a half-memory…"
           maxLength={1000}
           spellCheck={false}
-          aria-label="Search your library"
+          aria-label={t("palette.search")}
         />
         {query && (
-          <button className="search-clear" onClick={() => onQuery("")} aria-label="Clear search">
+          <button className="search-clear" onClick={() => onQuery("")} aria-label={t("search.clear")}>
             <Icon name="close" size={15} />
           </button>
         )}
@@ -117,7 +117,7 @@ export function SearchView({
           aria-expanded={showSyntax} aria-controls="search-syntax" title={t("search.syntax")}>
           <Icon name="info" size={15} />
         </button>
-        <span className="search-hint">{platform() === "mac" ? "⌘K" : "Ctrl+K"} for commands</span>
+        <span className="search-hint">{t("search.commandsHint", { combo: platform() === "mac" ? "⌘K" : "Ctrl+K" })}</span>
       </motion.div>
 
       <AnimatePresence initial={false}>
@@ -152,19 +152,19 @@ export function SearchView({
       )}
 
       <div className="search-tools">
-        <label className="scope-tool"><Icon name="folder" size={14}/><select aria-label="Search shelf" value={shelfId ?? ""} onChange={e => onShelf(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">All shelves</option>{shelves.map(sh => <option value={sh.id} key={sh.id}>{sh.name}</option>)}
+        <label className="scope-tool"><Icon name="folder" size={14}/><select aria-label={t("search.shelf")} value={shelfId ?? ""} onChange={e => onShelf(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">{t("search.allShelves")}</option>{shelves.map(sh => <option value={sh.id} key={sh.id}>{sh.name}</option>)}
         </select></label>
-        {recipe.query && <button className={`save-query ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} onClick={() => onSave(recipe)}><Icon name={isSaved ? "check" : "plus"} size={14}/>{isSaved ? "Search saved" : "Save search"}</button>}
+        {recipe.query && <button className={`save-query ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} onClick={() => onSave(recipe)}><Icon name={isSaved ? "check" : "plus"} size={14}/>{isSaved ? t("search.saved") : t("search.save")}</button>}
       </div>
-      <div className="filters" role="group" aria-label="Filter by type">
+      <div className="filters" role="group" aria-label={t("search.filterKind")}>
         <button
           className={`filter ${kindFilter === null ? "active" : ""}`}
           onClick={() => onKind(null)}
           aria-pressed={kindFilter === null}
         >
           {kindFilter === null && <motion.span layoutId="filter-pill" className="filter-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-          <span>All</span>
+          <span>{t("search.all")}</span>
           <span className="filter-count">{stats?.cards ?? 0}</span>
         </button>
         {kinds.map((k) => (
@@ -186,12 +186,12 @@ export function SearchView({
         <span className="results-note" role="status" aria-live="polite">
           {query
             ? searching
-              ? "Searching…"
-              : `${hits.length} ${hits.length === 1 ? "result" : "results"}`
-            : "Start typing"}
+              ? t("search.searching")
+              : t(hits.length === 1 ? "search.result" : "search.results", { n: hits.length })
+            : t("search.start")}
         </span>
         {query && !searching && hits.length > 0 && (
-          <span className="results-hint"><Icon name="arrow-up" size={12} /><Icon name="arrow-down" size={12} /> to move · <span className="kbd-inline">↵</span> to open</span>
+          <span className="results-hint"><Icon name="arrow-up" size={12} /><Icon name="arrow-down" size={12} /> {t("search.toMove")} · <span className="kbd-inline">↵</span> {t("search.toOpen")}</span>
         )}
       </div>
 
@@ -215,8 +215,8 @@ export function SearchView({
             <EmptyState
               key="empty"
               icon="search"
-              title="Nothing matches that yet"
-              body="Try fewer words, a filename, or a phrase you remember from the document."
+              title={t("search.emptyTitle")}
+              body={t("search.emptyBody")}
               action={!isDesktop && (
                 <div className="suggestions">
                   {suggestions.map((s) => (
@@ -229,13 +229,13 @@ export function SearchView({
 
           {!query && (
             <motion.div key="start" className="search-start" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              {saved.length > 0 && <section className="saved-list" aria-label="Saved searches"><p>Saved searches</p>
+              {saved.length > 0 && <section className="saved-list" aria-label={t("search.savedList")}><p>{t("search.savedList")}</p>
                 {saved.map(s => <div className="saved-query-row" key={searchKey(s)}>
-                  <button className="recall-query" onClick={() => onRecall(s)}><Icon name="search" size={14}/><strong>{s.query}</strong><small>{s.shelfId === null ? "All shelves" : shelves.find(sh => sh.id === s.shelfId)?.name ?? "Removed shelf"} · {s.kind ? KIND_LABEL[s.kind] : "All types"}</small></button>
+                  <button className="recall-query" onClick={() => onRecall(s)}><Icon name="search" size={14}/><strong>{s.query}</strong><small>{s.shelfId === null ? t("search.allShelves") : shelves.find(sh => sh.id === s.shelfId)?.name ?? t("search.removedShelf")} · {s.kind ? KIND_LABEL[s.kind] : t("wf.allKinds")}</small></button>
                   <button className="icon-btn" aria-label={`Forget saved search ${s.query}`} onClick={() => onForget(s)}><Icon name="close" size={13}/></button>
                 </div>)}
               </section>}
-              {!isDesktop && <><p>Try the sample library</p>
+              {!isDesktop && <><p>{t("search.trySample")}</p>
               <div className="suggestions">
                 {suggestions.map((s, i) => (
                   <motion.button
@@ -250,7 +250,7 @@ export function SearchView({
                   </motion.button>
                 ))}
               </div></>}
-              {isDesktop && !saved.length && <p>Type to search. Save a useful query to return to it here.</p>}
+              {isDesktop && !saved.length && <p>{t("search.typeHint")}</p>}
             </motion.div>
           )}
 
@@ -315,7 +315,7 @@ function ResultRow({
             </span>
           ))}
           {hit.snippet.startsWith("Visually similar") && !(hit.channels ?? []).includes("visual") && (
-            <span className="result-tag visual"><Icon name="sparkle" size={10} /> Visual</span>
+            <span className="result-tag visual"><Icon name="sparkle" size={10} /> {t("search.visualTag")}</span>
           )}
           <span className="result-tag">{hit.ext.toUpperCase()}</span>
         </span>
