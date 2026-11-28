@@ -23,5 +23,6 @@ describe("i18n", () => {
   });
   it("keeps the Spanish catalog's placeholders in step with English", () => {
     expect(placeholderMismatches(es)).toEqual([]);
+    expect(missingKeys(es)).toEqual([]);
   });
 });
