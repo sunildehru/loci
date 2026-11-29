@@ -29,7 +29,7 @@ export function ShelfRulesEditor({ shelfId, notify, onSaved }: { shelfId: number
 
   useEffect(() => {
     shelfRules(shelfId).then(r => { setRules(r); setPatterns(r.exclude.join("\n")); setDirty(false); })
-      .catch(e => notify("Could not read this shelf's rules", String(e), "warn"));
+      .catch(e => notify(t("toast.rulesReadFailed"), String(e), "warn"));
   }, [shelfId, notify]);
 
   if (!rules) return <div className="skeleton" style={{ height: 160, borderRadius: 12 }} />;
@@ -43,8 +43,8 @@ export function ShelfRulesEditor({ shelfId, notify, onSaved }: { shelfId: number
       setPatterns(saved.exclude.join("\n"));
       setDirty(false);
       onSaved();
-      notify("Shelf rules saved", "They apply from the next scan. Changing photo privacy re-reads this shelf's photos.", "ok");
-    } catch (e) { notify("Rules were not saved", String(e), "warn"); }
+      notify(t("toast.rulesSaved"), t("toast.rulesSavedBody"), "ok");
+    } catch (e) { notify(t("toast.rulesNotSaved"), String(e), "warn"); }
     finally { setSaving(false); }
   };
 
@@ -69,7 +69,7 @@ export function ShelfRulesEditor({ shelfId, notify, onSaved }: { shelfId: number
         </div>
       </div>
       <label className="rule-patterns">
-        <span className="rule-text"><span>{t("rules.leaveOut")}</span><small>One pattern per line, relative to this shelf. <code>*.log</code> matches anywhere; <code>drafts/</code> skips a folder.</small></span>
+        <span className="rule-text"><span>{t("rules.leaveOut")}</span><small>{t("rules.patternsLead")} <code>*.log</code> {t("rules.patternsAnywhere")} <code>drafts/</code> {t("rules.patternsFolder")}</small></span>
         <textarea className="mono" rows={4} value={patterns} spellCheck={false} placeholder={"*.log\ndrafts/\nbuild/**"}
           onChange={e => { setPatterns(e.target.value); setDirty(true); }} />
       </label>

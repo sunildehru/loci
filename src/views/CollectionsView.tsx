@@ -38,7 +38,7 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
 
   const load = useCallback(async () => {
     try { setItems(await listCollections()); }
-    catch (e) { notify("Could not read collections", String(e), "warn"); setItems([]); }
+    catch (e) { notify(t("toast.collectionsFailed"), String(e), "warn"); setItems([]); }
   }, [notify]);
   useEffect(() => { void load(); }, [load, revision]);
 
@@ -64,7 +64,7 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
     if (!current) { setMembers(null); return; }
     let live = true;
     setMembers(null);
-    membersOf(current).then(m => { if (live) setMembers(m); }).catch(e => notify("Could not read this collection", String(e), "warn"));
+    membersOf(current).then(m => { if (live) setMembers(m); }).catch(e => notify(t("toast.collectionFailed"), String(e), "warn"));
     return () => { live = false; };
   }, [current, membersOf, notify]);
 
@@ -76,7 +76,7 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
       const made = next.find(c => c.name === draft.name.trim());
       setDraft(null);
       if (made) setOpen(made.id);
-    } catch (e) { notify("Could not create the collection", String(e), "warn"); }
+    } catch (e) { notify(t("toast.collectionCreateFailed"), String(e), "warn"); }
   };
 
   return (
@@ -97,11 +97,11 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
           <motion.form className="col-draft glass" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             onSubmit={e => { e.preventDefault(); void create(); }}>
             <input autoFocus className="col-draft-name" placeholder={t("collections.namePlaceholder")} value={draft.name}
-              onChange={e => setDraft({ ...draft, name: e.target.value })} aria-label="Collection name" />
+              onChange={e => setDraft({ ...draft, name: e.target.value })} aria-label={t("collections.nameLabel")} />
             <label className="col-draft-query">
               <Icon name="bolt" size={14} />
               <input placeholder={t("collections.queryPlaceholder")} value={draft.query}
-                onChange={e => setDraft({ ...draft, query: e.target.value })} aria-label="Smart collection query" />
+                onChange={e => setDraft({ ...draft, query: e.target.value })} aria-label={t("collections.queryLabel")} />
             </label>
             <div className="col-draft-actions">
               <span>{draft.query.trim() ? t("collections.smartHint") : t("collections.manualHint")}</span>
@@ -130,7 +130,7 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
               </span>
               <span className="col-name">{c.name}</span>
               <span className="col-meta">
-                {c.query ? <><Icon name="bolt" size={11} /> {c.query}</> : `${c.cards} file${c.cards === 1 ? "" : "s"}`}
+                {c.query ? <><Icon name="bolt" size={11} /> {c.query}</> : t(c.cards === 1 ? "collections.oneFile" : "collections.files", { n: c.cards })}
               </span>
             </motion.button>
           ))}
@@ -149,17 +149,17 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
                     if (e.key === "Escape") setRenaming(null);
                     if (e.key === "Enter" && renaming.trim()) {
                       try { setItems(await renameCollection(current.id, renaming)); setRenaming(null); }
-                      catch (err) { notify("Could not rename", String(err), "warn"); }
+                      catch (err) { notify(t("toast.renameFailed"), String(err), "warn"); }
                     }
-                  }} aria-label="New name" />
+                  }} aria-label={t("collections.newName")} />
               )}
               {current.query && <span className="col-smart"><Icon name="bolt" size={12} /> {current.query}</span>}
               <span className="spacer" />
               <button className="btn sm ghost" onClick={() => setRenaming(current.name)}><Icon name="pen" size={13} /> {t("collections.rename")}</button>
               {confirmDelete ? (
                 <button className="btn sm danger" onClick={async () => {
-                  try { setItems(await deleteCollection(current.id)); setOpen(null); notify(`Deleted “${current.name}”`, "The files themselves were not touched."); }
-                  catch (e) { notify("Could not delete", String(e), "warn"); }
+                  try { setItems(await deleteCollection(current.id)); setOpen(null); notify(t("toast.collectionDeleted", { name: current.name }), t("toast.collectionDeletedBody")); }
+                  catch (e) { notify(t("toast.deleteFailed"), String(e), "warn"); }
                 }}><Icon name="trash" size={13} /> {t("collections.delete")}</button>
               ) : (
                 <button className="btn sm ghost" onClick={() => setConfirmDelete(true)}><Icon name="trash" size={13} /></button>
@@ -182,9 +182,9 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
                       {m.when !== null && <span className="col-member-when">{relative(m.when)}</span>}
                     </button>
                     {!current.query && (
-                      <button className="icon-btn col-remove" aria-label={`Remove ${m.title} from ${current.name}`} onClick={async () => {
+                      <button className="icon-btn col-remove" aria-label={t("collections.removeMember", { title: m.title, name: current.name })} onClick={async () => {
                         try { await removeFromCollection(current.id, m.id); setMembers(ms => ms?.filter(x => x.id !== m.id) ?? null); void load(); }
-                        catch (e) { notify("Could not remove", String(e), "warn"); }
+                        catch (e) { notify(t("toast.removeFromFailed"), String(e), "warn"); }
                       }}><Icon name="close" size={13} /></button>
                     )}
                   </motion.li>

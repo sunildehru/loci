@@ -11,6 +11,7 @@ import {
   type AppSettings,
   type Diagnostics,
 } from "../lib/bridge";
+import { BRAND } from "../brand";
 import { rowIn } from "../lib/motion";
 import type { Notify } from "../state/useToasts";
 import { Icon } from "./Icons";
@@ -46,7 +47,7 @@ export function LocalModelPanel({ notify }: { notify: Notify }) {
   if (!s) return null;
   const save = async (key: string, value: string) => {
     try { const next = await setSetting(key, value); setS(next); setEndpoint(next.llm_endpoint); setModel(next.llm_model); }
-    catch (e) { notify("Not saved", String(e), "warn"); setEndpoint(s.llm_endpoint); setModel(s.llm_model); }
+    catch (e) { notify(t("toast.notSaved"), String(e), "warn"); setEndpoint(s.llm_endpoint); setModel(s.llm_model); }
   };
   return (
     <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
@@ -81,16 +82,16 @@ export function LibraryDataPanel({ notify }: { notify: Notify }) {
   ].join("\n") : "";
 
   const backup = async () => {
-    if (!isDesktop) { notify("Backups need the desktop app", "The browser preview has no library file."); return; }
-    try { const dest = await exportLibrary(); if (dest) notify("Library backed up", dest, "ok"); }
-    catch (e) { notify("Backup failed", String(e), "warn"); }
+    if (!isDesktop) { notify(t("toast.backupDesktop"), t("toast.noLibraryFile")); return; }
+    try { const dest = await exportLibrary(); if (dest) notify(t("toast.backedUp"), dest, "ok"); }
+    catch (e) { notify(t("toast.backupFailed"), String(e), "warn"); }
   };
   const restore = async () => {
-    if (!isDesktop) { notify("Restoring needs the desktop app", "The browser preview has no library file."); return; }
+    if (!isDesktop) { notify(t("toast.restoreDesktop"), t("toast.noLibraryFile")); return; }
     try {
       const cards = await stageRestore();
-      if (cards !== null) notify("Restore ready", `A backup with ${cards.toLocaleString()} cards will replace the library when you next open Mnemoteca. The current one is kept alongside.`, "ok");
-    } catch (e) { notify("That backup cannot be restored", String(e), "warn"); }
+      if (cards !== null) notify(t("toast.restoreReady"), t("toast.restoreBody", { n: cards.toLocaleString(), app: BRAND.name }), "ok");
+    } catch (e) { notify(t("toast.restoreFailed"), String(e), "warn"); }
   };
 
   return (
@@ -102,7 +103,7 @@ export function LibraryDataPanel({ notify }: { notify: Notify }) {
       <div className="data-actions">
         <button className="btn" onClick={() => void backup()}><Icon name="download" size={14} /> {t("data.backup")}</button>
         <button className="btn" onClick={() => void restore()}><Icon name="upload" size={14} /> {t("data.restore")}</button>
-        <button className="btn ghost" onClick={() => void openLogs().catch(e => notify("Could not open logs", String(e), "warn"))} disabled={!isDesktop}>
+        <button className="btn ghost" onClick={() => void openLogs().catch(e => notify(t("toast.logsFailed"), String(e), "warn"))} disabled={!isDesktop}>
           <Icon name="folder" size={14} /> {t("data.logs")}
         </button>
       </div>

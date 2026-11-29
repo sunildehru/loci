@@ -22,7 +22,7 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
   useEffect(() => {
     let live = true;
     setGroups(null);
-    duplicates(shelfId).then(g => { if (live) setGroups(g); }).catch(e => { notify("Could not look for duplicates", String(e), "warn"); setGroups([]); });
+    duplicates(shelfId).then(g => { if (live) setGroups(g); }).catch(e => { notify(t("toast.duplicatesFailed"), String(e), "warn"); setGroups([]); });
     return () => { live = false; };
   }, [shelfId, revision, notify]);
 
@@ -78,7 +78,7 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
                   <span className="tidy-title">{c.title}</span>
                   <span className="mono tidy-path" title={c.path}>{homeShort(c.path)}</span>
                   <span className="tidy-facts">{bytes(c.size)} · {relative(c.modified)}</span>
-                  <button className="btn sm ghost" onClick={() => revealCard(c.id).catch(() => notify("Could not show that file", c.path, "warn"))}>
+                  <button className="btn sm ghost" onClick={() => revealCard(c.id).catch(() => notify(t("toast.showFailed"), c.path, "warn"))}>
                     <Icon name="folder" size={13} /> {t("tidy.show")}
                   </button>
                 </div>

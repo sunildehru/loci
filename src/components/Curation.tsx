@@ -56,7 +56,7 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
       setMember(extras.collections);
       setShelves(cols.filter(c => !c.query));
       setKnown(all.map(([tag]) => tag));
-    }).catch(e => notify("Could not read this card's notes", String(e), "warn"));
+    }).catch(e => notify(t("toast.notesFailed"), String(e), "warn"));
     fetchRelated(card.id, 5).then(r => { if (live.current === card.id) setRelated(r); }).catch(() => setRelated([]));
   }, [card.id, notify]);
 
@@ -79,13 +79,13 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
       setNoteState("saved");
     } catch (e) {
       setNoteState("idle");
-      notify("The note was not saved", String(e), "warn");
+      notify(t("toast.noteNotSaved"), String(e), "warn");
     }
   };
 
   const writeTags = async (next: string[]) => {
     try { setTagList(await setTags(card.id, next)); }
-    catch (e) { notify("Tags were not saved", String(e), "warn"); }
+    catch (e) { notify(t("toast.tagsNotSaved"), String(e), "warn"); }
   };
   const addTag = (raw: string) => {
     const tag = cleanTag(raw);
@@ -99,7 +99,7 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
       if (inIt) await removeFromCollection(c.id, card.id); else await addToCollection(c.id, card.id);
       setMember(m => inIt ? m.filter(x => x !== c.id) : [...m, c.id]);
       onCollectionsChange?.();
-    } catch (e) { notify("Could not update the collection", String(e), "warn"); }
+    } catch (e) { notify(t("toast.collectionUpdateFailed"), String(e), "warn"); }
   };
   const makeCollection = async () => {
     const name = (newCollection ?? "").trim();
@@ -111,14 +111,14 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
       setShelves(cols.filter(c => !c.query));
       if (made) { await addToCollection(made.id, card.id); setMember(m => [...m, made.id]); }
       onCollectionsChange?.();
-    } catch (e) { notify("Could not create the collection", String(e), "warn"); }
+    } catch (e) { notify(t("toast.collectionCreateFailed"), String(e), "warn"); }
   };
 
   const suggestions = draft ? known.filter(tag => tag.startsWith(cleanTag(draft)) && !tags.includes(tag)).slice(0, 5) : [];
 
   return (
     <div className="curation">
-      <section className="cur-block" aria-label="Tags">
+      <section className="cur-block" aria-label={t("cur.tags")}>
         <div className="inspector-label"><span><Icon name="tag" size={12} /> {t("cur.tags")}</span></div>
         <div className="tag-field">
           <AnimatePresence initial={false}>
@@ -147,7 +147,7 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
         )}
       </section>
 
-      <section className="cur-block" aria-label="Margin note">
+      <section className="cur-block" aria-label={t("cur.marginLabel")}>
         <div className="inspector-label">
           <span><Icon name="pen" size={12} /> {t("cur.margin")}</span>
           <span className="inspector-meta">{noteState === "saving" ? t("cur.saving") : noteState === "saved" ? t("cur.saved") : note ? "" : t("cur.searchable")}</span>
@@ -163,7 +163,7 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
         />
       </section>
 
-      <section className="cur-block" aria-label="Collections">
+      <section className="cur-block" aria-label={t("cur.collections")}>
         <div className="inspector-label"><span><Icon name="bookmark" size={12} /> {t("cur.collections")}</span></div>
         <div className="col-pills">
           {shelves.map(c => (
@@ -182,7 +182,7 @@ export function Curation({ card, notify, onOpenCard, onCollectionsChange }: {
         </div>
       </section>
 
-      <section className="cur-block" aria-label="Related">
+      <section className="cur-block" aria-label={t("cur.related")}>
         <div className="inspector-label"><span><Icon name="link" size={12} /> {t("cur.related")}</span></div>
         {related === null ? (
           <div className="skeleton-stack"><div className="skeleton" style={{ width: "80%" }} /><div className="skeleton" style={{ width: "64%" }} /></div>

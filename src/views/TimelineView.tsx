@@ -32,7 +32,7 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
       if (!live) return;
       setBuckets(b);
       setMonth(m => (m && b.some(x => x.month === m) ? m : b[0]?.month ?? null));
-    }).catch(e => notify("Could not read the timeline", String(e), "warn"));
+    }).catch(e => notify(t("toast.timelineFailed"), String(e), "warn"));
     fetchPlaces(shelfId).then(p => { if (live) setGeo(p); }).catch(() => setGeo([]));
     return () => { live = false; };
   }, [shelfId, revision, notify]);
@@ -69,7 +69,7 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
           <h1>{t("timeline.title")}</h1>
           <p className="lede">{t("timeline.lede")}</p>
         </div>
-        <div className="segmented" role="tablist" aria-label="Timeline view">
+        <div className="segmented" role="tablist" aria-label={t("timeline.viewLabel")}>
           {(["months", "places"] as Tab[]).map(id => (
             <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
               {tab === id && <motion.span layoutId="seg-pill" className="seg-pill" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}
