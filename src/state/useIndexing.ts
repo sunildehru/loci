@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { onIndexProgress, runIndex } from "../lib/bridge";
 import type { IndexReport, Progress } from "../lib/types";
 import type { Notify } from "./useToasts";
+import { t } from "../lib/i18n";
 
 /** The single active scan (native or sample), shared by every view. */
 export function useIndexing(refresh: () => Promise<void>, notify: Notify, othersBusy: boolean) {
@@ -25,18 +26,25 @@ export function useIndexing(refresh: () => Promise<void>, notify: Notify, others
 
   const start = useCallback(async (id: number) => {
     if (othersBusy || active.current) {
-      notify("Another operation is running", "Wait for it to finish before starting a new scan.");
+      notify(t("toast.busy"), t("toast.busyHint"));
       return;
     }
     try {
       const r = await runShelf(id);
       const changed = r.indexed + r.updated;
       notify(
-        r.cancelled ? "Scan stopped" : changed ? `${changed} file${changed === 1 ? "" : "s"} indexed` : r.errors.length ? "Scan finished with warnings" : "Shelf is up to date",
-        `${r.skipped} skipped · ${r.removed} removed${r.moved ? ` · ${r.moved} moved` : ""} · ${(r.duration_ms / 1000).toFixed(1)}s${r.embedded ? ` · ${r.embedded} photos embedded` : ""}${r.errors.length ? ` · ${r.errors.length} warnings` : ""}`,
+        r.cancelled ? t("toast.scanStopped") : changed ? t(changed === 1 ? "toast.indexedOne" : "toast.indexedMany", { n: changed }) : r.errors.length ? t("toast.scanWarnings") : t("toast.upToDate"),
+        [
+          t("toast.skipped", { n: r.skipped }),
+          t("toast.removed", { n: r.removed }),
+          r.moved ? t("toast.moved", { n: r.moved }) : null,
+          `${(r.duration_ms / 1000).toFixed(1)} s`,
+          r.embedded ? t("toast.embedded", { n: r.embedded }) : null,
+          r.errors.length ? t("toast.warnings", { n: r.errors.length }) : null,
+        ].filter(Boolean).join(" · "),
         r.errors.length ? "warn" : "ok",
       );
-    } catch (e) { notify("Indexing failed", String(e), "warn"); }
+    } catch (e) { notify(t("toast.indexFailed"), String(e), "warn"); }
   }, [othersBusy, notify, runShelf]);
 
   return { progress, indexingShelf, runShelf, cancel, start };

@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { getCard } from "../lib/bridge";
 import type { Card, CardDetail, Hit } from "../lib/types";
 import type { Notify } from "./useToasts";
+import { t } from "../lib/i18n";
 
 /** The card open in the side inspector. Late responses never overwrite a newer one. */
 export function useInspector(notify: Notify) {
@@ -36,9 +37,9 @@ export function useInspector(notify: Notify) {
       const d = await getCard(id);
       if (mine !== request.current) return;
       if (d) { setDetail(d); setOpenCard(d.card); }
-      else { close(); notify("This file is no longer indexed"); }
+      else { close(); notify(t("toast.notIndexed")); }
     } catch (e) {
-      if (mine === request.current) { close(); notify("Could not read file details", String(e), "warn"); }
+      if (mine === request.current) { close(); notify(t("toast.detailsFailed"), String(e), "warn"); }
     } finally {
       if (mine === request.current) setLoading(false);
     }

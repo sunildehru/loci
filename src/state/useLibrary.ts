@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { addShelf as bridgeAddShelf, libraryState, recentCards, removeShelf as bridgeRemoveShelf } from "../lib/bridge";
 import type { Card, LibraryState, Shelf } from "../lib/types";
 import type { Notify } from "./useToasts";
+import { t } from "../lib/i18n";
 
 /** Library snapshot (shelves, stats, recent cards) and shelf membership. */
 export function useLibrary(notify: Notify) {
@@ -16,7 +17,7 @@ export function useLibrary(notify: Notify) {
       setLoadFailed(false);
     } catch (e) {
       setLoadFailed(true);
-      notify("Could not read the library", String(e), "warn");
+      notify(t("toast.libraryFailed"), String(e), "warn");
     }
   }, [notify]);
 
@@ -28,7 +29,7 @@ export function useLibrary(notify: Notify) {
     let live = true;
     recentCards(32, shelfFilter)
       .then(cards => { if (live) setShelfCards({ id: shelfFilter, cards }); })
-      .catch(e => { if (live) notify("Could not read this shelf", String(e), "warn"); });
+      .catch(e => { if (live) notify(t("toast.shelfFailed"), String(e), "warn"); });
     return () => { live = false; };
   }, [shelfFilter, state, notify]);
 
@@ -39,7 +40,7 @@ export function useLibrary(notify: Notify) {
   }, [refresh]);
 
   const removeShelf = useCallback(async (id: number): Promise<boolean> => {
-    try { await bridgeRemoveShelf(id); } catch (e) { notify("Could not remove this shelf", String(e), "warn"); return false; }
+    try { await bridgeRemoveShelf(id); } catch (e) { notify(t("toast.removeFailed"), String(e), "warn"); return false; }
     if (shelfFilter === id) setShelfFilter(null);
     await refresh();
     return true;

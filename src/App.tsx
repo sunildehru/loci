@@ -62,11 +62,11 @@ export default function App() {
   const saveSearches = (next: SavedSearch[]) => {
     const store = libraryStorage();
     try { if (!store) throw new Error("no storage"); store.setItem(SAVED_KEY, JSON.stringify(next)); setSaved(next); }
-    catch { notify("Could not save this search", "Storage is unavailable.", "warn"); }
+    catch { notify(t("toast.searchNotSaved"), t("toast.noStorage"), "warn"); }
   };
   const recallSearch = (s: SavedSearch) => {
     if (s.shelfId !== null && !state?.shelves.some(sh => sh.id === s.shelfId)) {
-      notify("Shelf no longer available", "Remove this saved search or add the folder again.", "warn");
+      notify(t("toast.shelfGone"), t("toast.shelfGoneHint"), "warn");
       return;
     }
     closeDetail(); search.setQuery(s.query); search.setKind(s.kind); setShelfFilter(s.shelfId); setFocusRequest(n => n + 1);
@@ -74,7 +74,7 @@ export default function App() {
 
   const addShelf = useCallback(async (name: string, path: string) => {
     const created = await library.addShelf(name, path);
-    notify(`“${name}” added`, "Reading the folder now.");
+    notify(t("toast.shelfAdded", { name }), t("toast.readingFolder"));
     if (created) indexing.start(created.id);
   }, [library, notify, indexing]);
 
@@ -82,14 +82,14 @@ export default function App() {
     const shelf = state?.shelves.find(s => s.id === id);
     if (!(await library.removeShelf(id))) return;
     if (openCard?.shelf_id === id) closeDetail();
-    notify(`Removed “${shelf?.name ?? "shelf"}”`, "Your files were not touched.");
+    notify(t("toast.shelfRemoved", { name: shelf?.name ?? "" }), t("toast.filesUntouched"));
   }, [closeDetail, library, openCard, state, notify]);
 
   // Drag a folder onto the window to shelve it.
   useEffect(() => onFileDrop(paths => {
     const first = paths[0];
     if (!first) return;
-    addShelf(basename(first), first).catch(e => notify("Could not add that folder", String(e), "warn"));
+    addShelf(basename(first), first).catch(e => notify(t("toast.addFailed"), String(e), "warn"));
   }), [addShelf, notify]);
 
   // First run: an empty library that has not seen the welcome yet.
@@ -256,16 +256,16 @@ export default function App() {
             detail={inspector.detail}
             loading={inspector.loading}
             onClose={closeDetail}
-            onOpen={c => openCardFile(c.id).catch(() => notify("Could not open that file", c.path, "warn"))}
-            onReveal={c => revealCardFile(c.id).catch(() => notify("Could not reveal that file", c.path, "warn"))}
+            onOpen={c => openCardFile(c.id).catch(() => notify(t("toast.openFailed"), c.path, "warn"))}
+            onReveal={c => revealCardFile(c.id).catch(() => notify(t("toast.revealFailed"), c.path, "warn"))}
             onOpenCard={inspector.openById}
             onForget={async (c, exclude) => {
               try {
                 await forgetCard(c.id, exclude);
                 closeDetail();
                 await refresh();
-                notify(`Forgot “${c.title}”`, exclude ? "It will be skipped in future scans. The file was not touched." : "The file was not touched; the next scan may add it back.");
-              } catch (e) { notify("Could not forget that file", String(e), "warn"); }
+                notify(t("toast.forgot", { title: c.title }), exclude ? t("toast.forgotSkip") : t("toast.forgotOnce"));
+              } catch (e) { notify(t("toast.forgetFailed"), String(e), "warn"); }
             }}
             notify={notify}
           />

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { searchFull, type SearchResult } from "../lib/bridge";
 import type { Hit, Kind } from "../lib/types";
 import type { Notify } from "./useToasts";
+import { t } from "../lib/i18n";
 
 /**
  * Debounced search with stale-response protection: a slow earlier query
@@ -25,7 +26,7 @@ export function useSearch(active: boolean, shelfId: number | null, notify: Notif
         setResult(found);
         setSelected(prev => found.hits.some(h => h.card_id === prev) ? prev : found.hits[0]?.card_id ?? null);
       } catch (e) {
-        if (current) { setResult(null); notify("Search could not finish", String(e), "warn"); }
+        if (current) { setResult(null); notify(t("toast.searchFailed"), String(e), "warn"); }
       } finally {
         if (current) setSearching(false);
       }
