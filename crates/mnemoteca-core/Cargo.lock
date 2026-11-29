@@ -1458,6 +1458,7 @@ dependencies = [
  "tokenizers",
  "tracing",
  "ts-rs",
+ "unicode-normalization",
  "ureq 2.12.1",
  "windows",
  "zip 2.6.1",

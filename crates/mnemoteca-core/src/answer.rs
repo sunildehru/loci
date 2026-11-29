@@ -11,7 +11,7 @@
 //! An optional generative step (a local LLM) is layered on by the shell;
 //! it receives these same cited passages and nothing else.
 
-use crate::query::{is_stopword, Query};
+use crate::query::{fold, is_stopword, Query};
 use crate::store::search::Vectors;
 use crate::{Result, Store, TextEmbedder};
 use serde::Serialize;
@@ -107,7 +107,7 @@ impl Store {
             .terms
             .iter()
             .filter(|t| !is_stopword(t))
-            .cloned()
+            .map(|t| fold(t))
             .collect();
         let idf = self.term_weights(&terms)?;
 
@@ -142,7 +142,7 @@ impl Store {
                 let words: HashSet<String> = text
                     .split(|c: char| !c.is_alphanumeric())
                     .filter(|w| !w.is_empty())
-                    .map(str::to_lowercase)
+                    .map(fold)
                     .collect();
                 let covered: f32 = terms
                     .iter()
@@ -338,6 +338,38 @@ mod tests {
         let src = &a.sources[a.sentences[0].source - 1];
         assert_eq!(src.title, "Lease");
         assert_eq!(src.n, a.sentences[0].source);
+    }
+
+    /// The index folds accents (unicode61 remove_diacritics 2), so a question
+    /// typed without them finds the passage; the sentence chosen from it must
+    /// be scored the same way, in either direction.
+    #[test]
+    fn accents_do_not_change_which_sentence_answers() {
+        let s = Store::in_memory().unwrap();
+        s.add_shelf("T", &crate::test_root()).unwrap();
+        let body = "La mudanza llega en junio con todo el equipo. La renovación llega en marzo de cada año. \
+                    El dueño vive en Oporto desde hace tiempo.";
+        s.put_card(
+            1,
+            "/x/contrato.md",
+            "Contrato",
+            "md",
+            "doc",
+            "{}",
+            1,
+            1,
+            body,
+            &[body.into()],
+        )
+        .unwrap();
+        for question in ["renovacion", "¿renovación?", "RENOVACIÓN"] {
+            let a = s.answer(question, None, None, None).unwrap();
+            assert_eq!(
+                a.sentences.first().map(|x| x.text.as_str()),
+                Some("La renovación llega en marzo de cada año."),
+                "{question}"
+            );
+        }
     }
 
     #[test]

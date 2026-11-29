@@ -289,6 +289,17 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 
+/// Lowercase and strip accents the way the index's `unicode61
+/// remove_diacritics 2` tokenizer does, so text compared outside SQLite
+/// ("renovación" in a sentence, "renovacion" in a question) agrees with it.
+pub fn fold(s: &str) -> String {
+    use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+    s.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect::<String>()
+        .to_lowercase()
+}
+
 /// Split into FTS-safe lowercase words, the same way the FTS tokenizer does.
 fn words(s: &str) -> Vec<String> {
     s.split(|c: char| !c.is_alphanumeric())
