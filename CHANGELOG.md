@@ -60,6 +60,10 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - File opening and revealing go through card ids confined to their shelf.
 - IPC types are generated from Rust (ts-rs) and checked in CI; the stylesheet is split by area.
 - `INDEX_VERSION` is `index-v3`: existing cards are processed once more (content hashes, titles).
+- **Faster search** (criterion benchmark, 5k cards / 20k passages): words 126 → 20 ms, because
+  FTS5 now picks the top passages before snippets are built; words + meaning 269 → 33–37 ms, as
+  passage vectors stay in memory per connection, invalidated by `PRAGMA data_version`.
+- Watched shelves show a quiet mark in the sidebar.
 
 ### Fixed
 
@@ -70,6 +74,8 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - Primary buttons disappeared on hover in the night theme.
 - "Memory of the day" could feature a "(1)" copy.
 - Did-you-mean, answers and related cards failed on read-only connections.
+- A panic in one file's reader is contained to that file: release builds unwind instead of
+  aborting, so `catch_unwind` around each file can do its job.
 
 ### Known limits
 

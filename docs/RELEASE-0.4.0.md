@@ -24,11 +24,12 @@ are in Settings → Recognition: meaning (~34 MB), photos by look (~149 MB), and
 
 | Check | Result |
 |---|---|
-| Engine | 111 tests passed on Windows 11, without models and with real PaddleOCR, Windows Media OCR and bge-small loaded (CLIP not loaded in this run; its tests skip). rustfmt and `clippy -D warnings` clean. |
+| Engine | 120 tests passed on Windows 11 (including property tests that feed every reader random and damaged bytes), without models and with real PaddleOCR, Windows Media OCR and bge-small loaded (CLIP not loaded in this run; its tests skip). rustfmt and `clippy -D warnings` clean. |
+| Speed | Criterion benchmark, 5k cards / 20k passages: words 126 → 20 ms, words + filters 48 → 9.5 ms, words + meaning 269 → 33–37 ms. |
 | Relevance | Keyword queries MRR 1.000, recall@3 1.000 (n=18). With bge-small, all queries MRR 0.958, recall@3 0.958 (n=24); keyword subset unchanged at 1.000. One meaning query is still missed and is left as a known gap. |
 | CLI and MCP | 6 tests: arguments, read-only connection refuses writes, MCP handshake, tools, JSON-RPC errors. |
 | Desktop shell | 5 tests (busy guard, loopback-only model endpoint, settings whitelist, staged restore, grounded prompt); fmt and clippy clean; debug build links on Windows with ONNX Runtime statically linked. |
-| Interface | 85 unit and component tests (17 files); type-check and production build; the browser smoke suite covers saved scopes, workflows, query chips, did-you-mean, Ask, tags and notes, timeline and places, collections, tidy, theme, palette routing and 980/390 px layouts. |
+| Interface | 91 unit and component tests (18 files), including catalog checks that hold Spanish to every key and placeholder; type-check and production build; the browser smoke suite covers saved scopes, workflows, query chips, did-you-mean, Ask, tags and notes, timeline and places, collections, tidy, theme, palette routing and 980/390 px layouts. |
 | Native run, Windows 11 | Driven over WebView2's debugging port with a fixture shelf: first-run welcome, shelf add and scan (6 files, 4.0 s), email and notebook search, an image-only PDF found through Windows OCR, an invoice found by meaning only, an Ask answer quoting the rent sentence, persistence across restart, a new file picked up by the watcher in 10 s, no console errors. |
 
 What the native run also showed, and what was fixed because of it: Escape did not skip the welcome
