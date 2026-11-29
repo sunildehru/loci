@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isDesktop, modelStatus, onIndexProgress, onVisualProgress, search, visualIndex } from "./bridge";
 import type { Hit, IndexReport, Kind, LibraryState, ModelStatus, Progress, VisualProgress } from "./types";
 import { HISTORY_LIMIT, initialSteps, loadHistory, prerequisite, reportSummary, saveHistory, scopedFiles, stopSteps, transitionStep, type RecipeId, type RunMetadata, type WorkflowStep } from "./workflows";
+import { t } from "./i18n";
 
 export interface WorkflowsProps {
   state: LibraryState | null;
@@ -55,7 +56,7 @@ export function useWorkflows(props: WorkflowsProps) {
       const status = await modelStatus();
       if (mounted.current && token === modelRequest.current) setModels(status);
     } catch (e) {
-      if (mounted.current && token === modelRequest.current) { setModels(null); setModelError(`Could not check local models: ${String(e)}`); }
+      if (mounted.current && token === modelRequest.current) { setModels(null); setModelError(t("wf.msg.modelsFailed", { error: String(e) })); }
     } finally { if (mounted.current && token === modelRequest.current) setCheckingModels(false); }
   }, []);
   useEffect(() => { if ((props.active ?? true) && recipe === "photos") void checkModels(); }, [props.active, recipe, checkModels]);
@@ -99,17 +100,17 @@ export function useWorkflows(props: WorkflowsProps) {
     }
     function finish(status: "completed" | "failed" | "cancelled", text: string) {
       if (mounted.current) { setRunStatus(status); setSummary(text); }
-      persist(historyRef.current.map((r) => r.id === runMeta.id ? { ...r, status, finishedAt: Date.now(), summary: status === "failed" ? "Run failed. Review the current session for engine details." : text } : r));
+      persist(historyRef.current.map((r) => r.id === runMeta.id ? { ...r, status, finishedAt: Date.now(), summary: status === "failed" ? t("wf.msg.runFailed") : text } : r));
     }
     try {
       step(0, "running");
       if (recipe === "photos") {
         const localModels = await modelStatus();
         if (mounted.current) setModels(localModels);
-        if (!localModels.visual) throw new Error("The visual model is not installed. No download was started. Open Settings to install it explicitly.");
-        step(0, "completed", "Installed visual model verified; no downloads.");
+        if (!localModels.visual) throw new Error(t("wf.msg.modelMissing"));
+        step(0, "completed", t("wf.msg.modelVerified"));
       } else {
-        step(0, "completed", `${shelf.name} · ${shelf.cards} indexed files`);
+        step(0, "completed", t("wf.msg.shelfChecked", { name: shelf.name, n: shelf.cards }));
       }
       step(1, "running");
       let text = "";
@@ -119,35 +120,35 @@ export function useWorkflows(props: WorkflowsProps) {
         if (mounted.current) setReport(result);
         text = reportSummary(result);
         if (result.cancelled) {
-          currentSteps = stopSteps(currentSteps, "cancelled", "Engine confirmed cancellation. Partial changes may have been indexed.");
+          currentSteps = stopSteps(currentSteps, "cancelled", t("wf.msg.cancelConfirmed"));
           if (mounted.current) setSteps(currentSteps);
           // Even cancelled scans may have committed files; reload their real counts.
           let refreshNote = "";
-          try { await p.onRefresh(); } catch { refreshNote = " Library counts could not be reloaded."; }
-          finish("cancelled", `${text}. Cancelled; partial results retained.${refreshNote}`);
+          try { await p.onRefresh(); } catch { refreshNote = ` ${t("wf.msg.countsFailed")}`; }
+          finish("cancelled", `${text}. ${t("wf.msg.cancelled")}${refreshNote}`);
           return;
         }
         step(1, "completed", text);
         step(2, "running");
         await p.onRefresh();
-        step(2, "completed", "Shelf counts and recent cards reloaded.");
+        step(2, "completed", t("wf.msg.shelfReloaded"));
       } else if (recipe === "photos") {
         offProgress = onVisualProgress((value) => { if (mounted.current) setVisual(value); });
         const count = await visualIndex((value) => { if (mounted.current) setVisual(value); }, shelf.id);
-        text = `${count.toLocaleString()} photos embedded in ${shelf.name}${count === 0 ? " — no new embeddings created" : ""}`;
+        text = t("wf.msg.photosDone", { n: count.toLocaleString(), name: shelf.name }) + (count === 0 ? ` — ${t("wf.msg.noneNew")}` : "");
         step(1, "completed", text);
         step(2, "running");
         await p.onRefresh();
         const nextModels = await modelStatus();
         if (mounted.current) setModels(nextModels);
-        step(2, "completed", "Library counts and installed model status refreshed.");
+        step(2, "completed", t("wf.msg.libraryReloaded"));
       } else {
         const hits = await search(query.trim(), 40, shelf.id, kind);
-        step(1, "completed", `${hits.length} matching chunks returned.`);
+        step(1, "completed", t("wf.msg.chunks", { n: hits.length }));
         step(2, "running");
         const files = scopedFiles(hits, shelf.id, kind);
         if (mounted.current) setResults(files);
-        text = `${files.length} matching ${files.length === 1 ? "file" : "files"} in ${shelf.name}${hits.length >= 40 ? " (40-chunk limit reached)" : ""}`;
+        text = t(files.length === 1 ? "wf.msg.fileFound" : "wf.msg.filesFound", { n: files.length, name: shelf.name }) + (hits.length >= 40 ? ` (${t("wf.msg.limit")})` : "");
         step(2, "completed", text);
       }
       finish("completed", text);
@@ -165,7 +166,7 @@ export function useWorkflows(props: WorkflowsProps) {
   function cancel() {
     if (!locked.current || recipe !== "refresh" || cancelRequested || steps[1]?.state !== "running") return;
     try { currentProps.current.onCancelShelf(); setCancelRequested(true); }
-    catch (error) { setSummary(`Cancellation request failed: ${String(error)}`); }
+    catch (error) { setSummary(t("wf.msg.cancelFailed", { error: String(error) })); }
   }
   return { recipe, chooseRecipe, shelfId, setShelfId, query, setQuery, kind, setKind, models, checkingModels, modelError, checkModels,
     steps, selectedStep, setSelectedStep, busy, cancelRequested, scan: props.progress ?? scan, visual, results, report, summary, runStatus, history, storageWarning, blocked, run, cancel };
