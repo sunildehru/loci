@@ -53,11 +53,15 @@ const STOPWORDS: &[&str] = &[
     "from", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my",
     "of", "on", "or", "our", "so", "that", "the", "their", "them", "there", "they", "this", "to",
     "was", "we", "were", "what", "when", "where", "which", "who", "why", "will", "with", "you",
-    "your",
+    "your", // Spanish, the interface's second language; stored accent-folded.
+    "al", "como", "con", "cual", "cuando", "de", "del", "donde", "el", "en", "era", "es", "esa",
+    "ese", "eso", "esta", "este", "esto", "fue", "hay", "la", "las", "le", "les", "lo", "los",
+    "mis", "muy", "o", "para", "pero", "por", "que", "quien", "se", "son", "su", "sus", "tu",
+    "tus", "un", "una", "unas", "unos", "y", "ya",
 ];
 
 pub fn is_stopword(w: &str) -> bool {
-    STOPWORDS.contains(&w)
+    STOPWORDS.contains(&w) || STOPWORDS.contains(&fold(w).as_str())
 }
 
 impl Query {

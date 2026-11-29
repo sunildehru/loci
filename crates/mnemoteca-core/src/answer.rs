@@ -372,6 +372,34 @@ mod tests {
         }
     }
 
+    /// Spanish function words must not outvote the word the question is about.
+    #[test]
+    fn spanish_function_words_do_not_choose_the_answer() {
+        let s = Store::in_memory().unwrap();
+        s.add_shelf("T", &crate::test_root()).unwrap();
+        let body = "La mudanza es la semana del lunes, en junio. Renovación en marzo, cada año, sin falta.";
+        s.put_card(
+            1,
+            "/x/notas.md",
+            "Notas",
+            "md",
+            "doc",
+            "{}",
+            1,
+            1,
+            body,
+            &[body.into()],
+        )
+        .unwrap();
+        let a = s
+            .answer("¿cuándo es la renovación?", None, None, None)
+            .unwrap();
+        assert_eq!(
+            a.sentences.first().map(|x| x.text.as_str()),
+            Some("Renovación en marzo, cada año, sin falta.")
+        );
+    }
+
     #[test]
     fn no_sources_means_no_answer_rather_than_a_guess() {
         let s = Store::in_memory().unwrap();
