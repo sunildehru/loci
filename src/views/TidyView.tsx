@@ -8,7 +8,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import type { Card } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/tidy.css";
-import { t } from "../lib/i18n";
+import { t, tn } from "../lib/i18n";
 
 export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
   shelfId: number | null;
@@ -66,7 +66,7 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
                 <Icon name={g.kind === "identical" ? "copies" : "image"} size={13} />
                 {g.kind === "identical" ? t("tidy.identical") : t("tidy.lookalike")}
               </span>
-              <span className="tidy-count">{g.cards.length} files{g.reclaimable ? ` · ${bytes(g.reclaimable)} in copies` : ""}</span>
+              <span className="tidy-count">{tn("count.files", g.cards.length)}{g.reclaimable ? ` · ${t("tidy.inCopies", { size: bytes(g.reclaimable) })}` : ""}</span>
             </header>
             <div className="tidy-members">
               {(g.cards as unknown as Card[]).map((c, j) => (

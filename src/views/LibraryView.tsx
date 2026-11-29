@@ -18,7 +18,7 @@ import {
   type LibraryState,
   type Shelf,
 } from "../lib/types";
-import { locale, t } from "../lib/i18n";
+import { locale, t, tn } from "../lib/i18n";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -439,7 +439,7 @@ function ChapterCard({
       </div>
       <span className="chapter-name">{shelf.name}</span>
       <span className="chapter-path mono">{homeShort(shelf.path)}</span>
-      <span className="chapter-meter" role="meter" aria-label={`${shelf.name}: share of library files`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shelfShare(shelf.cards, totalFiles)} aria-valuetext={`${shelf.cards} of ${totalFiles} files`}>
+      <span className="chapter-meter" role="meter" aria-label={t("lib.shareLabel", { name: shelf.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shelfShare(shelf.cards, totalFiles)} aria-valuetext={t("lib.shareValue", { n: shelf.cards, total: totalFiles })}>
         <motion.span
           initial={{ width: 0 }}
           animate={{ width: `${shelfShare(shelf.cards, totalFiles)}%` }}
@@ -447,7 +447,7 @@ function ChapterCard({
         />
       </span>
       <span className="chapter-bottom">
-        <span>{shelf.cards.toLocaleString()} files</span>
+        <span>{tn("count.files", shelf.cards)}</span>
         <span>{shelf.indexed_at ? relative(shelf.indexed_at) : "not indexed"}</span>
       </span>
     </motion.div>

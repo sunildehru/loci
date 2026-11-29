@@ -625,6 +625,30 @@ const en = {
   "wf.msg.cancelFailed": "Cancellation request failed: {error}",
   "wf.msg.fileFound": "{n} matching file in {name}",
   "wf.msg.filesFound": "{n} matching files in {name}",
+  "welcome.keys.search": "words,",
+  "welcome.keys.ask": "a question; answers are quoted from your files",
+  "welcome.keys.palette": "for everything else",
+  "welcome.model.text": "Meaning",
+  "welcome.model.textBody": "about 34 MB · finds passages without shared words",
+  "welcome.model.visualBody": "about 149 MB · “a paper receipt”, “a beach at dusk”",
+  "welcome.model.ocrBody": "built into macOS and Windows; about 13 MB elsewhere",
+  "search.forgetSaved": "Forget saved search {query}",
+  "wf.stepN": "Step {n}",
+  "dialog.chooseFolder": "Choose a folder",
+  "dialog.backup": "Back up the library",
+  "dialog.restore": "Restore a library backup",
+  "dialog.libraryFile": "Mnemoteca library",
+  "count.files.one": "{n} file",
+  "count.files.many": "{n} files",
+  "count.photos.one": "{n} photograph",
+  "count.photos.many": "{n} photographs",
+  "count.geotagged.one": "{n} geotagged photograph",
+  "count.geotagged.many": "{n} geotagged photographs",
+  "count.near.one": "{n} photograph near {place}",
+  "count.near.many": "{n} photographs near {place}",
+  "lib.shareLabel": "{name}: share of library files",
+  "lib.shareValue": "{n} of {total} files",
+  "tidy.inCopies": "{size} in copies",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -715,6 +739,13 @@ export function useLocale(): string {
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
   const template = active[key] ?? en[key];
   return template.replace(/\{(\w+)\}/g, (_, name: string) => (name in vars ? String(vars[name]) : `{${name}}`));
+}
+
+type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near";
+
+/** A count with its noun: "1 file", "3 files". Each catalog spells both forms. */
+export function tn(base: Counted, n: number, vars: Record<string, string | number> = {}): string {
+  return t(n === 1 ? `${base}.one` : `${base}.many`, { n: n.toLocaleString(current), ...vars });
 }
 
 /** For tests and new catalogs: keys a catalog has not translated yet. */

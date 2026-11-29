@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { es } from "./locales/es";
-import { LOCALE_KEY, missingKeys, pickLocale, placeholderMismatches, readLocalePref, resolveLocale, setLocale, setLocalePref, t } from "./i18n";
+import { LOCALE_KEY, missingKeys, pickLocale, placeholderMismatches, readLocalePref, resolveLocale, setLocale, setLocalePref, t, tn } from "./i18n";
 
 describe("i18n", () => {
   it("fills placeholders and leaves unknown ones visible", () => {
@@ -46,5 +46,14 @@ describe("i18n", () => {
     expect(data.has(LOCALE_KEY)).toBe(false);
     setLocale("en");
     expect(t("nav.library")).toBe("Library");
+  });
+  it("counts with the right noun form", () => {
+    expect(tn("count.files", 1)).toBe("1 file");
+    expect(tn("count.files", 1200)).toBe("1,200 files");
+    expect(tn("count.near", 2, { place: "38.72, -9.14" })).toBe("2 photographs near 38.72, -9.14");
+    setLocale("es");
+    expect(tn("count.photos", 1)).toBe("1 fotografía");
+    expect(tn("count.files", 1200)).toBe("1200 archivos");
+    setLocale("en");
   });
 });

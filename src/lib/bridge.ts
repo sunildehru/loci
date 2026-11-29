@@ -171,7 +171,7 @@ export async function visualIndex(
 
 export async function pickFolder(): Promise<string | null> {
   if (!isDesktop) return "/Users/sunildehru/Research/new-shelf";
-  const result = await openDialog({ directory: true, multiple: false, title: "Choose a folder" });
+  const result = await openDialog({ directory: true, multiple: false, title: t("dialog.chooseFolder") });
   return typeof result === "string" ? result : null;
 }
 
@@ -332,6 +332,7 @@ import type { Answer } from "./generated/Answer";
 import type { DuplicateGroup } from "./generated/DuplicateGroup";
 import type { MonthBucket } from "./generated/MonthBucket";
 import type { Place } from "./generated/Place";
+import { t } from "./i18n";
 
 export async function ask(question: string, shelfId: number | null = null): Promise<Answer> {
   if (!isDesktop) { await new Promise(r => setTimeout(r, 350)); return mock.ask(question); }
@@ -386,7 +387,7 @@ export async function exportLibrary(): Promise<string | null> {
   if (!isDesktop) return null;
   const { save } = await import("@tauri-apps/plugin-dialog");
   const stamp = new Date().toISOString().slice(0, 10);
-  const dest = await save({ title: "Back up the library", defaultPath: `mnemoteca-${stamp}.mnemoteca`, filters: [{ name: "Mnemoteca library", extensions: ["mnemoteca", "db"] }] });
+  const dest = await save({ title: t("dialog.backup"), defaultPath: `mnemoteca-${stamp}.mnemoteca`, filters: [{ name: t("dialog.libraryFile"), extensions: ["mnemoteca", "db"] }] });
   if (!dest) return null;
   await invoke<void>("export_library", { dest });
   return dest;
@@ -394,7 +395,7 @@ export async function exportLibrary(): Promise<string | null> {
 
 export async function stageRestore(): Promise<number | null> {
   if (!isDesktop) return null;
-  const source = await openDialog({ title: "Restore a library backup", multiple: false, filters: [{ name: "Mnemoteca library", extensions: ["mnemoteca", "db"] }] });
+  const source = await openDialog({ title: t("dialog.restore"), multiple: false, filters: [{ name: t("dialog.libraryFile"), extensions: ["mnemoteca", "db"] }] });
   if (typeof source !== "string") return null;
   return invoke<number>("stage_restore", { source });
 }

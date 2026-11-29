@@ -6,7 +6,7 @@ import { KIND_LABEL, KINDS } from "../lib/types";
 import { useWorkflows, type WorkflowsProps } from "../lib/useWorkflows";
 import { RECIPES, recipeFor } from "../lib/workflows";
 import "../styles/workflows.css";
-import { locale, t } from "../lib/i18n";
+import { locale, t, tn } from "../lib/i18n";
 
 export function WorkflowsView(props: WorkflowsProps) {
   const w = useWorkflows(props);
@@ -57,7 +57,7 @@ export function WorkflowsView(props: WorkflowsProps) {
               <label htmlFor="wf-shelf">{t("wf.shelf")} <span>{t("wf.required")}</span></label>
               <select id="wf-shelf" value={w.shelfId ?? ""} onChange={(e) => w.setShelfId(e.target.value === "" ? null : Number(e.target.value))} disabled={controlsDisabled || !props.state} aria-describedby="wf-shelf-help">
                 <option value="">{t("wf.selectShelf")}</option>
-                {props.state?.shelves.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.cards} files</option>)}
+                {props.state?.shelves.map((s) => <option key={s.id} value={s.id}>{s.name} · {tn("count.files", s.cards)}</option>)}
               </select>
               <p id="wf-shelf-help" className="wf-field-help">{shelf ? homeShort(shelf.path) : props.state?.shelves.length === 0 ? t("wf.noShelves") : t("wf.noAuto")}</p>
             </div>
@@ -77,7 +77,7 @@ export function WorkflowsView(props: WorkflowsProps) {
               {w.steps.map((s, index) => <li key={s.title} className={`wf-flow-step ${s.state} ${w.selectedStep === index ? "selected" : ""}`}><button type="button" aria-pressed={w.selectedStep === index} aria-label={t("wf.stepLabel", { n: index + 1, title: s.title, state: t(`wf.state.${s.state}`) })} onClick={() => w.setSelectedStep(index)}><span className="wf-step-number">{s.state === "completed" ? <Icon name="check" size={16} /> : index + 1}</span><span className="wf-step-copy"><strong>{s.title}</strong><span>{t(`wf.state.${s.state}`)}</span></span>{s.state === "running" && <span className="wf-live-dot" aria-hidden="true" />}</button></li>)}
             </ol>
             <div className="wf-step-inspector" aria-labelledby="wf-selected-step">
-              <span className="wf-overline">Step {w.selectedStep + 1}</span><h3 id="wf-selected-step">{selected.title}</h3><p>{selected.detail}</p>{selected.note && <p className={`wf-step-note ${selected.state === "failed" ? "wf-error" : ""}`}>{selected.note}</p>}
+              <span className="wf-overline">{t("wf.stepN", { n: w.selectedStep + 1 })}</span><h3 id="wf-selected-step">{selected.title}</h3><p>{selected.detail}</p>{selected.note && <p className={`wf-step-note ${selected.state === "failed" ? "wf-error" : ""}`}>{selected.note}</p>}
             </div>
           </div>
           {w.busy && <div className="wf-progress" role="status" aria-live="polite">

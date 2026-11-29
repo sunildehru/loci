@@ -232,7 +232,7 @@ export function SearchView({
               {saved.length > 0 && <section className="saved-list" aria-label={t("search.savedList")}><p>{t("search.savedList")}</p>
                 {saved.map(s => <div className="saved-query-row" key={searchKey(s)}>
                   <button className="recall-query" onClick={() => onRecall(s)}><Icon name="search" size={14}/><strong>{s.query}</strong><small>{s.shelfId === null ? t("search.allShelves") : shelves.find(sh => sh.id === s.shelfId)?.name ?? t("search.removedShelf")} · {s.kind ? KIND_LABEL[s.kind] : t("wf.allKinds")}</small></button>
-                  <button className="icon-btn" aria-label={`Forget saved search ${s.query}`} onClick={() => onForget(s)}><Icon name="close" size={13}/></button>
+                  <button className="icon-btn" aria-label={t("search.forgetSaved", { query: s.query })} onClick={() => onForget(s)}><Icon name="close" size={13}/></button>
                 </div>)}
               </section>}
               {!isDesktop && <><p>{t("search.trySample")}</p>

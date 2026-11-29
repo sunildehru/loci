@@ -89,16 +89,16 @@ export function Welcome({ open, onAddShelf, onSettings, onClose }: {
                   <>
                     <h2 id="welcome-title">{t("welcome.find.title")}</h2>
                     <div className="welcome-keys">
-                      <div><Kbd>{mod}F</Kbd><span><strong>Search</strong> words, <code>"phrases"</code>, <code>kind:pdf</code>, <code>after:2024-03</code></span></div>
-                      <div><Kbd>{mod}J</Kbd><span><strong>Ask</strong> a question; answers are quoted from your files</span></div>
-                      <div><Kbd>{mod}K</Kbd><span><strong>Command palette</strong> for everything else</span></div>
+                      <div><Kbd>{mod}F</Kbd><span><strong>{t("nav.search")}</strong> {t("welcome.keys.search")} <code>"phrases"</code>, <code>kind:pdf</code>, <code>after:2024-03</code></span></div>
+                      <div><Kbd>{mod}J</Kbd><span><strong>{t("nav.ask")}</strong> {t("welcome.keys.ask")}</span></div>
+                      <div><Kbd>{mod}K</Kbd><span><strong>{t("keys.palette")}</strong> {t("welcome.keys.palette")}</span></div>
                     </div>
                     <div className="welcome-models">
                       <p><Icon name="sparkle" size={14} /> {t("welcome.models.lead")}</p>
                       <ul>
-                        <li><strong>Meaning</strong> · about 34 MB · finds passages without shared words</li>
-                        <li><strong>Photos by look</strong> · about 149 MB · “a paper receipt”, “a beach at dusk”</li>
-                        <li><strong>Text in photos</strong> · built into macOS and Windows; about 13 MB elsewhere</li>
+                        <li><strong>{t("welcome.model.text")}</strong> · {t("welcome.model.textBody")}</li>
+                        <li><strong>{t("lib.ledger.visual")}</strong> · {t("welcome.model.visualBody")}</li>
+                        <li><strong>{t("recog.ocr")}</strong> · {t("welcome.model.ocrBody")}</li>
                       </ul>
                       <button className="btn sm ghost" onClick={() => { finish(); onSettings(); }}>{t("welcome.models.open")}</button>
                     </div>

@@ -9,7 +9,7 @@ import { aspect, barScale, cluster, fillMonths, fitBounds, gridStep, monthLabel,
 import type { Card } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/timeline-view.css";
-import { t } from "../lib/i18n";
+import { t, tn } from "../lib/i18n";
 
 type Tab = "months" | "places";
 
@@ -93,7 +93,7 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
                     key={b.month}
                     role="option"
                     aria-selected={b.month === month}
-                    aria-label={`${monthLabel(b.month, "long")}: ${b.cards} files, ${b.photos} photos`}
+                    aria-label={`${monthLabel(b.month, "long")}: ${tn("count.files", b.cards)}, ${tn("count.photos", b.photos)}`}
                     className={`river-bar ${b.month === month ? "on" : ""} ${b.cards === 0 ? "empty" : ""}`}
                     disabled={b.cards === 0}
                     onClick={() => setMonth(b.month)}
@@ -122,7 +122,7 @@ export function TimelineView({ shelfId, shelfName, revision, notify, onOpenCard 
               <motion.section key={selected.month} className="month" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <div className="month-head">
                   <h2>{monthLabel(selected.month, "long")}</h2>
-                  <span>{selected.cards} file{selected.cards === 1 ? "" : "s"}{selected.photos ? ` · ${selected.photos} photograph${selected.photos === 1 ? "" : "s"}` : ""}</span>
+                  <span>{tn("count.files", selected.cards)}{selected.photos ? ` · ${tn("count.photos", selected.photos)}` : ""}</span>
                 </div>
                 {cards === null ? (
                   <div className="month-grid">{[0, 1, 2, 3].map(i => <div key={i} className="skeleton month-skel" />)}</div>
@@ -189,7 +189,7 @@ function PlacesMap({ places, onOpenCard }: { places: Place[] | null; onOpenCard:
 
   return (
     <div className="places">
-      <svg className="places-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${places.length} geotagged photographs`}>
+      <svg className="places-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tn("count.geotagged", places.length)}>
         <defs>
           <radialGradient id="glow"><stop offset="0%" stopColor="var(--bronze)" stopOpacity="0.55" /><stop offset="100%" stopColor="var(--bronze)" stopOpacity="0" /></radialGradient>
         </defs>
@@ -203,7 +203,7 @@ function PlacesMap({ places, onOpenCard }: { places: Place[] | null; onOpenCard:
             <g key={i} className={`pin ${on ? "on" : ""}`} transform={`translate(${x} ${y})`}
               onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
               onClick={() => onOpenCard(g.places[0].card_id, { title: g.places[0].title, path: g.places[0].path, kind: "image" })}
-              tabIndex={0} role="button" aria-label={`${g.places.length} photograph${g.places.length === 1 ? "" : "s"} near ${g.lat.toFixed(2)}, ${g.lon.toFixed(2)}`}
+              tabIndex={0} role="button" aria-label={tn("count.near", g.places.length, { place: `${g.lat.toFixed(2)}, ${g.lon.toFixed(2)}` })}
               onKeyDown={e => { if (e.key === "Enter") onOpenCard(g.places[0].card_id); }}>
               <circle r={r * 3} fill="url(#glow)" />
               <circle r={r} className="pin-dot" />
