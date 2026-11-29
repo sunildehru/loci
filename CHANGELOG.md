@@ -45,7 +45,10 @@ All notable changes to Mnemoteca are recorded here. The format follows
   `stats`, and four read-only MCP tools over stdio.
 - **Local logs** (seven days, never search text) and a redacted **diagnostics** report.
 - **Accessibility**: a visible focus ring on every control, a skip link, `prefers-contrast` and
-  forced-colours support; groundwork for **translations** (typed message catalog).
+  forced-colours support.
+- **Spanish**, and a **language setting** (follow the system, or pick one). Every interface
+  string, notice, plural and date comes from a typed catalog; a test holds each translation to
+  the full key set and to English's placeholders.
 - **Tag-driven releases** for Linux, macOS and Windows with generated notes and checksums.
 
 ### Changed

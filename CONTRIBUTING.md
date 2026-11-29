@@ -51,9 +51,25 @@ processed again (see `INCREMENTAL.md`).
 
 ## Translations
 
-Strings live in `src/lib/i18n.ts`. Add a catalog keyed by language code; untranslated keys fall
-back to English, and `missingKeys()` lists what is left. Move a view's strings into the catalog
-before translating it.
+English strings live in `src/lib/i18n.ts`; each other language is one file in
+`src/lib/locales/` (see `es.ts`). To add one:
+
+1. Copy `es.ts` to `<code>.ts` and translate the values. Keep every `{placeholder}`.
+2. Register it in `catalogs` and in `LANGUAGES` (named in its own language) in `i18n.ts`.
+3. Add it to the catalog test in `i18n.test.ts`: `missingKeys()` must be empty and
+   `placeholderMismatches()` must find nothing.
+
+Some habits keep strings translatable:
+
+- Call `t()` while rendering, never at module scope; a constant built at import keeps the
+  language it was built in. For tables of labels, store keys or use getters (see `KIND_LABEL`).
+- Counts go through `tn("count.files", n)`, which picks the singular or plural form, rather
+  than appending an `s`.
+- Give each sentence its own key with placeholders instead of joining fragments, so a
+  translation can reorder it.
+- Dates use `toLocaleDateString(locale(), …)`, not `undefined`, so they follow the setting.
+
+File names, tags and the diagnostics report are never translated.
 
 ## Adding a file format
 

@@ -31,6 +31,7 @@ computer; optional model downloads are the one explicit network exception.
 - **Live watching**, per-shelf **exclusions** and `.gitignore`, and per-shelf **photo privacy**.
 - **Scanned PDFs** are read page by page; **email**, **Jupyter notebooks**, legacy **.xls/.ods**
   and the **text inside ZIP archives** are indexed.
+- **In English or Spanish**, following your system or a choice in Settings.
 - A **night reading room** theme, a first-run welcome, a global quick-search shortcut
   (`Ctrl/⌘+Shift+Space`) and a tray icon.
 - A **command line** and a read-only **MCP server** (`mnemoteca mcp`) for AI assistants.
