@@ -85,7 +85,7 @@ export function LibraryView({
     else groups.push({ label, items: [c] });
   }
 
-  const latest = stats?.last_indexed ? relative(stats.last_indexed) : "never";
+  const latest = relative(stats?.last_indexed);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -108,7 +108,7 @@ export function LibraryView({
           <div className="page-actions">
             {shelf && (
               <button className="btn ghost" onClick={onClearShelf}>
-                <Icon name="close" size={14} /> All shelves
+                <Icon name="close" size={14} /> {t("search.allShelves")}
               </button>
             )}
             <button className="btn primary" onClick={onAddShelf}>
@@ -169,11 +169,11 @@ export function LibraryView({
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          <span>{stats ? `${stats.chunks.toLocaleString()} passages` : "—"}</span>
+          <span>{stats ? t("lib.meta.passages", { n: stats.chunks.toLocaleString() }) : "—"}</span>
           <span className="rule-dot" />
-          <span>{bytes(stats?.bytes ?? 0)} on disk</span>
+          <span>{t("lib.meta.disk", { size: bytes(stats?.bytes ?? 0) })}</span>
           <span className="rule-dot" />
-          <span>Indexed {latest}</span>
+          <span>{t("lib.meta.indexed", { when: latest })}</span>
         </motion.div>
       </header>
 
@@ -334,12 +334,12 @@ function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
             <span className="lead-document-note">A page from your library</span>
           </span>
         )}
-        {isPhoto && meta.taken_at && <span className="lead-photo-note"><span>From the camera roll</span><strong>{cameraDate(meta.taken_at)}</strong></span>}
+        {isPhoto && meta.taken_at && <span className="lead-photo-note"><span>{t("lib.cameraRoll")}</span><strong>{cameraDate(meta.taken_at)}</strong></span>}
         <span className="lead-caption">
           <KindIcon kind={card.kind} path={card.path} size={16} />
           <span>{card.ext.toUpperCase()}</span>
           <span className="rule-dot" />
-          <span>Modified {relative(card.modified)}</span>
+          <span>{t("lib.modified", { when: relative(card.modified) })}</span>
         </span>
       </button>
 

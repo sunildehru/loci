@@ -92,7 +92,7 @@ export function Sidebar({
       <div className="sidebar-section">
         <div className="section-head">
           <span>{t("shelves.title")}</span>
-          <button className="icon-btn" onClick={onAddShelf} title="Add a shelf" aria-label="Add a shelf">
+          <button className="icon-btn" onClick={onAddShelf} title={t("shelves.add")} aria-label={t("shelves.add")}>
             <Icon name="plus" size={15} />
           </button>
         </div>
@@ -114,7 +114,7 @@ export function Sidebar({
             >
               <Icon name="folder" size={15} />
               <span className="shelf-name">{s.name}</span>
-              {watched.includes(s.id) && <span className="watch-dot" title="Watching for changes" aria-label="watching" />}
+              {watched.includes(s.id) && <span className="watch-dot" title={t("side.watching")} aria-label={t("side.watching")} />}
               <span className="shelf-count">{s.cards}</span>
             </button>
           ))}

@@ -11,6 +11,7 @@ export type { Progress } from "./generated/Progress";
 export type { IndexReport } from "./generated/IndexReport";
 import type { Shelf } from "./generated/Shelf";
 import type { Stats } from "./generated/Stats";
+import { t } from "./i18n";
 
 export type Kind =
   | "doc"
@@ -39,16 +40,17 @@ export type Card = Omit<RawCard, "kind"> & { kind: Kind };
 export type Hit = Omit<RawHit, "kind"> & { kind: Kind };
 export type CardDetail = Omit<RawCardDetail, "card"> & { card: Card };
 
+// Getters, so each lookup reads the active language.
 export const KIND_LABEL: Record<Kind, string> = {
-  doc: "Documents",
-  code: "Code",
-  pdf: "PDFs",
-  image: "Images",
-  sheet: "Spreadsheets",
-  slide: "Slides",
-  media: "Media",
-  archive: "Archives",
-  file: "Other files",
+  get doc() { return t("kind.doc"); },
+  get code() { return t("kind.code"); },
+  get pdf() { return t("kind.pdf"); },
+  get image() { return t("kind.image"); },
+  get sheet() { return t("kind.sheet"); },
+  get slide() { return t("kind.slide"); },
+  get media() { return t("kind.media"); },
+  get archive() { return t("kind.archive"); },
+  get file() { return t("kind.file"); },
 };
 
 export interface ModelStatus {

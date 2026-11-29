@@ -1,4 +1,4 @@
-import { locale } from "./i18n";
+import { locale, t } from "./i18n";
 
 export function bytes(n: number): string {
   if (!n) return "0 B";
@@ -13,12 +13,12 @@ export function bytes(n: number): string {
 }
 
 export function relative(ts: number | null | undefined): string {
-  if (!ts) return "never";
+  if (!ts) return t("time.never");
   const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-  if (diff < 60) return "just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 60) return t("time.now");
+  if (diff < 3600) return t("time.minutes", { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t("time.hours", { n: Math.floor(diff / 3600) });
+  if (diff < 86400 * 7) return t("time.days", { n: Math.floor(diff / 86400) });
   return new Date(ts * 1000).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
