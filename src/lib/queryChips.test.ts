@@ -1,6 +1,7 @@
 import { describe as group, expect, it } from "vitest";
 import { describe, removeChip } from "./queryChips";
 import { parseSampleQuery } from "./mock";
+import { setLocale } from "./i18n";
 
 group("query chips", () => {
   it("names filters, phrases and exclusions in plain words", () => {
@@ -22,5 +23,14 @@ group("query chips", () => {
     const [when] = describe(q);
     expect(when.label).toMatch(/Mar 2024/);
     expect(removeChip("rent after:2024-03 before:2024-04", when)).toBe("rent");
+  });
+  it("speaks the interface language", () => {
+    setLocale("es");
+    try {
+      const q = parseSampleQuery('"solar battery" -draft kind:pdf ext:md has:gps');
+      expect(describe(q).map(c => c.label)).toEqual(["PDF", "archivos .md", "con ubicación", "“solar battery”", "sin draft"]);
+    } finally {
+      setLocale("en");
+    }
   });
 });

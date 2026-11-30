@@ -11,20 +11,21 @@ import { listStagger, rowIn } from "../lib/motion";
 import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats, type Shelf } from "../lib/types";
 import type { SearchResult } from "../lib/bridge";
 import "../styles/search-understanding.css";
-import { t } from "../lib/i18n";
+import { t, type MessageKey } from "../lib/i18n";
 import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
 
-const SYNTAX: [string, string][] = [
-  ['"exact phrase"', "words together, in order"],
-  ["-word", "leave out files with a word"],
-  ["kind:pdf", "doc, pdf, image, code, sheet, slide…"],
-  ["ext:md", "a file extension"],
-  ["shelf:work", "one shelf (name prefix)"],
-  ["tag:receipts", "your own tags"],
-  ["after:2024-03", "taken or modified since"],
-  ["year:2023", "a whole year (or on:2024-05)"],
-  ["size:>5mb", "bigger (or <) than"],
-  ["has:gps", "ocr · gps · visual · tags · notes"],
+// Hints are catalog keys, read while rendering.
+const SYNTAX: [string, MessageKey][] = [
+  ['"exact phrase"', "syntax.phrase"],
+  ["-word", "syntax.exclude"],
+  ["kind:pdf", "syntax.kind"],
+  ["ext:md", "syntax.ext"],
+  ["shelf:work", "syntax.shelf"],
+  ["tag:receipts", "syntax.tag"],
+  ["after:2024-03", "syntax.after"],
+  ["year:2023", "syntax.year"],
+  ["size:>5mb", "syntax.size"],
+  ["has:gps", "syntax.has"],
 ];
 
 const suggestions = ["skyline", "whiteboard", "attention", "battery storage"];
@@ -126,7 +127,7 @@ export function SearchView({
             <div className="syntax-grid">
               {SYNTAX.map(([token, hint]) => (
                 <button key={token} className="syntax-row" onClick={() => insert(token)}>
-                  <code>{token}</code><span>{hint}</span>
+                  <code>{token}</code><span>{t(hint)}</span>
                 </button>
               ))}
             </div>
