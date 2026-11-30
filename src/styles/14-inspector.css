@@ -190,3 +190,25 @@
 .inspector-foot .btn.primary {
   flex: 1;
 }
+
+/* Searched words in the card's text; the current one is solid. */
+.inspector-body mark {
+  background: rgba(var(--bronze-rgb), 0.18);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+  box-shadow: 0 0 0 1px rgba(var(--bronze-rgb), 0.18);
+}
+.inspector-body mark.current {
+  background: rgba(var(--bronze-rgb), 0.42);
+  box-shadow: 0 0 0 1.5px var(--bronze);
+}
+.match-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.match-nav .icon-btn {
+  width: 22px;
+  height: 22px;
+}

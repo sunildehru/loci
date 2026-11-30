@@ -675,4 +675,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "tray.open": "Abrir {app}",
   "tray.search": "Búsqueda rápida…",
   "tray.quit": "Salir",
+  "count.matches.one": "{n} coincidencia",
+  "count.matches.many": "{n} coincidencias",
+  "insp.matchOf": "{i} de {n}",
+  "insp.prevMatch": "Coincidencia anterior",
+  "insp.nextMatch": "Coincidencia siguiente",
 };

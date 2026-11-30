@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette";
 import { Toast } from "./components/Feedback";
 import { Inspector } from "./components/Inspector";
@@ -61,6 +61,12 @@ export default function App() {
 
   const indexing = useIndexing(refresh, notify, workflowBusy || settingsBusy);
   const search = useSearch(view === "search", shelfFilter, notify, state);
+  // Words the search matched, marked in the inspector while Search is open.
+  const searchQuery = search.result?.query;
+  const highlightTerms = useMemo(
+    () => (view === "search" && searchQuery ? [...searchQuery.terms, ...searchQuery.phrases] : []),
+    [view, searchQuery],
+  );
   const { query, hits, searching, selected } = search;
 
   const saveSearches = (next: SavedSearch[]) => {
@@ -271,6 +277,7 @@ export default function App() {
                 notify(t("toast.forgot", { title: c.title }), exclude ? t("toast.forgotSkip") : t("toast.forgotOnce"));
               } catch (e) { notify(t("toast.forgetFailed"), String(e), "warn"); }
             }}
+            highlightTerms={highlightTerms}
             notify={notify}
           />
         </div>

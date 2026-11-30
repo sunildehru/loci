@@ -12,6 +12,7 @@
   --line-soft: #efeade;
   --line-strong: #d5ccb9;
   --bronze: #a9824b;
+  --bronze-rgb: 169, 130, 75;
   --bronze-deep: #866237;
   --bronze-soft: #f1e7d4;
   --bronze-wash: #f7f1e4;
@@ -74,6 +75,7 @@
   --line-soft: #29241d;
   --line-strong: #4a4135;
   --bronze: #d2a96e;
+  --bronze-rgb: 210, 169, 110;
   --bronze-deep: #e6c28c;
   --bronze-soft: #3a2f20;
   --bronze-wash: #2a2319;

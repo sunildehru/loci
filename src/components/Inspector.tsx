@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { imageSrc } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
 import { cameraDate } from "../lib/story";
@@ -9,7 +9,11 @@ import type { Notify } from "../state/useToasts";
 import { Curation } from "./Curation";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
-import { t } from "../lib/i18n";
+import { t, tn } from "../lib/i18n";
+import { highlight } from "../lib/highlight";
+
+// Stable default, so an inspector opened outside Search does not re-mark on every render.
+const NO_TERMS: readonly string[] = [];
 
 export function Inspector({
   card,
@@ -21,6 +25,7 @@ export function Inspector({
   onOpenCard,
   onForget,
   notify,
+  highlightTerms = NO_TERMS,
 }: {
   card: Card | null;
   detail: CardDetail | null;
@@ -31,6 +36,8 @@ export function Inspector({
   onOpenCard: (id: number, fallback?: Partial<Card>) => void;
   onForget: (c: Card, exclude: boolean) => void;
   notify: Notify;
+  /** Words and phrases from the current search, marked in the text. */
+  highlightTerms?: readonly string[];
 }) {
   const [copied, setCopied] = useState(false);
   const [confirmForget, setConfirmForget] = useState(false);
@@ -52,7 +59,21 @@ export function Inspector({
 
   const currentDetail = detail?.card.id === card?.id ? detail : null;
   const body = currentDetail?.body ?? card?.excerpt ?? "";
-  const paragraphs = body.split(/\n\n+/).filter(Boolean).slice(0, 12);
+  const allParagraphs = useMemo(() => body.split(/\n\n+/).filter(Boolean), [body]);
+  const marked = useMemo(() => allParagraphs.map(p => highlight(p, highlightTerms)), [allParagraphs, highlightTerms]);
+  // Twelve paragraphs as before, but far enough to reach the last match.
+  const lastHit = marked.reduce((at, parts, i) => (parts.some(x => x.hit) ? i : at), -1);
+  const paragraphs = marked.slice(0, Math.min(Math.max(12, lastHit + 1), 80));
+  const matches = paragraphs.reduce((n, parts) => n + parts.filter(x => x.hit).length, 0);
+  const [current, setCurrent] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setCurrent(0), [card?.id, highlightTerms]);
+  const goTo = (i: number) => {
+    if (!matches) return;
+    const next = (i + matches) % matches;
+    setCurrent(next);
+    bodyRef.current?.querySelectorAll("mark")[next]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   return (
     <MotionConfig reducedMotion="user"><AnimatePresence>
@@ -171,7 +192,15 @@ export function Inspector({
             {(card.kind !== "image" || meta.ocr) && <div className="inspector-section">
               <div className="inspector-label">
                 <span>{card.kind === "image" ? t("insp.extracted") : t("insp.text")}</span>
-                <span className="inspector-meta">{currentDetail ? t(currentDetail.chunks === 1 ? "insp.passage" : "insp.passages", { n: currentDetail.chunks }) : "—"}</span>
+                {matches > 0 ? (
+                  <span className="match-nav" role="group" aria-label={tn("count.matches", matches)}>
+                    <span className="inspector-meta" aria-live="polite">{t("insp.matchOf", { i: current + 1, n: matches })}</span>
+                    <button className="icon-btn" onClick={() => goTo(current - 1)} title={t("insp.prevMatch")} aria-label={t("insp.prevMatch")}><Icon name="arrow-up" size={12} /></button>
+                    <button className="icon-btn" onClick={() => goTo(current + 1)} title={t("insp.nextMatch")} aria-label={t("insp.nextMatch")}><Icon name="arrow-down" size={12} /></button>
+                  </span>
+                ) : (
+                  <span className="inspector-meta">{currentDetail ? t(currentDetail.chunks === 1 ? "insp.passage" : "insp.passages", { n: currentDetail.chunks }) : "—"}</span>
+                )}
               </div>
               {loading ? (
                 <div className="skeleton-stack">
@@ -181,11 +210,20 @@ export function Inspector({
                   <div className="skeleton" style={{ width: "78%" }} />
                 </div>
               ) : (
-                <div className="inspector-body">
+                <div className="inspector-body" ref={bodyRef}>
                   {paragraphs.length === 0 && <p className="inspector-empty">{t("insp.noText")}</p>}
-                  {paragraphs.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
+                  {(() => {
+                    let n = -1;
+                    return paragraphs.map((parts, i) => (
+                      <p key={i}>
+                        {parts.map((part, j) => {
+                          if (!part.hit) return part.text;
+                          n += 1;
+                          return <mark key={j} className={n === current ? "current" : undefined}>{part.text}</mark>;
+                        })}
+                      </p>
+                    ));
+                  })()}
                 </div>
               )}
             </div>}

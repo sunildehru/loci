@@ -679,6 +679,11 @@ const en = {
   "tray.open": "Open {app}",
   "tray.search": "Quick search…",
   "tray.quit": "Quit",
+  "count.matches.one": "{n} match",
+  "count.matches.many": "{n} matches",
+  "insp.matchOf": "{i} of {n}",
+  "insp.prevMatch": "Previous match",
+  "insp.nextMatch": "Next match",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -771,7 +776,7 @@ export function t(key: MessageKey, vars: Record<string, string | number> = {}): 
   return template.replace(/\{(\w+)\}/g, (_, name: string) => (name in vars ? String(vars[name]) : `{${name}}`));
 }
 
-type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near";
+type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near" | "count.matches";
 
 /** A count with its noun: "1 file", "3 files". Each catalog spells both forms. */
 export function tn(base: Counted, n: number, vars: Record<string, string | number> = {}): string {
