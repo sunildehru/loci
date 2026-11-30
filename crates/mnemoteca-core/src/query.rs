@@ -61,7 +61,8 @@ const STOPWORDS: &[&str] = &[
 ];
 
 pub fn is_stopword(w: &str) -> bool {
-    STOPWORDS.contains(&w) || STOPWORDS.contains(&fold(w).as_str())
+    // Most words are ASCII and need no folding (which normalises and allocates).
+    STOPWORDS.contains(&w) || (!w.is_ascii() && STOPWORDS.contains(&fold(w).as_str()))
 }
 
 impl Query {
