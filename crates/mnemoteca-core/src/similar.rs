@@ -211,7 +211,8 @@ impl Store {
         let mut scored: Vec<(i64, String)> = Vec::new();
         for w in body
             .split(|c: char| !c.is_alphanumeric())
-            .map(str::to_lowercase)
+            // Folded like the vocabulary it is looked up in: "jardín" is "jardin" there.
+            .map(crate::query::fold)
             .filter(|w| w.chars().count() >= 3 && !crate::query::is_stopword(w))
             .filter(|w| !w.chars().all(|c| c.is_ascii_digit()))
         {
@@ -415,6 +416,30 @@ mod tests {
         let related = s.related(a, 5).unwrap();
         assert_eq!(related[0].title, "/x/irrigation.md");
         assert!(related.iter().all(|h| h.card_id != a));
+    }
+
+    /// Accented words are looked up in the folded vocabulary, so they count.
+    #[test]
+    fn related_counts_accented_words() {
+        let s = Store::in_memory().unwrap();
+        s.add_shelf("T", &crate::test_root()).unwrap();
+        let put = |path: &str, body: &str| {
+            s.put_card(1, path, path, "md", "doc", "{}", 1, 1, body, &[body.into()])
+                .unwrap()
+                .1
+        };
+        let a = put("/x/jardín.md", "Poda del jardín: limón, almendro, ciruelo");
+        put("/x/huerto.md", "Riego del jardín y del limón en verano");
+        put(
+            "/x/impuestos.md",
+            "Impuestos trimestrales y facturas del año",
+        );
+        put("/x/facturas.md", "Facturas pendientes del año pasado");
+        let related = s.related(a, 5).unwrap();
+        assert_eq!(
+            related.first().map(|h| h.title.as_str()),
+            Some("/x/huerto.md")
+        );
     }
 
     #[test]
