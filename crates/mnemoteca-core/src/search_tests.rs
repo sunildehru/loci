@@ -310,3 +310,20 @@ fn the_vector_cache_sees_vectors_written_by_another_connection() {
         "a stale cache would miss the new vector"
     );
 }
+
+#[test]
+fn suggests_across_accents_like_the_index_matches_them() {
+    let s = library();
+    card(
+        &s,
+        "/w/jardin.md",
+        "doc",
+        "{}",
+        10,
+        "Los árboles del jardín necesitan poda en invierno.",
+    );
+    // The vocabulary stores "arboles"; a typo typed with its accent must still find it.
+    let r = run(&s, "árbolse");
+    assert!(r.hits.is_empty());
+    assert_eq!(r.suggestion.as_deref(), Some("arboles"));
+}

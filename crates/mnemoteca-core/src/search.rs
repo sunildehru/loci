@@ -585,9 +585,11 @@ impl Store {
         )?;
         let mut changed = false;
         let mut out = Vec::with_capacity(q.terms.len());
-        for term in &q.terms {
+        for typed in &q.terms {
+            // The vocabulary holds accent-folded terms; compare like with like.
+            let term = &crate::query::fold(typed);
             if term.chars().count() < 3 || exists.exists([term])? {
-                out.push(term.clone());
+                out.push(typed.clone());
                 continue;
             }
             let n = term.chars().count() as i64;
@@ -617,7 +619,7 @@ impl Store {
                     changed = true;
                     out.push(cand);
                 }
-                None => out.push(term.clone()),
+                None => out.push(typed.clone()),
             }
         }
         Ok(changed.then(|| out.join(" ")))
