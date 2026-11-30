@@ -708,6 +708,7 @@ pub fn run() {
             settings::set_setting,
             settings::get_ui_state,
             settings::set_ui_state,
+            desktop::set_tray_labels,
             privacy::forget_card,
             privacy::export_library,
             privacy::stage_restore,

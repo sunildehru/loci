@@ -4,6 +4,7 @@
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
+use tauri::Wry;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -49,9 +50,15 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         Err(error) => tracing::warn!(%error, "could not register the quick-search shortcut"),
     }
 
+    // English until the interface sends its own words (set_tray_labels).
     let open = MenuItem::with_id(handle, "open", "Open Mnemoteca", true, None::<&str>)?;
     let search = MenuItem::with_id(handle, "search", "Quick search…", true, None::<&str>)?;
     let quit = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
+    app.manage(TrayItems {
+        open: open.clone(),
+        search: search.clone(),
+        quit: quit.clone(),
+    });
     let menu = Menu::with_items(
         handle,
         &[
@@ -81,4 +88,58 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     }
     tray.build(handle)?;
     Ok(())
+}
+
+/// The tray's menu items, kept so their text can follow the interface language.
+pub struct TrayItems {
+    open: MenuItem<Wry>,
+    search: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+/// A menu label from the webview: trimmed, one line, at most 64 characters.
+fn clean_label(raw: &str) -> Option<String> {
+    let label = raw.trim();
+    let ok =
+        !label.is_empty() && label.chars().count() <= 64 && !label.chars().any(char::is_control);
+    ok.then(|| label.to_string())
+}
+
+/// Relabel the tray menu in the interface's language. Invalid text keeps the
+/// current label rather than failing the whole call.
+#[tauri::command]
+pub fn set_tray_labels(
+    items: tauri::State<'_, TrayItems>,
+    open: String,
+    search: String,
+    quit: String,
+) -> Result<(), String> {
+    for (item, raw) in [
+        (&items.open, &open),
+        (&items.search, &search),
+        (&items.quit, &quit),
+    ] {
+        if let Some(label) = clean_label(raw) {
+            item.set_text(label).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_label;
+
+    #[test]
+    fn labels_are_one_short_line() {
+        assert_eq!(
+            clean_label("  Abrir Mnemoteca "),
+            Some("Abrir Mnemoteca".into())
+        );
+        assert_eq!(clean_label(""), None);
+        assert_eq!(clean_label("   "), None);
+        assert_eq!(clean_label("Salir\nahora"), None);
+        assert_eq!(clean_label(&"x".repeat(65)), None);
+        assert_eq!(clean_label(&"ñ".repeat(64)), Some("ñ".repeat(64)));
+    }
 }

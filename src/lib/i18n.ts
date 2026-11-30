@@ -676,6 +676,9 @@ const en = {
   "syntax.size": "bigger (or <) than",
   "syntax.has": "ocr · gps · visual · tags · notes",
   "lib.notIndexed": "not indexed",
+  "tray.open": "Open {app}",
+  "tray.search": "Quick search…",
+  "tray.quit": "Quit",
 } as const;
 
 export type MessageKey = keyof typeof en;

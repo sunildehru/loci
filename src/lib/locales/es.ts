@@ -672,4 +672,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "syntax.size": "mayor (o <) que",
   "syntax.has": "ocr · gps · visual · tags · notes",
   "lib.notIndexed": "sin indexar",
+  "tray.open": "Abrir {app}",
+  "tray.search": "Búsqueda rápida…",
+  "tray.quit": "Salir",
 };

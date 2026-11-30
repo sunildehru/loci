@@ -247,6 +247,12 @@ export function openLogs(): Promise<void> {
   return invoke("open_logs");
 }
 
+/** The tray menu is built in Rust; it takes its words from the interface. */
+export function setTrayLabels(labels: { open: string; search: string; quit: string }): Promise<void> {
+  if (!isDesktop) return Promise.resolve();
+  return invoke("set_tray_labels", labels);
+}
+
 // ---- curation ---------------------------------------------------------
 
 export type CardExtras = { tags: string[]; note: string | null; collections: number[] };

@@ -7,13 +7,14 @@ import { ShelfDialog } from "./components/ShelfDialog";
 import { Sidebar, type View } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { Welcome, WELCOMED_KEY } from "./components/Welcome";
-import { forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile } from "./lib/bridge";
+import { forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile, setTrayLabels } from "./lib/bridge";
 import { basename } from "./lib/format";
 import { viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
 import { useTheme } from "./lib/theme";
 import { libraryStorage } from "./lib/libraryStorage";
 import { t, useLocale } from "./lib/i18n";
+import { BRAND } from "./brand";
 import { useIndexing } from "./state/useIndexing";
 import { useInspector } from "./state/useInspector";
 import { useLibrary } from "./state/useLibrary";
@@ -34,7 +35,10 @@ const crumbFor = (view: View) => t(`nav.${view}`);
 export default function App() {
   const themeState = useTheme();
   // A language change re-renders from here down; views keep their state.
-  useLocale();
+  const lang = useLocale();
+  useEffect(() => {
+    void setTrayLabels({ open: t("tray.open", { app: BRAND.name }), search: t("tray.search"), quit: t("tray.quit") }).catch(() => {});
+  }, [lang]);
   const { toast, notify, dismiss } = useToasts();
   const library = useLibrary(notify);
   const { state, loadFailed, refresh, shelfFilter, setShelfFilter, activeShelf } = library;
