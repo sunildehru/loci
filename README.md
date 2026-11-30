@@ -52,6 +52,10 @@ The full list is in the [changelog](CHANGELOG.md).
 |---|---|
 | ![Inspector](docs/screenshots/03-inspector.png) | ![Night](docs/screenshots/14-night.png) |
 
+| Settings, with the language choice | En español |
+|---|---|
+| ![Settings](docs/screenshots/07-settings.png) | ![The library in Spanish](docs/screenshots/15-spanish.png) |
+
 The screenshots show the **browser sample library** (`pnpm dev`): sample files, simulated indexing
 and model progress, and a sample answerer that matches words only. The desktop app runs the Rust
 engine, SQLite and the ONNX models against your real folders.

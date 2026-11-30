@@ -109,7 +109,15 @@ try {
   await page.locator(".lead").waitFor({ state: "visible" });
   await wait(1400);
   await shot("14-night");
+
+  // The same library in Spanish, by day.
+  await page.evaluate(() => { localStorage.setItem("mnemoteca.theme", "light"); localStorage.setItem("mnemoteca.locale", "es"); });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".lead").waitFor({ state: "visible" });
+  await wait(1400);
+  await shot("15-spanish");
+  await page.evaluate(() => { localStorage.removeItem("mnemoteca.locale"); localStorage.removeItem("mnemoteca.theme"); });
 } finally {
   await browser.close();
 }
-console.log(`Fourteen browser-mock screenshots saved to ${OUT}`);
+console.log(`Fifteen browser-mock screenshots saved to ${OUT}`);
