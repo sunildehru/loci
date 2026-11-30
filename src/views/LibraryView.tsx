@@ -448,7 +448,7 @@ function ChapterCard({
       </span>
       <span className="chapter-bottom">
         <span>{tn("count.files", shelf.cards)}</span>
-        <span>{shelf.indexed_at ? relative(shelf.indexed_at) : "not indexed"}</span>
+        <span>{shelf.indexed_at ? relative(shelf.indexed_at) : t("lib.notIndexed")}</span>
       </span>
     </motion.div>
   );

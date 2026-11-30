@@ -675,6 +675,7 @@ const en = {
   "syntax.year": "a whole year (or on:2024-05)",
   "syntax.size": "bigger (or <) than",
   "syntax.has": "ocr · gps · visual · tags · notes",
+  "lib.notIndexed": "not indexed",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -671,4 +671,5 @@ export const es: Partial<Record<MessageKey, string>> = {
   "syntax.year": "un año entero (u on:2024-05)",
   "syntax.size": "mayor (o <) que",
   "syntax.has": "ocr · gps · visual · tags · notes",
+  "lib.notIndexed": "sin indexar",
 };
