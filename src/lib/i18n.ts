@@ -684,6 +684,15 @@ const en = {
   "insp.matchOf": "{i} of {n}",
   "insp.prevMatch": "Previous match",
   "insp.nextMatch": "Next match",
+  "kind.one.doc": "Document",
+  "kind.one.code": "Code",
+  "kind.one.pdf": "PDF",
+  "kind.one.image": "Image",
+  "kind.one.sheet": "Spreadsheet",
+  "kind.one.slide": "Presentation",
+  "kind.one.media": "Audio or video",
+  "kind.one.archive": "Archive",
+  "kind.one.file": "File",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -680,4 +680,13 @@ export const es: Partial<Record<MessageKey, string>> = {
   "insp.matchOf": "{i} de {n}",
   "insp.prevMatch": "Coincidencia anterior",
   "insp.nextMatch": "Coincidencia siguiente",
+  "kind.one.doc": "Documento",
+  "kind.one.code": "Código",
+  "kind.one.pdf": "PDF",
+  "kind.one.image": "Imagen",
+  "kind.one.sheet": "Hoja de cálculo",
+  "kind.one.slide": "Presentación",
+  "kind.one.media": "Audio o vídeo",
+  "kind.one.archive": "Archivo comprimido",
+  "kind.one.file": "Archivo",
 };

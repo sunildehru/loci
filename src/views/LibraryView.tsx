@@ -12,7 +12,7 @@ import { cameraDate, dailyMemory, modifiedNewest, shelfShare } from "../lib/stor
 import { listStagger, rowIn } from "../lib/motion";
 import {
   ENGINE_LABEL,
-  KIND_LABEL,
+  KIND_NAME,
   parseMeta,
   type Card,
   type LibraryState,
@@ -259,7 +259,7 @@ export function LibraryView({
                       <span className="timeline-text">
                         <span className="timeline-title">{c.title}</span>
                         <span className="timeline-sub">
-                          {KIND_LABEL[c.kind]} <span className="dot-sep">·</span> {homeShort(c.path)}
+                          {KIND_NAME[c.kind]} <span className="dot-sep">·</span> {homeShort(c.path)}
                         </span>
                       </span>
                       <span className="timeline-size mono">{bytes(c.size)}</span>
@@ -328,7 +328,7 @@ function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
           <img src={imageSrc(card.path)} alt={card.title} draggable={false} />
         ) : (
           <span className="lead-typographic">
-            <span className="lead-kicker">{KIND_LABEL[card.kind]}</span>
+            <span className="lead-kicker">{KIND_NAME[card.kind]}</span>
             <span className="lead-document-mark"><KindIcon kind={card.kind} path={card.path} size={42} /></span>
             <span className="lead-lines">{card.title}</span>
             <span className="lead-document-note">A page from your library</span>

@@ -4,7 +4,7 @@ import { imageSrc } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
 import { cameraDate } from "../lib/story";
 import { inspector } from "../lib/motion";
-import { ENGINE_LABEL, KIND_LABEL, parseMeta, type Card, type CardDetail } from "../lib/types";
+import { ENGINE_LABEL, KIND_NAME, parseMeta, type Card, type CardDetail } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import { Curation } from "./Curation";
 import { Icon } from "./Icons";
@@ -90,7 +90,7 @@ export function Inspector({
           <div className="inspector-head">
             <span className="inspector-kind">
               <KindIcon kind={card.kind} path={card.path} size={22} />
-              {KIND_LABEL[card.kind] ?? t("insp.file")}
+              {KIND_NAME[card.kind] ?? t("insp.file")}
             </span>
             <button className="icon-btn" onClick={onClose} title={t("insp.closeEsc")} aria-label={t("welcome.close")}>
               <Icon name="close" size={16} />

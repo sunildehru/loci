@@ -53,6 +53,19 @@ export const KIND_LABEL: Record<Kind, string> = {
   get file() { return t("kind.file"); },
 };
 
+/** One file's kind, for a card ("Document"); KIND_LABEL is the plural, for filters. */
+export const KIND_NAME: Record<Kind, string> = {
+  get doc() { return t("kind.one.doc"); },
+  get code() { return t("kind.one.code"); },
+  get pdf() { return t("kind.one.pdf"); },
+  get image() { return t("kind.one.image"); },
+  get sheet() { return t("kind.one.sheet"); },
+  get slide() { return t("kind.one.slide"); },
+  get media() { return t("kind.one.media"); },
+  get archive() { return t("kind.one.archive"); },
+  get file() { return t("kind.one.file"); },
+};
+
 export interface ModelStatus {
   paddle: boolean;
   visual: boolean;
