@@ -585,11 +585,48 @@ fn log_panics() {
         tracing::error!(
             thread = thread.name().unwrap_or("unnamed"),
             %location,
-            message = panic_text(info.payload()),
+            message = redact_panic(panic_text(info.payload())),
             "panic"
         );
         default(info);
     }));
+}
+
+/// A panic message fit for the log: quoted spans (`…`, "…", and one-character
+/// '…' quotes, as std's slicing panics print them) are blanked, since they
+/// may hold a search or a file's text, and the rest is capped at 240 chars.
+fn redact_panic(message: &str) -> String {
+    let chars: Vec<char> = message.chars().collect();
+    let mut out = String::with_capacity(message.len().min(256));
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let close = match c {
+            '`' | '"' => chars[i + 1..]
+                .iter()
+                .position(|&x| x == c)
+                .map(|n| i + 1 + n),
+            // A char literal like 'é', not an apostrophe in "can't".
+            '\'' if chars.get(i + 2) == Some(&'\'') => Some(i + 2),
+            _ => None,
+        };
+        match close {
+            Some(end) => {
+                out.push(c);
+                out.push('…');
+                out.push(c);
+                i = end + 1;
+            }
+            None => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    if out.chars().count() > 240 {
+        out = out.chars().take(240).collect::<String>() + "…";
+    }
+    out
 }
 
 /// A panic payload as text: panics carry a &str or a String, anything else is opaque.
@@ -616,6 +653,38 @@ mod panic_tests {
         // What catch_unwind hands back from a real panic.
         let caught = std::panic::catch_unwind(|| panic!("reader {} failed", 7)).unwrap_err();
         assert_eq!(panic_text(caught.as_ref()), "reader 7 failed");
+    }
+
+    /// Panic messages can quote the text being processed, which may be a
+    /// search or a file's contents; the log keeps the shape, not the text.
+    #[test]
+    fn logged_panics_do_not_carry_quoted_text() {
+        let secret = String::from("canción de la renta 950 EUR");
+        // std (1.100) quotes only the character it cut through.
+        let caught = std::panic::catch_unwind(|| secret[..6].len()).unwrap_err();
+        let raw = panic_text(caught.as_ref()).to_string();
+        assert!(raw.contains("'ó'"), "{raw}");
+        let logged = super::redact_panic(&raw);
+        assert!(
+            !logged.contains('ó') && logged.contains("is not a char boundary"),
+            "{logged}"
+        );
+        // Parsers commonly panic with the data they choked on, Debug-quoted.
+        let caught =
+            std::panic::catch_unwind(|| panic!("unexpected token in {secret:?}")).unwrap_err();
+        let logged = super::redact_panic(panic_text(caught.as_ref()));
+        assert_eq!(logged, "unexpected token in \"…\"");
+        let caught = std::panic::catch_unwind(|| panic!("bad field `{secret}` at 3")).unwrap_err();
+        assert_eq!(
+            super::redact_panic(panic_text(caught.as_ref())),
+            "bad field `…` at 3"
+        );
+        // Apostrophes are prose, not quotes.
+        assert_eq!(
+            super::redact_panic("can't read page 2"),
+            "can't read page 2"
+        );
+        assert!(super::redact_panic(&"x".repeat(1000)).chars().count() <= 241);
     }
 }
 
