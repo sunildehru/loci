@@ -49,6 +49,11 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - **Spanish**, and a **language setting** (follow the system, or pick one). Every interface
   string, notice, plural and date comes from a typed catalog; a test holds each translation to
   the full key set and to English's placeholders.
+- **Searched words marked in the inspector**, with a match counter and previous/next; each
+  result says how many **more passages** of the file matched (also in the CLI and MCP output).
+- **Keyboard actions on results**: `Ctrl/⌘+Enter` opens the file in its app, `Ctrl/⌘+Shift+Enter`
+  shows it in its folder, `Ctrl/⌘+Shift+C` copies its path.
+- The **tray menu** follows the interface language.
 - **Accent-insensitive everywhere**, not only in the index: Ask, did-you-mean and related cards
   now fold accents the way search does, and Spanish function words are stopwords.
 - **Tag-driven releases** for Linux, macOS and Windows with generated notes and checksums.
