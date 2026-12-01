@@ -63,9 +63,11 @@ export default function App() {
   const search = useSearch(view === "search", shelfFilter, notify, state);
   // Words the search matched, marked in the inspector while Search is open.
   const searchQuery = search.result?.query;
+  // In Ask, the sentences quoted from the source being read.
+  const [askQuoted, setAskQuoted] = useState<string[]>([]);
   const highlightTerms = useMemo(
-    () => (view === "search" && searchQuery ? [...searchQuery.terms, ...searchQuery.phrases] : []),
-    [view, searchQuery],
+    () => (view === "search" && searchQuery ? [...searchQuery.terms, ...searchQuery.phrases] : view === "ask" ? askQuoted : []),
+    [view, searchQuery, askQuoted],
   );
   const { query, hits, searching, selected } = search;
 
@@ -255,7 +257,7 @@ export default function App() {
                     focusRequest={focusRequest}
                     shelfId={shelfFilter}
                     shelfName={activeShelf?.name ?? null}
-                    onOpenCard={id => inspector.openById(id)}
+                    onOpenCard={(id, quoted) => { setAskQuoted(quoted); inspector.openById(id); }}
                     onSearch={q => { search.setQuery(q); go("search"); }}
                     handoff={askRequest}
                   />

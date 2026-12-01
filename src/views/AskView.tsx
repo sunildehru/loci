@@ -27,7 +27,8 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
   handoff?: { question: string; nonce: number } | null;
   shelfId: number | null;
   shelfName: string | null;
-  onOpenCard: (id: number) => void;
+  /** Open a source, with the sentences quoted from it, to mark them in its text. */
+  onOpenCard: (id: number, quoted: string[]) => void;
   onSearch: (query: string) => void;
 }) {
   const [question, setQuestion] = useState("");
@@ -154,7 +155,7 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
                 <motion.ol className="ask-sources" variants={listStagger} initial="initial" animate="animate">
                   {answer.sources.map(s => (
                     <motion.li key={s.n} variants={rowIn}>
-                      <button className={`ask-source ${focus === s.n ? "on" : ""}`} onClick={() => onOpenCard(s.card_id)}
+                      <button className={`ask-source ${focus === s.n ? "on" : ""}`} onClick={() => onOpenCard(s.card_id, answer.sentences.filter(x => x.source === s.n).map(x => x.text))}
                         onMouseEnter={() => setFocus(s.n)}>
                         <span className="ask-n">{s.n}</span>
                         <KindIcon kind={s.kind as Kind} path={s.path} size={36} thumb />
