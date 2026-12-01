@@ -54,6 +54,8 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - **Keyboard actions on results**: `Ctrl/⌘+Enter` opens the file in its app, `Ctrl/⌘+Shift+Enter`
   shows it in its folder, `Ctrl/⌘+Shift+C` copies its path.
 - The **tray menu** follows the interface language.
+- **Panics are logged locally** (message, place and thread, quoted text blanked), including the
+  ones a reader hits inside the per-file guard, which used to leave only "a reader crashed".
 - **Accent-insensitive everywhere**, not only in the index: Ask, did-you-mean and related cards
   now fold accents the way search does, and Spanish function words are stopwords.
 - **Tag-driven releases** for Linux, macOS and Windows with generated notes and checksums.

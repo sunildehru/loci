@@ -23,11 +23,11 @@ cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 | Layer | What it can establish | What it does not establish |
 |---|---|---|
 | Engine unit tests | Selected format extraction, chunking, SQLite operations/retrieval, indexing/cancellation, EXIF parsing and OCR/vector helper behavior. | Complete format compatibility, native OCR behavior, model quality across a real library, release packaging. |
-| Vitest | Utilities (query chips, timeline layout, theme, i18n, copy-name detection, tag normalisation) and the sample library. | Native filesystem access, ONNX inference or a real desktop window. |
-| Component tests (`*.test.tsx`, jsdom) | Rendering and interaction of the welcome, Ask (quote, sources, not-found) and inspector curation against the sample bridge. | Visual layout, real IPC. |
+| Vitest | Utilities (query chips, timeline layout, theme, match highlighting, copy-name detection, tag normalisation), the message catalogs (every Spanish key present, placeholders matching English, plural forms) and the sample library. | Native filesystem access, ONNX inference or a real desktop window. |
+| Component tests (`*.test.tsx`, jsdom) | Rendering and interaction of the welcome, Ask (quote, sources, not-found), inspector curation and inspector match marking against the sample bridge. | Visual layout, real IPC. |
 | Relevance harness (`relevance_tests.rs`) | MRR and recall@3 on a labelled corpus; keyword queries gate CI, meaning queries are reported with `MNEMOTECA_TEXT_DIR`. | Quality on your library. |
 | CLI/MCP tests | Argument parsing, a read-only connection that refuses writes, the MCP handshake, tool results and JSON-RPC errors. | A specific MCP client's behaviour. |
-| TypeScript build | Type-checks the frontend and builds Vite assets. | Rust/TypeScript IPC contract equivalence; there is no generated shared schema check. |
+| TypeScript build and bindings | Type-checks the frontend against types generated from Rust (ts-rs; CI fails if `src/lib/generated` is stale) and builds Vite assets. | Command names and argument shapes, which are not generated. |
 | Desktop `cargo check` | The Tauri crate compiles against the engine for the host target. | Other OS targets, runtime commands, installer behavior or file-opening integrations. |
 | Rust format/Clippy | Style and lint gates for the selected crate/targets. | Correctness or runtime privacy guarantees. |
 | Browser capture scripts | Visual review of sample interactions. | An assertion-based end-to-end test or native engine validation. |
@@ -87,6 +87,20 @@ Forget a file and search the raw `library.db` bytes for one of its unique words 
 this automatically). Toggle *Keep photo locations* off and rescan: GPS must be gone from the
 inspector and `has:gps`. Back up, add a shelf, restore, relaunch: the shelf must be gone and a
 `library.before-restore-*.db` present. Diagnostics must contain no paths or file names.
+Logged panics are message, location and thread only, with quoted text blanked (a unit test feeds
+one a parser-style message holding file text).
+
+### Language, marks and result shortcuts (manual)
+
+In Settings, choose *Español*: the sidebar, open view, dates, counts and toasts switch at once,
+the view you were on stays open, and the choice survives a restart. On desktop, the tray menu
+reads *Abrir Mnemoteca / Búsqueda rápida… / Salir*. Back to *Same as the system*.
+
+Search for two words that occur several times in one long file. The result says "N more
+passages"; opening it marks every occurrence, `↑`/`↓` beside the counter step through them and
+scroll each into view, accented and unaccented spellings both marked. From Ask, opening a source
+marks the quoted sentence. With a result selected in the list, `Ctrl/⌘+Enter` opens the file in
+its app, `Ctrl/⌘+Shift+Enter` reveals it and `Ctrl/⌘+Shift+C` copies its path (toast).
 
 ## Optional model-enabled checks
 
