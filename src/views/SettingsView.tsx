@@ -169,6 +169,9 @@ export function SettingsView({
             <li><span>{t("keys.quick")}</span><span><Kbd>{platform() === "mac" ? "⌘⇧Space" : "Ctrl+Shift+Space"}</Kbd></span></li>
             <li><span>{t("keys.move")}</span><span><Kbd>↑</Kbd> <Kbd>↓</Kbd></span></li>
             <li><span>{t("keys.open")}</span><span><Kbd>↵</Kbd></span></li>
+            <li><span>{t("keys.openApp")}</span><span><Kbd>{platform() === "mac" ? "⌘↵" : "Ctrl+↵"}</Kbd></span></li>
+            <li><span>{t("keys.reveal")}</span><span><Kbd>{platform() === "mac" ? "⌘⇧↵" : "Ctrl+Shift+↵"}</Kbd></span></li>
+            <li><span>{t("keys.copyPath")}</span><span><Kbd>{platform() === "mac" ? "⌘⇧C" : "Ctrl+Shift+C"}</Kbd></span></li>
             <li><span>{t("keys.close")}</span><span><Kbd>esc</Kbd></span></li>
           </ul>
         </motion.section>

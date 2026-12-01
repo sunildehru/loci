@@ -142,13 +142,26 @@ export default function App() {
         } else if (e.key === "Enter" && selected) {
           e.preventDefault();
           const hit = hits.find(h => h.card_id === selected);
-          if (hit) inspector.openHit(hit);
+          if (!hit) return;
+          // Enter reads it here; with Ctrl/Cmd it opens in its own app, adding Shift shows its folder.
+          if (mod && e.shiftKey) revealCardFile(hit.card_id).catch(() => notify(t("toast.revealFailed"), hit.path, "warn"));
+          else if (mod) openCardFile(hit.card_id).catch(() => notify(t("toast.openFailed"), hit.path, "warn"));
+          else inspector.openHit(hit);
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === "c" && selected) {
+          e.preventDefault();
+          const hit = hits.find(h => h.card_id === selected);
+          if (hit) {
+            navigator.clipboard.writeText(hit.path).then(
+              () => notify(t("toast.pathCopied"), hit.path, "ok"),
+              () => notify(t("toast.copyFailed"), hit.path, "warn"),
+            );
+          }
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialogOpen, closeDetail, paletteOpen, openCard, query, searching, view, hits, selected, inspector, search]);
+  }, [dialogOpen, closeDetail, paletteOpen, openCard, query, searching, view, hits, selected, inspector, search, notify]);
 
   const go = (v: View) => {
     setView(v);

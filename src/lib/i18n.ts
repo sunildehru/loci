@@ -693,6 +693,11 @@ const en = {
   "kind.one.media": "Audio or video",
   "kind.one.archive": "Archive",
   "kind.one.file": "File",
+  "keys.openApp": "Open the selected file in its app",
+  "keys.reveal": "Show the selected file in its folder",
+  "keys.copyPath": "Copy the selected file's path",
+  "toast.pathCopied": "Path copied",
+  "toast.copyFailed": "Could not copy the path",
 } as const;
 
 export type MessageKey = keyof typeof en;

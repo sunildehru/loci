@@ -689,4 +689,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "kind.one.media": "Audio o vídeo",
   "kind.one.archive": "Archivo comprimido",
   "kind.one.file": "Archivo",
+  "keys.openApp": "Abrir el archivo seleccionado en su app",
+  "keys.reveal": "Mostrar el archivo seleccionado en su carpeta",
+  "keys.copyPath": "Copiar la ruta del archivo seleccionado",
+  "toast.pathCopied": "Ruta copiada",
+  "toast.copyFailed": "No se pudo copiar la ruta",
 };
