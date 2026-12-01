@@ -229,6 +229,7 @@ fn cand(id: i64) -> Candidate {
             shelf_id: 1,
             shelf_name: String::new(),
             channels: Vec::new(),
+            more_passages: 0,
         },
     }
 }
@@ -326,4 +327,45 @@ fn suggests_across_accents_like_the_index_matches_them() {
     let r = run(&s, "árbolse");
     assert!(r.hits.is_empty());
     assert_eq!(r.suggestion.as_deref(), Some("arboles"));
+}
+
+#[test]
+fn one_result_per_file_counts_its_other_matching_passages() {
+    let s = library();
+    let passages: Vec<String> = vec![
+        "The greenhouse fan runs at dawn.".into(),
+        "Greenhouse humidity is logged hourly.".into(),
+        "Nothing about plants here.".into(),
+        "The greenhouse door sticks in winter.".into(),
+    ];
+    s.put_card(
+        1,
+        "/w/garden.md",
+        "Garden log",
+        "md",
+        "doc",
+        "{}",
+        10,
+        1,
+        &passages.join("\n\n"),
+        &passages,
+    )
+    .unwrap();
+    let r = run(&s, "greenhouse");
+    let hit = r
+        .hits
+        .iter()
+        .find(|h| h.title == "Garden log")
+        .expect("found");
+    assert_eq!(r.hits.iter().filter(|h| h.title == "Garden log").count(), 1);
+    assert_eq!(hit.more_passages, 2);
+    let single = run(&s, "humidity");
+    assert_eq!(
+        single
+            .hits
+            .iter()
+            .find(|h| h.title == "Garden log")
+            .map(|h| h.more_passages),
+        Some(0)
+    );
 }

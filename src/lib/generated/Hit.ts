@@ -5,4 +5,9 @@ export type Hit = { card_id: number, chunk_id: number, title: string, path: stri
  * Retrieval channels that found this card: lexical, sketch, semantic,
  * visual or filter. Drives the "why this result" hint.
  */
-channels: Array<string>, };
+channels: Array<string>, 
+/**
+ * Other passages of this file that matched the words, folded into this
+ * one result ("2 more passages"). Counted within the lexical pool.
+ */
+more_passages: number, };

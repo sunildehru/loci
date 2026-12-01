@@ -58,6 +58,10 @@ pub struct Hit {
     /// visual or filter. Drives the "why this result" hint.
     #[serde(default)]
     pub channels: Vec<String>,
+    /// Other passages of this file that matched the words, folded into this
+    /// one result ("2 more passages"). Counted within the lexical pool.
+    #[serde(default)]
+    pub more_passages: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

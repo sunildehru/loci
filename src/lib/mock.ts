@@ -535,7 +535,7 @@ export function search(query: string, limit = 40, shelfId: number | null = null,
       score,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
-      channels: ["lexical"],
+      channels: ["lexical"], more_passages: 0,
     });
   }
   // Visual matches: photos whose look fits the query even without the words.
@@ -556,7 +556,7 @@ export function search(query: string, limit = 40, shelfId: number | null = null,
       score: 3.5,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
-      channels: ["visual"],
+      channels: ["visual"], more_passages: 0,
     });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
@@ -712,7 +712,7 @@ export function searchFull(query: string, limit = 40, shelfId: number | null = n
   const text = [...q.terms, ...q.phrases].join(" ");
   const filtersOnly = !text && (q.kinds.length || q.exts.length || q.tags.length || q.has.length || q.shelves.length);
   let hits: Hit[] = filtersOnly
-    ? cards.filter(c => shelfId === null || c.shelf_id === shelfId).sort((a, b) => b.modified - a.modified).map(c => ({ card_id: c.id, chunk_id: 0, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt, score: 1, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["filter"] }))
+    ? cards.filter(c => shelfId === null || c.shelf_id === shelfId).sort((a, b) => b.modified - a.modified).map(c => ({ card_id: c.id, chunk_id: 0, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt, score: 1, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["filter"], more_passages: 0 }))
     : search(text, 200, shelfId, kind);
   hits = hits.filter(h => {
     const c = cards.find(x => x.id === h.card_id); if (!c) return false;
@@ -802,7 +802,7 @@ export function related(id: number, limit = 8): Hit[] {
     return { c, overlap };
   }).filter(x => x.overlap >= 1.5).sort((a, b) => b.overlap - a.overlap).slice(0, limit).map(({ c, overlap }) => ({
     card_id: c.id, chunk_id: c.id, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt,
-    score: overlap, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["lexical"],
+    score: overlap, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["lexical"], more_passages: 0,
   }));
 }
 

@@ -148,6 +148,7 @@ impl Store {
                     snippet: crate::text::excerpt(&body, 180),
                     score: 0.0,
                     channels: vec!["semantic".into()],
+                    more_passages: 0,
                 },
             ))
         })?;

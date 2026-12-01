@@ -172,6 +172,7 @@ fn hit_from_row(r: &Row<'_>, snippet: String) -> rusqlite::Result<Hit> {
         snippet,
         score: 0.0,
         channels: Vec::new(),
+        more_passages: 0,
     })
 }
 
@@ -634,8 +635,14 @@ fn fuse(lists: Vec<(&'static str, f64, Vec<Candidate>)>, limit: usize) -> Vec<Hi
         let mut seen_in_list = std::collections::HashSet::new();
         let mut rank = 0usize;
         for Candidate { hit } in list {
-            // Only a card's best passage counts within one list.
+            // Only a card's best passage counts within one list; the
+            // others matching the words are reported as more passages.
             if !seen_in_list.insert(hit.card_id) {
+                if name == "lexical" {
+                    if let Some(entry) = by_card.get_mut(&hit.card_id) {
+                        entry.1.more_passages += 1;
+                    }
+                }
                 continue;
             }
             rank += 1;

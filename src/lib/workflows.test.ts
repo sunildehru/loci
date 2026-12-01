@@ -14,7 +14,7 @@ function memory(value: string | null = null): MetadataStorage {
   return { getItem: () => saved, setItem: (_key, v) => { saved = v; } };
 }
 function hit(card_id: number, shelf_id = 7, kind: Hit["kind"] = "image"): Hit {
-  return { card_id, chunk_id: card_id, title: "Receipt", path: "/photos/receipt.jpg", ext: "jpg", kind, snippet: "Shop", score: 1, shelf_id, shelf_name: "Photos", channels: ["lexical"] };
+  return { card_id, chunk_id: card_id, title: "Receipt", path: "/photos/receipt.jpg", ext: "jpg", kind, snippet: "Shop", score: 1, shelf_id, shelf_name: "Photos", channels: ["lexical"], more_passages: 0 };
 }
 
 describe("on-demand recipes", () => {

@@ -154,6 +154,12 @@ fn run(args: &[String]) -> Result<(), String> {
                     println!("    {}", h.path);
                     let snippet = h.snippet.replace(['«', '»'], "").replace('\n', " ");
                     println!("    {}", snippet.chars().take(160).collect::<String>());
+                    if h.more_passages > 0 {
+                        println!(
+                            "    (+{} more matching passages in this file)",
+                            h.more_passages
+                        );
+                    }
                 }
             }
         }

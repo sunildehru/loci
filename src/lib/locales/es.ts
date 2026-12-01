@@ -694,4 +694,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "keys.copyPath": "Copiar la ruta del archivo seleccionado",
   "toast.pathCopied": "Ruta copiada",
   "toast.copyFailed": "No se pudo copiar la ruta",
+  "count.morePassages.one": "{n} pasaje más",
+  "count.morePassages.many": "{n} pasajes más",
 };

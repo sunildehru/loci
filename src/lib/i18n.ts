@@ -698,6 +698,8 @@ const en = {
   "keys.copyPath": "Copy the selected file's path",
   "toast.pathCopied": "Path copied",
   "toast.copyFailed": "Could not copy the path",
+  "count.morePassages.one": "{n} more passage",
+  "count.morePassages.many": "{n} more passages",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -790,7 +792,7 @@ export function t(key: MessageKey, vars: Record<string, string | number> = {}): 
   return template.replace(/\{(\w+)\}/g, (_, name: string) => (name in vars ? String(vars[name]) : `{${name}}`));
 }
 
-type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near" | "count.matches";
+type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near" | "count.matches" | "count.morePassages";
 
 /** A count with its noun: "1 file", "3 files". Each catalog spells both forms. */
 export function tn(base: Counted, n: number, vars: Record<string, string | number> = {}): string {

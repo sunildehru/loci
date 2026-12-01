@@ -130,11 +130,17 @@ fn call(
                 .map_err(fail)?;
             let mut s = String::new();
             for h in &r.hits {
+                // Tells an assistant the card is worth reading in full.
+                let more = match h.more_passages {
+                    0 => String::new(),
+                    n => format!(", {n} more matching passages"),
+                };
                 s.push_str(&format!(
-                    "#{} {} ({})\n{}\n{}\n\n",
+                    "#{} {} ({}{})\n{}\n{}\n\n",
                     h.card_id,
                     h.title,
                     h.kind,
+                    more,
                     h.path,
                     h.snippet.replace(['«', '»'], "")
                 ));

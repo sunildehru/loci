@@ -11,7 +11,7 @@ import { listStagger, rowIn } from "../lib/motion";
 import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats, type Shelf } from "../lib/types";
 import type { SearchResult } from "../lib/bridge";
 import "../styles/search-understanding.css";
-import { t, type MessageKey } from "../lib/i18n";
+import { t, tn, type MessageKey } from "../lib/i18n";
 import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
 
 // Hints are catalog keys, read while rendering.
@@ -325,6 +325,12 @@ function ResultRow({
           <span>{hit.shelf_name}</span>
           <span className="dot-sep">·</span>
           <span className="mono">{homeShort(hit.path)}</span>
+          {hit.more_passages > 0 && (
+            <>
+              <span className="dot-sep">·</span>
+              <span className="result-more">{tn("count.morePassages", hit.more_passages)}</span>
+            </>
+          )}
         </span>
       </span>
       <span className="result-side">
