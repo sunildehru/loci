@@ -566,7 +566,57 @@ fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking:
         .with(fmt::layer().with_writer(writer).with_ansi(false))
         .try_init()
         .ok()?;
+    log_panics();
     Some(guard)
+}
+
+/// Write every panic to the local log before the default hook runs: the
+/// ones a reader hits inside the indexer's per-file guard (which otherwise
+/// leave only "a reader crashed") and any that would end the app. Stays on
+/// this machine like the rest of the log.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_default();
+        let thread = std::thread::current();
+        tracing::error!(
+            thread = thread.name().unwrap_or("unnamed"),
+            %location,
+            message = panic_text(info.payload()),
+            "panic"
+        );
+        default(info);
+    }));
+}
+
+/// A panic payload as text: panics carry a &str or a String, anything else is opaque.
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("non-text panic payload")
+}
+
+#[cfg(test)]
+mod panic_tests {
+    use super::panic_text;
+
+    #[test]
+    fn panic_payloads_read_as_text() {
+        let s: Box<dyn std::any::Any + Send> = Box::new("index out of bounds");
+        assert_eq!(panic_text(s.as_ref()), "index out of bounds");
+        let owned: Box<dyn std::any::Any + Send> = Box::new(String::from("bad page 3"));
+        assert_eq!(panic_text(owned.as_ref()), "bad page 3");
+        let other: Box<dyn std::any::Any + Send> = Box::new(42u8);
+        assert_eq!(panic_text(other.as_ref()), "non-text panic payload");
+        // What catch_unwind hands back from a real panic.
+        let caught = std::panic::catch_unwind(|| panic!("reader {} failed", 7)).unwrap_err();
+        assert_eq!(panic_text(caught.as_ref()), "reader 7 failed");
+    }
 }
 
 #[derive(Serialize)]
