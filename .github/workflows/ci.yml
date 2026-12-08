@@ -90,7 +90,7 @@ jobs:
           ! grep -qi 'libonnxruntime' native-dependencies.txt
       - name: Real desktop IPC and scoped workflow smoke test
         run: xvfb-run -a python3 src-tauri/scripts/native-smoke.py src-tauri/target/release/mnemoteca --output "$RUNNER_TEMP/native-smoke"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mnemoteca-linux-x86_64
           path: |
