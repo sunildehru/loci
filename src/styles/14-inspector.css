@@ -193,14 +193,14 @@
 
 /* Searched words in the card's text; the current one is solid. */
 .inspector-body mark {
-  background: rgba(var(--bronze-rgb), 0.18);
+  background: var(--mark-bg);
   color: inherit;
   border-radius: 3px;
   padding: 0 1px;
-  box-shadow: 0 0 0 1px rgba(var(--bronze-rgb), 0.18);
+  box-shadow: inset 0 -1px 0 var(--mark-edge);
 }
 .inspector-body mark.current {
-  background: rgba(var(--bronze-rgb), 0.42);
+  background: var(--mark-bg-strong);
   box-shadow: 0 0 0 1.5px var(--bronze);
 }
 .match-nav {

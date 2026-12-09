@@ -13,6 +13,10 @@
   --line-strong: #d5ccb9;
   --bronze: #a9824b;
   --bronze-rgb: 169, 130, 75;
+  /* Highlighted words: a tint under text that keeps its own colour. */
+  --mark-bg: #f4e4c2;
+  --mark-bg-strong: #e8cc93;
+  --mark-edge: rgba(169, 130, 75, 0.45);
   --bronze-deep: #866237;
   --bronze-soft: #f1e7d4;
   --bronze-wash: #f7f1e4;
@@ -76,6 +80,9 @@
   --line-strong: #4a4135;
   --bronze: #d2a96e;
   --bronze-rgb: 210, 169, 110;
+  --mark-bg: rgba(210, 169, 110, 0.22);
+  --mark-bg-strong: rgba(210, 169, 110, 0.42);
+  --mark-edge: rgba(230, 194, 140, 0.55);
   --bronze-deep: #e6c28c;
   --bronze-soft: #3a2f20;
   --bronze-wash: #2a2319;

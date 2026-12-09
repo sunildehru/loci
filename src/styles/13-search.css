@@ -267,11 +267,11 @@
 }
 
 .result-snippet mark {
-  background: #f4e4c2;
-  color: var(--ink);
+  background: var(--mark-bg);
+  color: inherit;
   border-radius: 3px;
   padding: 0 1.5px;
-  box-shadow: inset 0 -1px 0 rgba(169, 130, 75, 0.35);
+  box-shadow: inset 0 -1px 0 var(--mark-edge);
 }
 
 .result-meta {
