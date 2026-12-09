@@ -8,7 +8,7 @@ import { Icon } from "../components/Icons";
 import { KindIcon } from "../components/KindIcon";
 import { imageSrc, isDesktop } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
-import { cameraDate, dailyMemory, modifiedNewest, shelfShare } from "../lib/story";
+import { cameraDate, dailyMemory, initials, modifiedNewest, shelfShare } from "../lib/story";
 import { listStagger, rowIn } from "../lib/motion";
 import {
   ENGINE_LABEL,
@@ -19,6 +19,8 @@ import {
   type Shelf,
 } from "../lib/types";
 import { locale, t, tn } from "../lib/i18n";
+import { clothFor } from "../lib/binding";
+import type { CSSProperties } from "react";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -33,13 +35,6 @@ const dayLabel = (ts: number): string => {
   return d.toLocaleDateString(locale(), { month: "long", day: "numeric" });
 };
 
-const initials = (title: string): string =>
-  title
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
 
 const clock = (ts: number): string =>
   new Date(ts * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
@@ -397,6 +392,7 @@ function ChapterCard({
   return (
     <motion.div
       className={`chapter ${active ? "active" : ""}`}
+      style={{ "--cloth": clothFor(shelf.id) } as CSSProperties}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.08 + index * 0.05, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}

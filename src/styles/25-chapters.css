@@ -209,3 +209,26 @@
   font-size: 11px;
   color: var(--ink-4);
 }
+
+/* Each chapter wears its shelf's cloth: a spine edge, the numeral, the meter. */
+.chapter {
+  overflow: hidden;
+}
+.chapter::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background:
+    linear-gradient(180deg, transparent 14%, rgba(226, 192, 128, 0.8) 14%, rgba(226, 192, 128, 0.8) 16%, transparent 16%,
+      transparent 84%, rgba(226, 192, 128, 0.8) 84%, rgba(226, 192, 128, 0.8) 86%, transparent 86%),
+    var(--cloth, var(--bronze));
+  opacity: 0.9;
+}
+.chapter-num {
+  color: color-mix(in srgb, var(--cloth, var(--bronze)) 72%, var(--ink));
+  font-weight: 500;
+}
+.story .chapter .chapter-meter span {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cloth, var(--bronze)) 80%, black), var(--cloth, var(--bronze)));
+}

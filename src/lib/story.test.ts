@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraDate, dailyMemory, modifiedNewest, shelfShare } from "./story";
+import { cameraDate, dailyMemory, initials, modifiedNewest, shelfShare } from "./story";
 import type { Card } from "./types";
 
 const card = (id: number, kind: Card["kind"] = "doc", meta = "{}"): Card => ({
@@ -61,5 +61,15 @@ describe("copies are not the memory of the day", () => {
     // A folder called "copy" must not make its files look like copies.
     for (const p of ["/x/IMG_2041.jpg", "/x/copywriting-notes.png", "/x/(1) intro.jpg", "C:\\copy\\beach.jpg", "/copy (2)/beach.jpg"])
       expect(looksLikeCopy(p), p).toBe(false);
+  });
+});
+
+describe("initials", () => {
+  it("skips dashes and symbols, keeps letters and digits", () => {
+    expect(initials("indexer.rs — the shelf walker")).toBe("IT");
+    expect(initials("Q3 experiment results")).toBe("QE");
+    expect(initials("“Quoted” title")).toBe("QT");
+    expect(initials("émile zola")).toBe("ÉZ");
+    expect(initials("— · —")).toBe("");
   });
 });

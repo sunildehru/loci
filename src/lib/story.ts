@@ -45,3 +45,14 @@ export function dailyMemory(cards: Card[], today = new Date()): Card | null {
 export function shelfShare(files: number, total: number): number {
   return total > 0 ? Math.min(100, Math.max(0, files / total * 100)) : 0;
 }
+
+/** Two letters for a paper cover: the first letter or digit of the first two words that have one ("indexer.rs — the walker" → "IT"). */
+export function initials(title: string): string {
+  return title
+    .split(/\s+/)
+    .map(w => w.match(/[\p{L}\p{N}]/u)?.[0] ?? "")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(c => c.toLocaleUpperCase())
+    .join("");
+}
