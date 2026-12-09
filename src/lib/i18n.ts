@@ -700,6 +700,7 @@ const en = {
   "toast.copyFailed": "Could not copy the path",
   "count.morePassages.one": "{n} more passage",
   "count.morePassages.many": "{n} more passages",
+  "search.callNo": "Call number: shelf, kind, card",
 } as const;
 
 export type MessageKey = keyof typeof en;

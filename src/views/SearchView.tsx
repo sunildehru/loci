@@ -12,6 +12,8 @@ import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats, type Shelf } from "
 import type { SearchResult } from "../lib/bridge";
 import "../styles/search-understanding.css";
 import { t, tn, type MessageKey } from "../lib/i18n";
+import { callNumber, clothFor } from "../lib/binding";
+import type { CSSProperties } from "react";
 import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
 
 // Hints are catalog keys, read while rendering.
@@ -292,6 +294,7 @@ function ResultRow({
   return (
     <motion.button
       className={`result ${selected ? "selected" : ""}`}
+      style={{ "--cloth": clothFor(hit.shelf_id) } as CSSProperties}
       variants={rowIn}
       onClick={() => {
         onSelect();
@@ -334,6 +337,7 @@ function ResultRow({
         </span>
       </span>
       <span className="result-side">
+        <span className="call-no" title={t("search.callNo")}>{callNumber(hit.shelf_name, hit.kind, hit.card_id)}</span>
         <span className="score-track"><span className="score-fill" style={{ width: `${Math.round(Math.min(100, Math.max(10, strength * 100)))}%` }} /></span>
         <Icon name="chevron-right" size={14} />
       </span>
