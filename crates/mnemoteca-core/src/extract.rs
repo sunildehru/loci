@@ -485,7 +485,10 @@ fn extract_archive(path: &Path) -> crate::Result<Extracted> {
             let Ok(mut entry) = archive.by_index(i) else {
                 continue;
             };
-            let name = entry.name().to_string();
+            // zip 9 rejects member names that are not valid paths; skip those.
+            let Ok(name) = entry.name().map(|n| n.to_string()) else {
+                continue;
+            };
             names.push(name.clone());
             // Text-like members only, never nested archives or binaries.
             let member = Path::new(&name);
@@ -742,7 +745,9 @@ fn extract_zip(path: &Path, office: Office) -> crate::Result<Extracted> {
             Ok(e) => e,
             Err(_) => continue,
         };
-        let name = entry.name().to_string();
+        let Ok(name) = entry.name().map(|n| n.to_string()) else {
+            continue;
+        };
         if office == Office::Docx && name == "docProps/core.xml" {
             let mut s = String::new();
             let _ = entry.read_to_string(&mut s);

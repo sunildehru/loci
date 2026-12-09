@@ -17,9 +17,10 @@ jobs:
     name: Engine (Rust)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
@@ -45,12 +46,22 @@ jobs:
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: rustsec/audit-check@v2
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          working-directory: crates/mnemoteca-core
-      - uses: pnpm/action-setup@v4
+          tool: cargo-audit
+      # RustSec advisories for every lockfile that ships. The two quick-xml
+      # advisories reach only little_exif, a test-only dependency that is not
+      # part of the app (it has no release on a fixed quick-xml yet).
+      - name: RustSec advisories
+        run: |
+          for lock in crates/mnemoteca-core/Cargo.lock crates/mnemoteca-cli/Cargo.lock src-tauri/Cargo.lock; do
+            cargo-audit audit --file "$lock" --ignore RUSTSEC-2026-0194 --ignore RUSTSEC-2026-0195
+          done
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
       - name: npm advisories (high and above)
@@ -60,11 +71,11 @@ jobs:
     name: Interface (TypeScript)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -83,9 +94,10 @@ jobs:
     name: Desktop shell (Tauri)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
@@ -96,10 +108,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb python3-pil fonts-dejavu-core
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -124,7 +136,7 @@ jobs:
           ! grep -qi 'libonnxruntime' native-dependencies.txt
       - name: Real desktop IPC and scoped workflow smoke test
         run: xvfb-run -a python3 src-tauri/scripts/native-smoke.py src-tauri/target/release/mnemoteca --output "$RUNNER_TEMP/native-smoke"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mnemoteca-linux-x86_64
           path: |
