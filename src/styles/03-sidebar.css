@@ -289,3 +289,46 @@
 @media (prefers-reduced-motion: reduce) {
   .watch-dot { animation: none; }
 }
+
+/* Shelves as bound volumes: a cloth spine with two gilt bands. */
+.spine,
+.spines i {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 7px;
+  height: var(--h, 18px);
+  border-radius: 1.5px 1.5px 1px 1px;
+  background:
+    linear-gradient(180deg, transparent 17%, rgba(226, 192, 128, 0.85) 17%, rgba(226, 192, 128, 0.85) 22%, transparent 22%,
+      transparent 78%, rgba(226, 192, 128, 0.85) 78%, rgba(226, 192, 128, 0.85) 83%, transparent 83%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.22), transparent 38%, rgba(255, 255, 255, 0.14) 62%, rgba(0, 0, 0, 0.18)),
+    var(--cloth);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.22);
+  transform-origin: 50% 100%;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shelf-row .spine { margin: 0 6px; align-self: center; }
+.shelf-row:hover .spine { transform: translateY(-1.5px); }
+/* The chosen volume is drawn half out of the shelf. */
+.shelf-row.active .spine { transform: translateX(1px) rotate(-7deg); }
+
+.spines {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  width: 19px;
+  height: 18px;
+  flex: none;
+}
+.spines i { width: 5px; }
+.spines i:nth-child(1) { height: 16px; }
+.spines i:nth-child(2) { height: 18px; }
+.spines i:nth-child(3) { height: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spine, .spines i { transition: none; }
+}
+@media (forced-colors: active) {
+  .spine, .spines i { forced-color-adjust: none; border: 1px solid CanvasText; }
+}

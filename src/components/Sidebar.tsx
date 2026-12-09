@@ -7,6 +7,8 @@ import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
 import { t, type MessageKey } from "../lib/i18n";
+import { clothFor } from "../lib/binding";
+import type { CSSProperties } from "react";
 
 export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
 
@@ -20,6 +22,12 @@ const nav: { id: View; icon: IconName; hint: string; group: MessageKey }[] = [
   { id: "workflows", icon: "layers", hint: "", group: "nav.group.keep" },
   { id: "tidy", icon: "copies", hint: "", group: "nav.group.keep" },
 ];
+
+/** A shelf's spine: its cloth, gilt bands, and a height that grows with its share of the library. */
+function Spine({ shelfId, share }: { shelfId: number; share: number }) {
+  const height = 13 + Math.round(Math.min(1, Math.sqrt(share)) * 7);
+  return <span className="spine" aria-hidden="true" style={{ "--cloth": clothFor(shelfId), "--h": `${height}px` } as CSSProperties} />;
+}
 
 export function Sidebar({
   view,
@@ -38,6 +46,7 @@ export function Sidebar({
   onShelf: (id: number | null) => void;
   onAddShelf: () => void;
 }) {
+  const total = stats?.cards ?? 0;
   const [hover, setHover] = useState<string | null>(null);
   const [watched, setWatched] = useState<number[]>([]);
   useEffect(() => {
@@ -101,7 +110,11 @@ export function Sidebar({
             className={`shelf-row ${activeShelf === null ? "active" : ""}`}
             onClick={() => onShelf(null)}
           >
-            <Icon name="layers" size={15} />
+            <span className="spines" aria-hidden="true">
+              {(shelves.length ? shelves.slice(0, 3) : [{ id: 0 }, { id: 1 }, { id: 2 }]).map(s => (
+                <i key={s.id} style={{ "--cloth": clothFor(s.id) } as CSSProperties} />
+              ))}
+            </span>
             <span className="shelf-name">{t("shelves.everything")}</span>
             <span className="shelf-count">{stats?.cards ?? 0}</span>
           </button>
@@ -112,7 +125,7 @@ export function Sidebar({
               onClick={() => onShelf(s.id)}
               title={s.path}
             >
-              <Icon name="folder" size={15} />
+              <Spine shelfId={s.id} share={total ? s.cards / total : 0} />
               <span className="shelf-name">{s.name}</span>
               {watched.includes(s.id) && <span className="watch-dot" title={t("side.watching")} aria-label={t("side.watching")} />}
               <span className="shelf-count">{s.cards}</span>
