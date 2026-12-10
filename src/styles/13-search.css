@@ -472,3 +472,12 @@
 @media (prefers-reduced-motion: reduce) {
   .result, .result:hover, .result.selected { transform: none; transition: none; }
 }
+
+/* A highlighter stroke: the tint draws in from the left. */
+.result-snippet mark {
+  background-color: transparent;
+  background-image: linear-gradient(var(--mark-bg), var(--mark-bg));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: mark-draw 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
