@@ -704,6 +704,17 @@ const en = {
   "insp.folio": "Read as a folio",
   "insp.folioOn": "Read as a folio: text and margin side by side",
   "insp.folioOff": "Back to the side panel",
+  "seal.title": "Nothing leaves this machine",
+  "seal.lede": "Your library is kept here, sealed: no account, no sync, no telemetry.",
+  "seal.index": "The index",
+  "seal.indexBody": "One file, library.db, in this app's data folder. Back it up, or delete it, and that is the whole index.",
+  "seal.files": "Your files",
+  "seal.filesBody": "Only read. Never moved, changed or uploaded.",
+  "seal.network": "The network",
+  "seal.networkBody": "Used only when you ask to download a model. An optional summary model is reached on this computer only.",
+  "seal.logs": "Logs",
+  "seal.logsBody": "Kept here for seven days. Never your searches or the contents of your files.",
+  "seal.settings": "Privacy in Settings",
 } as const;
 
 export type MessageKey = keyof typeof en;

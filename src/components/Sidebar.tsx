@@ -9,6 +9,7 @@ import { Logo } from "./Logo";
 import { t, type MessageKey } from "../lib/i18n";
 import { clothFor } from "../lib/binding";
 import { Spine } from "./Spine";
+import { PrivacySeal } from "./PrivacySeal";
 import type { CSSProperties } from "react";
 
 export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
@@ -141,6 +142,7 @@ export function Sidebar({
           <span className="storage-note">
             {t("storage.note", { passages: stats?.chunks.toLocaleString() ?? 0, shelves: stats?.shelves ?? 0 })}
           </span>
+          <PrivacySeal onSettings={() => onView("settings")} />
         </div>
         <button
           className={`nav-item small ${view === "settings" ? "active" : ""}`}
