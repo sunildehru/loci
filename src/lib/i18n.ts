@@ -701,6 +701,9 @@ const en = {
   "count.morePassages.one": "{n} more passage",
   "count.morePassages.many": "{n} more passages",
   "search.callNo": "Call number: shelf, kind, card",
+  "insp.folio": "Read as a folio",
+  "insp.folioOn": "Read as a folio: text and margin side by side",
+  "insp.folioOff": "Back to the side panel",
 } as const;
 
 export type MessageKey = keyof typeof en;

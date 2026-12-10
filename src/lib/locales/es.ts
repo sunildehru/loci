@@ -697,4 +697,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "count.morePassages.one": "{n} pasaje más",
   "count.morePassages.many": "{n} pasajes más",
   "search.callNo": "Signatura: estante, tipo, ficha",
+  "insp.folio": "Leer como folio",
+  "insp.folioOn": "Leer como folio: texto y margen lado a lado",
+  "insp.folioOff": "Volver al panel lateral",
 };

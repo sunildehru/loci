@@ -48,4 +48,19 @@ describe("<Inspector> match marking", () => {
     // Without matches to reach, the text stops at twelve paragraphs.
     expect(container.querySelectorAll(".inspector-body p")).toHaveLength(12);
   });
+
+  it("opens as a folio and remembers it", () => {
+    localStorage.removeItem("mnemoteca.folio");
+    const { container, unmount } = show([]);
+    const toggle = screen.getByRole("button", { name: "Read as a folio" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle);
+    expect(container.querySelector(".inspector.folio")).toBeTruthy();
+    // Tags and the note move to the margin column beside the text.
+    expect(container.querySelector(".inspector-margin .curation")).toBeTruthy();
+    unmount();
+    const again = show([]);
+    expect(again.container.querySelector(".inspector.folio")).toBeTruthy();
+    localStorage.removeItem("mnemoteca.folio");
+  });
 });

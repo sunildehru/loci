@@ -12,6 +12,14 @@ import { KindIcon } from "./KindIcon";
 import { t, tn } from "../lib/i18n";
 import { highlight } from "../lib/highlight";
 
+const FOLIO_KEY = "mnemoteca.folio";
+function readFolio(): boolean {
+  try { return localStorage.getItem(FOLIO_KEY) === "1"; } catch { return false; }
+}
+function writeFolio(on: boolean) {
+  try { if (on) localStorage.setItem(FOLIO_KEY, "1"); else localStorage.removeItem(FOLIO_KEY); } catch { /* session only */ }
+}
+
 // Stable default, so an inspector opened outside Search does not re-mark on every render.
 const NO_TERMS: readonly string[] = [];
 
@@ -40,6 +48,9 @@ export function Inspector({
   highlightTerms?: readonly string[];
 }) {
   const [copied, setCopied] = useState(false);
+  // Folio: the inspector opens wide, text in a reading column, curation in the margin.
+  const [folio, setFolio] = useState(() => readFolio());
+  const toggleFolio = () => setFolio(v => { writeFolio(!v); return !v; });
   const [confirmForget, setConfirmForget] = useState(false);
   const [exclude, setExclude] = useState(true);
   useEffect(() => { setCopied(false); setConfirmForget(false); }, [card?.id]);
@@ -79,7 +90,7 @@ export function Inspector({
     <MotionConfig reducedMotion="user"><AnimatePresence>
       {card && (
         <motion.aside
-          className="inspector"
+          className={`inspector${folio ? " folio" : ""}`}
           variants={inspector}
           initial="initial"
           animate="animate"
@@ -92,12 +103,19 @@ export function Inspector({
               <KindIcon kind={card.kind} path={card.path} size={22} />
               {KIND_NAME[card.kind] ?? t("insp.file")}
             </span>
+            <span className="inspector-head-actions">
+            <button className={`icon-btn${folio ? " on" : ""}`} onClick={toggleFolio} aria-pressed={folio}
+              title={folio ? t("insp.folioOff") : t("insp.folioOn")} aria-label={t("insp.folio")}>
+              <Icon name="book-open" size={16} />
+            </button>
             <button className="icon-btn" onClick={onClose} title={t("insp.closeEsc")} aria-label={t("welcome.close")}>
               <Icon name="close" size={16} />
             </button>
+            </span>
           </div>
 
           <div className="inspector-scroll">
+            <div className="inspector-page">
             {card.kind === "image" && (
               <motion.div
                 className="inspector-photo"
@@ -229,6 +247,8 @@ export function Inspector({
             </div>}
             {card.kind === "image" && !meta.ocr && <p className="inspector-image-note">{meta.visual ? t("insp.byAppearance") : t("insp.noImageText")}</p>}
 
+            </div>
+            <div className="inspector-margin">
             {currentDetail && <Curation card={card} notify={notify} onOpenCard={onOpenCard} />}
 
             {currentDetail && (
@@ -246,6 +266,7 @@ export function Inspector({
                 )}
               </div>
             )}
+            </div>
           </div>
 
           <div className="inspector-foot">

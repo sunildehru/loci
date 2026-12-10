@@ -34,6 +34,7 @@ export type IconName =
   | "calendar"
   | "pin"
   | "bookmark"
+  | "book-open"
   | "copies"
   | "tag"
   | "pen"
@@ -235,6 +236,7 @@ const paths: Record<IconName, JSX.Element> = {
     </>
   ),
   bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" />,
+  "book-open": <path d="M12 6.5C10.2 5 7.6 4.5 4 4.8v13c3.6-.3 6.2.2 8 1.7 1.8-1.5 4.4-2 8-1.7v-13c-3.6-.3-6.2.2-8 1.7Zm0 0v13" />,
   copies: (
     <>
       <rect x="8" y="8" width="11" height="11" rx="2" />
