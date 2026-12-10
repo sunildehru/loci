@@ -178,6 +178,7 @@ export function LibraryView({
         <LeadStory card={lead} onOpen={() => onOpenCard(lead)} />
       ) : (
         <EmptyState
+          art="shelf"
           title={t("lib.emptyTitle")}
           body={t("lib.emptyBody", { app: BRAND.name })}
           action={

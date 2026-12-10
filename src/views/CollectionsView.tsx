@@ -18,6 +18,7 @@ import type { Card, Kind } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/collections.css";
 import { t } from "../lib/i18n";
+import { Illustration } from "../components/Illustration";
 
 type Member = { id: number; title: string; path: string; kind: Kind; ext: string; shelf_id: number; when: number | null };
 
@@ -116,7 +117,7 @@ export function CollectionsView({ revision, notify, onOpenCard }: {
         <div className="col-grid">{[0, 1, 2].map(i => <div key={i} className="skeleton col-skel" />)}</div>
       ) : items.length === 0 && !draft ? (
         <div className="col-empty glass">
-          <Icon name="bookmark" size={24} />
+          <Illustration name="box" />
           <p>{t("collections.empty")}</p>
           <span>{t("collections.emptyHint")}</span>
         </div>

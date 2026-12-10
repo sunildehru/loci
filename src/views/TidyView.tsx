@@ -9,6 +9,7 @@ import type { Card } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/tidy.css";
 import { t, tn } from "../lib/i18n";
+import { Illustration } from "../components/Illustration";
 
 export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
   shelfId: number | null;
@@ -52,7 +53,7 @@ export function TidyView({ shelfId, shelfName, revision, notify, onOpenCard }: {
 
       {groups && groups.length === 0 && (
         <div className="tidy-empty glass">
-          <Icon name="check" size={22} />
+          <Illustration name="pair" />
           <p>{t("tidy.empty")}</p>
           <span>{t("tidy.emptyHint")}</span>
         </div>

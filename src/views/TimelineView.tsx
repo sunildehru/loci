@@ -10,6 +10,7 @@ import type { Card } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import "../styles/timeline-view.css";
 import { t, tn } from "../lib/i18n";
+import { Illustration } from "../components/Illustration";
 
 type Tab = "months" | "places";
 
@@ -170,7 +171,7 @@ function PlacesMap({ places, onOpenCard }: { places: Place[] | null; onOpenCard:
   if (places.length === 0) {
     return (
       <div className="places-empty glass">
-        <Icon name="pin" size={22} />
+        <Illustration name="map" />
         <p>{t("places.empty")}</p>
         <span>{t("places.emptyHint")}</span>
       </div>

@@ -217,7 +217,7 @@ export function SearchView({
           {!searching && query && hits.length === 0 && (
             <EmptyState
               key="empty"
-              icon="search"
+              art="drawer"
               title={t("search.emptyTitle")}
               body={t("search.emptyBody")}
               action={!isDesktop && (
