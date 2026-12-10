@@ -711,4 +711,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "seal.logs": "Registros",
   "seal.logsBody": "Se guardan aquí siete días. Nunca tus búsquedas ni el contenido de tus archivos.",
   "seal.settings": "Privacidad en Ajustes",
+  "ask.stamp": "No está en el catálogo",
+  "ask.closest": "Pasajes más cercanos; ninguno lo responde",
 };

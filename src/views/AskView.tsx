@@ -149,7 +149,9 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
                 )}
               </article>
             ) : (
-              <article className="ask-answer empty glass">
+              <article className="ask-answer ask-empty">
+                <span className="ask-stamp" aria-hidden="true">{t("ask.stamp")}</span>
+                <p className="ask-asked">“{answer.question}”</p>
                 <p className="ask-none">{t("ask.notFound")}</p>
                 <p className="lede">{t("ask.notFoundHint")}</p>
                 <button className="btn" onClick={() => onSearch(answer.question)}><Icon name="search" size={14} /> {t("ask.searchInstead")}</button>
@@ -158,7 +160,7 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
 
             {answer.sources.length > 0 && (
               <>
-                <p className="eyebrow ask-sources-head">{t("ask.sources")}</p>
+                <p className="eyebrow ask-sources-head">{found ? t("ask.sources") : t("ask.closest")}</p>
                 <motion.ol className="ask-sources" variants={listStagger} initial="initial" animate="animate">
                   {answer.sources.map(s => (
                     <motion.li key={s.n} variants={rowIn} id={`ask-source-${s.n}`}>

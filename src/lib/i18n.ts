@@ -715,6 +715,8 @@ const en = {
   "seal.logs": "Logs",
   "seal.logsBody": "Kept here for seven days. Never your searches or the contents of your files.",
   "seal.settings": "Privacy in Settings",
+  "ask.stamp": "Not in the catalogue",
+  "ask.closest": "Closest passages, none of which answers it",
 } as const;
 
 export type MessageKey = keyof typeof en;
