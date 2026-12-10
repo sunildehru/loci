@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment } from "react";
 import { ShelfRulesEditor } from "../components/ShelfRulesEditor";
+import { Spine } from "../components/Spine";
 import { LanguagePanel, LibraryDataPanel, LocalModelPanel } from "../components/SettingsPanels";
 import type { Notify } from "../state/useToasts";
 import { useCallback, useEffect, useState } from "react";
@@ -49,6 +50,7 @@ export function SettingsView({
   onBusyChange: (busy:boolean) => void;
   onRefresh: () => Promise<void>;
 }) {
+  const total = stats?.cards ?? 0;
   const [rulesFor, setRulesFor] = useState<number | null>(null);
   return (
     <div className="view settings">
@@ -74,7 +76,7 @@ export function SettingsView({
           {shelves.map((s) => (
             <Fragment key={s.id}>
             <motion.div className="settings-shelf" variants={rowIn}>
-              <span className="settings-shelf-icon"><Icon name="folder" size={17} /></span>
+              <span className="settings-shelf-icon"><Spine shelfId={s.id} share={total ? s.cards / total : 0} tall={24} /></span>
               <div className="settings-shelf-text">
                 <span className="settings-shelf-name">{s.name}</span>
                 <span className="settings-shelf-path mono">{homeShort(s.path)}</span>

@@ -265,3 +265,64 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- Typography of a well-made book ---------- */
+/* Quotes hang their opening mark into the margin, so the words align. */
+.ask-quotes li {
+  display: block;
+}
+.ask-quotes blockquote {
+  position: relative;
+  max-width: 34em;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  hanging-punctuation: first last;
+}
+.q-open {
+  position: absolute;
+  left: -0.46em;
+  color: var(--bronze);
+}
+@supports (hanging-punctuation: first) {
+  .q-open { position: static; }
+}
+/* Citations are footnote marks: a raised serif numeral, not a pill. */
+.cite.note {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 0 0 3px;
+  padding: 0 3px;
+  vertical-align: 0.55em;
+  border: none;
+  background: none;
+  font: 500 0.55em/1 var(--font-serif);
+  font-variant-numeric: oldstyle-nums;
+  color: var(--bronze-deep);
+}
+.cite.note:hover,
+.cite.note.on {
+  background: var(--bronze-soft);
+  color: var(--bronze-deep);
+  transform: none;
+}
+/* Sources read as the footnotes they are. */
+.ask-n {
+  /* Plain text, so the numeral and its full stop sit on one line. */
+  display: inline-block;
+  text-align: right;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  width: auto;
+  min-width: 22px;
+  font: 500 19px/1 var(--font-serif);
+  font-variant-numeric: oldstyle-nums;
+  color: var(--bronze-deep);
+}
+.ask-n::after {
+  content: ".";
+}
+.ask-source.on .ask-n {
+  background: none;
+  color: var(--bronze);
+}

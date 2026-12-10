@@ -42,3 +42,21 @@
   padding-top: 6px;
   flex: none;
 }
+
+/* Serif text uses old-style figures, as a book would; tables and counts keep lining ones. */
+.lead-excerpt,
+.inspector.folio .inspector-body,
+.otd-title,
+.timeline-title {
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+/* Labels set like a book's running heads: serif capitals, small and
+   widely spaced. (The bundled face has no true small caps; synthesised
+   ones looked thin, so these are capitals at small-cap size.) */
+.eyebrow {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}

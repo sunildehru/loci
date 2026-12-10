@@ -68,6 +68,12 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
 
   const found = answer && answer.sentences.length > 0;
 
+  // A footnote mark leads down to its source, which lights up.
+  const toSource = (n: number) => {
+    setFocus(n);
+    document.getElementById(`ask-source-${n}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+
   return (
     <div className="view ask-view">
       <header className="ask-head">
@@ -124,9 +130,10 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
                 <ol className="ask-quotes">
                   {answer.sentences.map((s, i) => (
                     <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i }}>
-                      <blockquote>“{s.text}”</blockquote>
-                      <button className={`cite ${focus === s.source ? "on" : ""}`} onClick={() => setFocus(s.source)}
-                        onMouseEnter={() => setFocus(s.source)} aria-label={t("ask.source", { n: s.source })}>{s.source}</button>
+                      <blockquote><span className="q-open" aria-hidden="true">“</span>{s.text}<span aria-hidden="true">”</span>
+                        <button className={`cite note ${focus === s.source ? "on" : ""}`} onClick={() => toSource(s.source)}
+                          onMouseEnter={() => setFocus(s.source)} aria-label={t("ask.source", { n: s.source })}>{s.source}</button>
+                      </blockquote>
                     </motion.li>
                   ))}
                 </ol>
@@ -154,7 +161,7 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
                 <p className="eyebrow ask-sources-head">{t("ask.sources")}</p>
                 <motion.ol className="ask-sources" variants={listStagger} initial="initial" animate="animate">
                   {answer.sources.map(s => (
-                    <motion.li key={s.n} variants={rowIn}>
+                    <motion.li key={s.n} variants={rowIn} id={`ask-source-${s.n}`}>
                       <button className={`ask-source ${focus === s.n ? "on" : ""}`} onClick={() => onOpenCard(s.card_id, answer.sentences.filter(x => x.source === s.n).map(x => x.text))}
                         onMouseEnter={() => setFocus(s.n)}>
                         <span className="ask-n">{s.n}</span>
