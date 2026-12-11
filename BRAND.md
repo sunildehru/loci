@@ -119,9 +119,14 @@ handles body text, controls and metadata. Use system monospace for paths, code a
 serifs should feel editorial, not ornamental; long paths need truncation with a way to inspect or
 copy the original.
 
-The logo is a shelf of book spines, one leaning, resting on a shelf line, in bronze on an ink rounded
-square. Preserve clear space equal to one spine’s width and inspect small-size legibility.
-Source icon: `src-tauri/icons/icon.png`, with platform icons alongside it.
+The logo is an alcove of the memory palace: a keystoned arch over a softly lit niche, two gilt-banded
+volumes standing in it and a third leaning against the arch, the memory that refuses the grid, all on
+a shelf line. The art of memory placed what it kept in the niches of an imagined building; the mark
+is one such niche. It is drawn in gold on a lamp-lit ink rounded square (the night room's palette), in
+the app icon and in the sidebar alike, so it does not invert with the theme. Preserve clear space
+equal to one volume's width; the arch must stay legible at 16 px, where the bands drop out.
+The mark is `src/components/Logo.tsx`; the 1024 px icon master is rendered from it, and
+`pnpm tauri icon` generates `src-tauri/icons/` and `public/favicon.png` from that master.
 
 ## Light-glass surfaces
 

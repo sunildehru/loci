@@ -427,3 +427,10 @@
 @media (prefers-reduced-motion: reduce) {
   .seal-btn .seal-mark { transition: none; }
 }
+
+/* The mark sits in the same lamp-lit tile as the app icon, in both themes. */
+.brand-mark {
+  background: radial-gradient(120% 120% at 50% 0%, #2c251c, #15120e 70%);
+  color: #d8b47c;
+  --logo-gilt: #f6e2b8;
+}
