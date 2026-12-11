@@ -140,7 +140,7 @@ export function Sidebar({
             <span className="storage-value">{stats ? bytes(stats.bytes) : "—"}</span>
           </div>
           <span className="storage-note">
-            {t("storage.note", { passages: stats?.chunks.toLocaleString() ?? 0, shelves: stats?.shelves ?? 0 })}
+            {t(stats?.shelves === 1 ? "storage.noteOne" : "storage.note", { passages: stats?.chunks.toLocaleString() ?? 0, shelves: stats?.shelves ?? 0 })}
           </span>
           <PrivacySeal onSettings={() => onView("settings")} />
         </div>

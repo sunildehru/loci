@@ -43,7 +43,8 @@
   flex-direction: column;
   background:
     radial-gradient(600px 300px at 20% 0%, rgba(var(--hi), 0.65), transparent 70%),
-    linear-gradient(160deg, #fffdf8, #f3ede0);
+    /* Theme paper: a fixed light gradient left night-ink titles unreadable. */
+    linear-gradient(160deg, var(--card), var(--parchment-1));
 }
 
 .lead-kicker {

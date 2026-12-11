@@ -724,6 +724,8 @@ const en = {
   "welcome.card.keepsValue": "What you read, save, write and photograph",
   "welcome.card.stamp": "Issued",
   "about.colophon": "Set in EB Garamond and Inter. Kept on this computer, made to be kept.",
+  "lib.pageNote": "A page from your library",
+  "storage.noteOne": "{passages} passages · {shelves} shelf",
 } as const;
 
 export type MessageKey = keyof typeof en;

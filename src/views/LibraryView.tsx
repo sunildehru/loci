@@ -327,7 +327,7 @@ function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
             <span className="lead-kicker">{KIND_NAME[card.kind]}</span>
             <span className="lead-document-mark"><KindIcon kind={card.kind} path={card.path} size={42} /></span>
             <span className="lead-lines">{card.title}</span>
-            <span className="lead-document-note">A page from your library</span>
+            <span className="lead-document-note">{t("lib.pageNote")}</span>
           </span>
         )}
         {isPhoto && meta.taken_at && <span className="lead-photo-note"><span>{t("lib.cameraRoll")}</span><strong>{cameraDate(meta.taken_at)}</strong></span>}

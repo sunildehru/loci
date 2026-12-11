@@ -720,4 +720,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "welcome.card.keepsValue": "Lo que lees, guardas, escribes y fotografías",
   "welcome.card.stamp": "Expedido",
   "about.colophon": "Compuesto en EB Garamond e Inter. Guardado en este equipo, hecho para conservarse.",
+  "lib.pageNote": "Una página de tu biblioteca",
+  "storage.noteOne": "{passages} pasajes · {shelves} estante",
 };
