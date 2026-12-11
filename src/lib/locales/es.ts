@@ -713,4 +713,10 @@ export const es: Partial<Record<MessageKey, string>> = {
   "seal.settings": "Privacidad en Ajustes",
   "ask.stamp": "No está en el catálogo",
   "ask.closest": "Pasajes más cercanos; ninguno lo responde",
+  "welcome.card.title": "Carné de biblioteca",
+  "welcome.card.to": "Expedido a",
+  "welcome.card.toValue": "Este equipo, y nadie más",
+  "welcome.card.keeps": "Guarda",
+  "welcome.card.keepsValue": "Lo que lees, guardas, escribes y fotografías",
+  "welcome.card.stamp": "Expedido",
 };

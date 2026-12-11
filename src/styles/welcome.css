@@ -182,3 +182,103 @@
 .welcome-foot .spacer {
   flex: 1;
 }
+
+/* ---------- The library card ---------- */
+.lib-card {
+  position: relative;
+  width: min(400px, 100%);
+  margin: 4px 0 22px;
+  padding: 14px 18px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background-color: var(--card);
+  background-image:
+    linear-gradient(180deg, transparent 46px, rgba(178, 74, 62, 0.4) 46px, rgba(178, 74, 62, 0.4) 47px, transparent 47px),
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(var(--ink-rgb), 0.05) 21px 22px);
+  background-position: 0 0, 0 47px;
+  box-shadow: 0 16px 30px -22px rgba(40, 30, 14, 0.7);
+  transform: rotate(-1.6deg);
+  animation: card-slide 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lib-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  margin-bottom: 14px;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  color: var(--ink);
+}
+.lib-card-head em {
+  margin-left: auto;
+  font-size: 11px;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.lib-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 22px;
+}
+.lib-card dt {
+  color: var(--ink-4);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lib-card dd {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-2);
+  /* Room for the stamp, whatever the language. */
+  padding-right: 96px;
+}
+.lib-card-stamp {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border: 2.5px double rgba(170, 58, 46, 0.75);
+  border-radius: 50%;
+  color: rgba(170, 58, 46, 0.85);
+  font: 600 8.5px/1.25 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-14deg);
+  mask-image: radial-gradient(circle at 35% 35%, #000 55%, rgba(0, 0, 0, 0.7) 85%);
+  animation: lib-stamp 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) 0.65s both;
+}
+.lib-card-stamp b {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  max-width: 64px;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="night"] .lib-card-stamp {
+  border-color: rgba(230, 128, 112, 0.75);
+  color: rgba(236, 140, 124, 0.9);
+}
+@keyframes card-slide {
+  from { opacity: 0; transform: translateY(10px) rotate(-4deg); }
+  to { opacity: 1; transform: rotate(-1.6deg); }
+}
+@keyframes lib-stamp {
+  from { opacity: 0; transform: rotate(-20deg) scale(1.6); }
+  to { opacity: 1; transform: rotate(-14deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-card, .lib-card-stamp { animation: none; }
+}

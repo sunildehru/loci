@@ -7,7 +7,7 @@ import { Kbd } from "./Bits";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
 import "../styles/welcome.css";
-import { t } from "../lib/i18n";
+import { locale, t } from "../lib/i18n";
 
 export const WELCOMED_KEY = "mnemoteca.welcomed";
 
@@ -23,6 +23,30 @@ function Point({ icon, title, children }: { icon: IconName; title: string; child
 }
 
 /** First run: what is kept and where, a first folder, and how to find things. */
+/** The welcome opens on a library card, issued to this computer and stamped with today's date. */
+function LibraryCard() {
+  const today = new Date().toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <div className="lib-card" aria-hidden="true">
+      <div className="lib-card-head">
+        <Logo size={22} />
+        <span>{BRAND.name}</span>
+        <em>{t("welcome.card.title")}</em>
+      </div>
+      <dl>
+        <dt>{t("welcome.card.to")}</dt>
+        <dd>{t("welcome.card.toValue")}</dd>
+        <dt>{t("welcome.card.keeps")}</dt>
+        <dd>{t("welcome.card.keepsValue")}</dd>
+      </dl>
+      <span className="lib-card-stamp">
+        <b>{t("welcome.card.stamp")}</b>
+        <span>{today}</span>
+      </span>
+    </div>
+  );
+}
+
 export function Welcome({ open, onAddShelf, onSettings, onClose }: {
   open: boolean;
   onAddShelf: () => void;
@@ -62,7 +86,7 @@ export function Welcome({ open, onAddShelf, onSettings, onClose }: {
               <motion.div key={step} className="welcome-body" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.25 }}>
                 {step === 0 && (
                   <>
-                    <div className="welcome-mark"><Logo size={40} /></div>
+                    <LibraryCard />
                     <h2 id="welcome-title">{t("welcome.title.before")}<em>{t("welcome.title.em")}</em>.</h2>
                     <p className="welcome-lede">{t("welcome.lede", { app: BRAND.name })}</p>
                     <div className="welcome-points">

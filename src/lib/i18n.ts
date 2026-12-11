@@ -717,6 +717,12 @@ const en = {
   "seal.settings": "Privacy in Settings",
   "ask.stamp": "Not in the catalogue",
   "ask.closest": "Closest passages, none of which answers it",
+  "welcome.card.title": "Library card",
+  "welcome.card.to": "Issued to",
+  "welcome.card.toValue": "This computer, and no one else",
+  "welcome.card.keeps": "Keeps",
+  "welcome.card.keepsValue": "What you read, save, write and photograph",
+  "welcome.card.stamp": "Issued",
 } as const;
 
 export type MessageKey = keyof typeof en;
