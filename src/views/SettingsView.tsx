@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Fragment } from "react";
 import { ShelfRulesEditor } from "../components/ShelfRulesEditor";
 import { Spine } from "../components/Spine";
+import { Logo } from "../components/Logo";
 import { LanguagePanel, LibraryDataPanel, LocalModelPanel } from "../components/SettingsPanels";
 import type { Notify } from "../state/useToasts";
 import { useCallback, useEffect, useState } from "react";
@@ -180,7 +181,7 @@ export function SettingsView({
         </div>
 
         <motion.section className="panel about" variants={rowIn} initial="initial" animate="animate">
-          <div className="about-mark"><Icon name="library" size={26} /></div>
+          <div className="about-mark"><Logo size={44} /></div>
           <h2>{BRAND.name}</h2>
           <p>{BRAND.positioning}</p>
           <div className="about-meta">
@@ -189,6 +190,7 @@ export function SettingsView({
             <span>{t("about.engine")}</span>
             <span>{t("about.cli")} <code>mnemoteca</code></span>
           </div>
+          <p className="colophon">{t("about.colophon")}</p>
         </motion.section>
       </div>
     </div>

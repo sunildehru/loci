@@ -719,4 +719,5 @@ export const es: Partial<Record<MessageKey, string>> = {
   "welcome.card.keeps": "Guarda",
   "welcome.card.keepsValue": "Lo que lees, guardas, escribes y fotografías",
   "welcome.card.stamp": "Expedido",
+  "about.colophon": "Compuesto en EB Garamond e Inter. Guardado en este equipo, hecho para conservarse.",
 };

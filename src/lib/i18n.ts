@@ -723,6 +723,7 @@ const en = {
   "welcome.card.keeps": "Keeps",
   "welcome.card.keepsValue": "What you read, save, write and photograph",
   "welcome.card.stamp": "Issued",
+  "about.colophon": "Set in EB Garamond and Inter. Kept on this computer, made to be kept.",
 } as const;
 
 export type MessageKey = keyof typeof en;
