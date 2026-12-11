@@ -43,3 +43,8 @@
 .index-text {
   display: none;
 }
+
+/* Depth for the page turn between views. */
+.main {
+  perspective: 1800px;
+}

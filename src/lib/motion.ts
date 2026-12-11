@@ -4,11 +4,35 @@ export const spring: Transition = { type: "spring", stiffness: 380, damping: 34,
 export const softSpring: Transition = { type: "spring", stiffness: 240, damping: 30 };
 export const ease: Transition = { duration: 0.28, ease: [0.22, 1, 0.36, 1] };
 
+/**
+ * Views turn like pages. `custom` is the direction: 1 when moving down the
+ * sidebar (forward), -1 when moving up. The new page swings in from a spine
+ * on its leading edge; the old one lifts away the other way.
+ */
 export const viewVariants: Variants = {
-  initial: { opacity: 0, y: 10, filter: "blur(2px)" },
-  animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } },
-  exit: { opacity: 0, y: -6, filter: "blur(2px)", transition: { duration: 0.18 } },
+  initial: (dir: number = 1) => ({
+    opacity: 0,
+    x: 26 * dir,
+    rotateY: -7 * dir,
+    transformOrigin: dir > 0 ? "0% 50%" : "100% 50%",
+  }),
+  animate: { opacity: 1, x: 0, rotateY: 0, transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } },
+  exit: (dir: number = 1) => ({
+    opacity: 0,
+    x: -14 * dir,
+    rotateY: 3 * dir,
+    transformOrigin: dir > 0 ? "100% 50%" : "0% 50%",
+    transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+  }),
 };
+
+/** Sidebar order, which decides whether a view change turns forward or back. */
+export const VIEW_ORDER = ["library", "search", "ask", "timeline", "collections", "workflows", "tidy", "settings"] as const;
+export function turnDirection(from: string, to: string): 1 | -1 {
+  const a = VIEW_ORDER.indexOf(from as (typeof VIEW_ORDER)[number]);
+  const b = VIEW_ORDER.indexOf(to as (typeof VIEW_ORDER)[number]);
+  return b < a ? -1 : 1;
+}
 
 export const listStagger: Variants = {
   initial: {},

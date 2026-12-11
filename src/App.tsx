@@ -9,7 +9,7 @@ import { TitleBar } from "./components/TitleBar";
 import { Welcome, WELCOMED_KEY } from "./components/Welcome";
 import { forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile, setTrayLabels } from "./lib/bridge";
 import { basename } from "./lib/format";
-import { viewVariants } from "./lib/motion";
+import { turnDirection, viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
 import { useTheme } from "./lib/theme";
 import { libraryStorage } from "./lib/libraryStorage";
@@ -46,7 +46,16 @@ export default function App() {
   const openCard = inspector.openCard;
   const closeDetail = inspector.close;
 
-  const [view, setView] = useState<View>("library");
+  const [view, setViewState] = useState<View>("library");
+  // Which way the page turns: forward down the sidebar, back up it.
+  const [turn, setTurn] = useState<1 | -1>(1);
+  const setView = useCallback((next: View | ((v: View) => View)) => {
+    setViewState(prev => {
+      const to = typeof next === "function" ? next(prev) : next;
+      if (to !== prev) setTurn(turnDirection(prev, to));
+      return to;
+    });
+  }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [workflowBusy, setWorkflowBusy] = useState(false);
@@ -201,8 +210,8 @@ export default function App() {
               </div>
             )}
             {loadFailed && <button className="btn ghost load-retry" onClick={refresh}>{t("app.retry")}</button>}
-            <AnimatePresence mode="popLayout" initial={false}>
-              {(view === "library" || view === "search" || view === "ask" || view === "timeline" || view === "collections" || view === "tidy") && <motion.div key={view} className="view-wrap" variants={viewVariants} initial="initial" animate="animate" exit="exit">
+            <AnimatePresence mode="popLayout" initial={false} custom={turn}>
+              {(view === "library" || view === "search" || view === "ask" || view === "timeline" || view === "collections" || view === "tidy") && <motion.div key={view} className="view-wrap" custom={turn} variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (
                   <LibraryView
                     state={state}
