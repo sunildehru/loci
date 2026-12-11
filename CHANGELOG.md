@@ -46,6 +46,14 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - **Local logs** (seven days, never search text) and a redacted **diagnostics** report.
 - **Accessibility**: a visible focus ring on every control, a skip link, `prefers-contrast` and
   forced-colours support.
+- **A library you can see**: shelves bound in their own cloth (sidebar spines, chapter edges),
+  results as ruled catalogue cards with call numbers, a **folio** reading mode with marginalia,
+  book typography (hanging quotes, footnote citations, old-style figures, running-head labels),
+  **lamplight** at night, highlights drawn in like a pen, a privacy **seal**, a stamped "not in
+  the catalogue" card, line drawings for empty moments, page turns between views, and a welcome
+  that opens on a stamped library card.
+- **A new mark**: an alcove of the memory palace, keystoned and lit, with the leaning volume kept;
+  new app icons and favicon.
 - **Spanish**, and a **language setting** (follow the system, or pick one). Every interface
   string, notice, plural and date comes from a typed catalog; a test holds each translation to
   the full key set and to English's placeholders.
@@ -75,6 +83,11 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - Watched shelves show a quiet mark in the sidebar.
 
 ### Fixed
+
+- In the night theme, highlighted words in search results were unreadable (light text on a fixed
+  light highlight).
+- Ask's "not found" card was centred by a class shared with empty states, and passages under it
+  were headed "Sources"; they are "Closest passages" now.
 
 - **Windows OCR crashed the process** on the first photo (a dangling COM factory after the probe
   thread's apartment ended); the MTA is now pinned for the process.
