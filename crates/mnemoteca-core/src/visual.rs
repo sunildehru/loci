@@ -102,14 +102,24 @@ impl Visual {
 }
 
 fn session(path: &Path) -> Option<Session> {
-    Session::builder(crate::ocr::paddle::environment())
-        .ok()?
-        .with_optimization_level(GraphOptimizationLevel::Level3)
-        .ok()?
-        .with_intra_threads(2)
-        .ok()?
-        .commit_from_file(path)
-        .ok()
+    // Each builder step returns its own error type; flatten them to text.
+    let built = (|| -> std::result::Result<Session, String> {
+        Session::builder(crate::ocr::paddle::environment())
+            .map_err(|e| e.to_string())?
+            .with_optimization_level(GraphOptimizationLevel::Level3)
+            .map_err(|e| e.to_string())?
+            .with_intra_threads(2)
+            .map_err(|e| e.to_string())?
+            .commit_from_file(path)
+            .map_err(|e| e.to_string())
+    })();
+    match built {
+        Ok(session) => Some(session),
+        Err(error) => {
+            tracing::warn!(model = %path.display(), %error, "could not load ONNX model");
+            None
+        }
+    }
 }
 
 fn to_rgb(img: &DynamicImage) -> RgbImage {
@@ -150,9 +160,8 @@ pub fn to_bytes(v: &[f32]) -> Vec<u8> {
 }
 
 pub fn from_bytes(b: &[u8]) -> Vec<f32> {
-    b.chunks_exact(4)
-        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-        .collect()
+    let (words, _) = b.as_chunks::<4>();
+    words.iter().map(|w| f32::from_le_bytes(*w)).collect()
 }
 
 pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
@@ -205,7 +214,7 @@ pub(crate) mod tests {
         use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
         let font_data = std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../public/fonts/Inter-Regular.otf"
+            "/tests/fixtures/fonts/Inter-Regular.otf"
         ))
         .expect("bundled Inter font");
         let font = FontVec::try_from_vec(font_data).unwrap();

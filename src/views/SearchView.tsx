@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isDesktop, platform } from "../lib/bridge";
 import { searchKey, type SavedSearch } from "../lib/savedSearch";
 import { Mark } from "../components/Bits";
@@ -9,6 +9,26 @@ import { KindIcon } from "../components/KindIcon";
 import { homeShort } from "../lib/format";
 import { listStagger, rowIn } from "../lib/motion";
 import { KIND_LABEL, KINDS, type Hit, type Kind, type Stats, type Shelf } from "../lib/types";
+import type { SearchResult } from "../lib/bridge";
+import "../styles/search-understanding.css";
+import { t, tn, type MessageKey } from "../lib/i18n";
+import { callNumber, clothFor } from "../lib/binding";
+import type { CSSProperties } from "react";
+import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
+
+// Hints are catalog keys, read while rendering.
+const SYNTAX: [string, MessageKey][] = [
+  ['"exact phrase"', "syntax.phrase"],
+  ["-word", "syntax.exclude"],
+  ["kind:pdf", "syntax.kind"],
+  ["ext:md", "syntax.ext"],
+  ["shelf:work", "syntax.shelf"],
+  ["tag:receipts", "syntax.tag"],
+  ["after:2024-03", "syntax.after"],
+  ["year:2023", "syntax.year"],
+  ["size:>5mb", "syntax.size"],
+  ["has:gps", "syntax.has"],
+];
 
 const suggestions = ["skyline", "whiteboard", "attention", "battery storage"];
 
@@ -24,6 +44,7 @@ export function SearchView({
   selected,
   onSelect,
   onOpen,
+  result,
 }: {
   query: string;
   focusRequest: number;
@@ -44,8 +65,16 @@ export function SearchView({
   selected: number | null;
   onSelect: (cardId: number) => void;
   onOpen: (hit: Hit) => void;
+  result?: SearchResult | null;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [showSyntax, setShowSyntax] = useState(false);
+  const chips = result && query.trim() ? describe(result.query) : [];
+  const top = Math.max(0.0001, ...hits.map(h => h.score));
+  const insert = (token: string) => {
+    onQuery(`${query.trim()} ${token}`.trim());
+    input.current?.focus();
+  };
   useEffect(() => {
     input.current?.focus();
   }, [focusRequest]);
@@ -80,30 +109,65 @@ export function SearchView({
           placeholder="A phrase, a filename, a half-memory…"
           maxLength={1000}
           spellCheck={false}
-          aria-label="Search your library"
+          aria-label={t("palette.search")}
         />
         {query && (
-          <button className="search-clear" onClick={() => onQuery("")} aria-label="Clear search">
+          <button className="search-clear" onClick={() => onQuery("")} aria-label={t("search.clear")}>
             <Icon name="close" size={15} />
           </button>
         )}
-        <span className="search-hint">{platform() === "mac" ? "⌘K" : "Ctrl+K"} for commands</span>
+        <button className={`syntax-toggle ${showSyntax ? "on" : ""}`} onClick={() => setShowSyntax(v => !v)}
+          aria-expanded={showSyntax} aria-controls="search-syntax" title={t("search.syntax")}>
+          <Icon name="info" size={15} />
+        </button>
+        <span className="search-hint">{t("search.commandsHint", { combo: platform() === "mac" ? "⌘K" : "Ctrl+K" })}</span>
       </motion.div>
 
+      <AnimatePresence initial={false}>
+        {showSyntax && (
+          <motion.div id="search-syntax" className="syntax-card" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
+            <div className="syntax-grid">
+              {SYNTAX.map(([token, hint]) => (
+                <button key={token} className="syntax-row" onClick={() => insert(token)}>
+                  <code>{token}</code><span>{t(hint)}</span>
+                </button>
+              ))}
+            </div>
+            <p className="syntax-foot">{t("search.syntaxFoot")}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {(chips.length > 0 || result?.suggestion || result?.relaxed) && (
+        <div className="understood" aria-live="polite">
+          {chips.length > 0 && <span className="understood-label">{t("search.showing")}</span>}
+          {chips.map(c => (
+            <span key={c.key} className={`qchip qchip-${c.tone}`}>
+              {c.label}
+              <button aria-label={t("search.remove", { label: c.label })} onClick={() => onQuery(removeChip(query, c))}><Icon name="close" size={11} /></button>
+            </span>
+          ))}
+          {result?.suggestion && (
+            <span className="did-you-mean">{t("search.didYouMean")} <button onClick={() => onQuery(result.suggestion!)}>{result.suggestion}</button>?</span>
+          )}
+          {result?.relaxed && <span className="relaxed-note">{t("search.relaxed")}</span>}
+        </div>
+      )}
+
       <div className="search-tools">
-        <label className="scope-tool"><Icon name="folder" size={14}/><select aria-label="Search shelf" value={shelfId ?? ""} onChange={e => onShelf(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">All shelves</option>{shelves.map(sh => <option value={sh.id} key={sh.id}>{sh.name}</option>)}
+        <label className="scope-tool"><Icon name="folder" size={14}/><select aria-label={t("search.shelf")} value={shelfId ?? ""} onChange={e => onShelf(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">{t("search.allShelves")}</option>{shelves.map(sh => <option value={sh.id} key={sh.id}>{sh.name}</option>)}
         </select></label>
-        {recipe.query && <button className={`save-query ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} onClick={() => onSave(recipe)}><Icon name={isSaved ? "check" : "plus"} size={14}/>{isSaved ? "Search saved" : "Save search"}</button>}
+        {recipe.query && <button className={`save-query ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} onClick={() => onSave(recipe)}><Icon name={isSaved ? "check" : "plus"} size={14}/>{isSaved ? t("search.saved") : t("search.save")}</button>}
       </div>
-      <div className="filters" role="group" aria-label="Filter by type">
+      <div className="filters" role="group" aria-label={t("search.filterKind")}>
         <button
           className={`filter ${kindFilter === null ? "active" : ""}`}
           onClick={() => onKind(null)}
           aria-pressed={kindFilter === null}
         >
           {kindFilter === null && <motion.span layoutId="filter-pill" className="filter-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-          <span>All</span>
+          <span>{t("search.all")}</span>
           <span className="filter-count">{stats?.cards ?? 0}</span>
         </button>
         {kinds.map((k) => (
@@ -125,12 +189,12 @@ export function SearchView({
         <span className="results-note" role="status" aria-live="polite">
           {query
             ? searching
-              ? "Searching…"
-              : `${hits.length} ${hits.length === 1 ? "result" : "results"}`
-            : "Start typing"}
+              ? t("search.searching")
+              : t(hits.length === 1 ? "search.result" : "search.results", { n: hits.length })
+            : t("search.start")}
         </span>
         {query && !searching && hits.length > 0 && (
-          <span className="results-hint"><Icon name="arrow-up" size={12} /><Icon name="arrow-down" size={12} /> to move · <span className="kbd-inline">↵</span> to open</span>
+          <span className="results-hint"><Icon name="arrow-up" size={12} /><Icon name="arrow-down" size={12} /> {t("search.toMove")} · <span className="kbd-inline">↵</span> {t("search.toOpen")}</span>
         )}
       </div>
 
@@ -153,9 +217,9 @@ export function SearchView({
           {!searching && query && hits.length === 0 && (
             <EmptyState
               key="empty"
-              icon="search"
-              title="Nothing matches that yet"
-              body="Try fewer words, a filename, or a phrase you remember from the document."
+              art="drawer"
+              title={t("search.emptyTitle")}
+              body={t("search.emptyBody")}
               action={!isDesktop && (
                 <div className="suggestions">
                   {suggestions.map((s) => (
@@ -168,13 +232,13 @@ export function SearchView({
 
           {!query && (
             <motion.div key="start" className="search-start" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              {saved.length > 0 && <section className="saved-list" aria-label="Saved searches"><p>Saved searches</p>
+              {saved.length > 0 && <section className="saved-list" aria-label={t("search.savedList")}><p>{t("search.savedList")}</p>
                 {saved.map(s => <div className="saved-query-row" key={searchKey(s)}>
-                  <button className="recall-query" onClick={() => onRecall(s)}><Icon name="search" size={14}/><strong>{s.query}</strong><small>{s.shelfId === null ? "All shelves" : shelves.find(sh => sh.id === s.shelfId)?.name ?? "Removed shelf"} · {s.kind ? KIND_LABEL[s.kind] : "All types"}</small></button>
-                  <button className="icon-btn" aria-label={`Forget saved search ${s.query}`} onClick={() => onForget(s)}><Icon name="close" size={13}/></button>
+                  <button className="recall-query" onClick={() => onRecall(s)}><Icon name="search" size={14}/><strong>{s.query}</strong><small>{s.shelfId === null ? t("search.allShelves") : shelves.find(sh => sh.id === s.shelfId)?.name ?? t("search.removedShelf")} · {s.kind ? KIND_LABEL[s.kind] : t("wf.allKinds")}</small></button>
+                  <button className="icon-btn" aria-label={t("search.forgetSaved", { query: s.query })} onClick={() => onForget(s)}><Icon name="close" size={13}/></button>
                 </div>)}
               </section>}
-              {!isDesktop && <><p>Try the sample library</p>
+              {!isDesktop && <><p>{t("search.trySample")}</p>
               <div className="suggestions">
                 {suggestions.map((s, i) => (
                   <motion.button
@@ -189,7 +253,7 @@ export function SearchView({
                   </motion.button>
                 ))}
               </div></>}
-              {isDesktop && !saved.length && <p>Type to search. Save a useful query to return to it here.</p>}
+              {isDesktop && !saved.length && <p>{t("search.typeHint")}</p>}
             </motion.div>
           )}
 
@@ -199,6 +263,7 @@ export function SearchView({
                 <ResultRow
                   key={h.card_id}
                   hit={h}
+                  strength={h.score / top}
                   selected={selected === h.card_id}
                   onSelect={() => onSelect(h.card_id)}
                   onOpen={() => onOpen(h)}
@@ -214,11 +279,14 @@ export function SearchView({
 
 function ResultRow({
   hit,
+  strength,
   selected,
   onSelect,
   onOpen,
 }: {
   hit: Hit;
+  /** This hit's score relative to the best one in the list (0-1). */
+  strength: number;
   selected: boolean;
   onSelect: () => void;
   onOpen: () => void;
@@ -226,6 +294,7 @@ function ResultRow({
   return (
     <motion.button
       className={`result ${selected ? "selected" : ""}`}
+      style={{ "--cloth": clothFor(hit.shelf_id) } as CSSProperties}
       variants={rowIn}
       onClick={() => {
         onSelect();
@@ -244,8 +313,13 @@ function ResultRow({
       <span className="result-text">
         <span className="result-top">
           <span className="result-title">{hit.title}</span>
-          {hit.snippet.startsWith("Visually similar") && (
-            <span className="result-tag visual"><Icon name="sparkle" size={10} /> Visual</span>
+          {(hit.channels ?? []).filter(c => CHANNEL_LABEL[c]).map(c => (
+            <span key={c} className={`result-tag channel ch-${c}${c === "visual" ? " visual" : ""}`} title={t("search.foundBy", { channel: CHANNEL_LABEL[c].toLowerCase() })}>
+              <Icon name={c === "visual" ? "image" : c === "semantic" ? "sparkle" : "sort"} size={10} /> {CHANNEL_LABEL[c]}
+            </span>
+          ))}
+          {hit.snippet.startsWith("Visually similar") && !(hit.channels ?? []).includes("visual") && (
+            <span className="result-tag visual"><Icon name="sparkle" size={10} /> {t("search.visualTag")}</span>
           )}
           <span className="result-tag">{hit.ext.toUpperCase()}</span>
         </span>
@@ -254,10 +328,17 @@ function ResultRow({
           <span>{hit.shelf_name}</span>
           <span className="dot-sep">·</span>
           <span className="mono">{homeShort(hit.path)}</span>
+          {hit.more_passages > 0 && (
+            <>
+              <span className="dot-sep">·</span>
+              <span className="result-more">{tn("count.morePassages", hit.more_passages)}</span>
+            </>
+          )}
         </span>
       </span>
       <span className="result-side">
-        <span className="score-track"><span className="score-fill" style={{ width: `${Math.min(100, Math.max(12, hit.score * 11))}%` }} /></span>
+        <span className="call-no" title={t("search.callNo")}>{callNumber(hit.shelf_name, hit.kind, hit.card_id)}</span>
+        <span className="score-track"><span className="score-fill" style={{ width: `${Math.round(Math.min(100, Math.max(10, strength * 100)))}%` }} /></span>
         <Icon name="chevron-right" size={14} />
       </span>
     </motion.button>

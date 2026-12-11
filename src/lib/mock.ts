@@ -1,5 +1,10 @@
 // A sample library used by the browser preview. In the desktop build every
 // call below goes to the Rust engine instead.
+import { KINDS } from "./types";
+import type { Query } from "./generated/Query";
+import type { Collection } from "./generated/Collection";
+import type { ShelfRules } from "./generated/ShelfRules";
+import type { SearchResult } from "./bridge";
 import type {
   Card,
   CardDetail,
@@ -24,6 +29,13 @@ const H = 3600;
 const D = 86400;
 
 type Seed = Omit<Card, "id" | "shelf_id" | "modified"> & { shelf: number; age: number };
+
+/** Seconds since `now` to this calendar date `years` ago (leap-day safe). */
+export function yearsAgo(years: number, from = new Date()): number {
+  const then = new Date(from);
+  then.setFullYear(from.getFullYear() - years);
+  return Math.round((from.getTime() - then.getTime()) / 1000);
+}
 
 const seeds: Seed[] = [
   {
@@ -120,28 +132,7 @@ const seeds: Seed[] = [
       "Ink and parchment. Garamond for display, Inter for the interface. The logo is a shelf of books with one leaning — the memory that doesn't fit the grid.",
     age: 4 * D,
   },
-  {
-    shelf: 4,
-    title: "Receipt — the print shop",
-    path: "/Users/sunildehru/Pictures/receipts/print-shop-042.jpg",
-    ext: "jpg",
-    kind: "image",
-    meta: photo({
-      ocr: true,
-      ocr_engine: "apple-vision",
-      visual: true,
-      camera: "Fujifilm X100V",
-      lens: "23 mm",
-      aperture: "f/2.8",
-      exposure: "1/125 s",
-      iso: 320,
-      taken_at: now() - 5 * D,
-      gps: { lat: 12.9716, lon: 77.5946 },
-    }),
-    size: 235_431,
-    excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
-    age: 5 * D,
-  },
+
   {
     shelf: 4,
     title: "Book cover — The Memory Palace",
@@ -365,6 +356,72 @@ const seeds: Seed[] = [
       "A LoRA trained on a handful of portraits, combined with a face restoration step, produces a consistent character across prompts.",
     age: 22 * D,
   },
+  {
+    shelf: 4,
+    title: "Receipt — the print shop",
+    path: "/Users/sunildehru/Pictures/receipts/print-shop-042.jpg",
+    ext: "jpg",
+    kind: "image",
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "Fujifilm X100V",
+      lens: "23 mm",
+      aperture: "f/2.8",
+      exposure: "1/125 s",
+      iso: 320,
+      taken_at: now() - 5 * D,
+      gps: { lat: 12.9716, lon: 77.5946 },
+    }),
+    size: 235_431,
+    excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
+    age: 5 * D,
+  },
+  {
+    shelf: 3,
+    title: "print-shop-042 (1)",
+    path: "/Users/sunildehru/Downloads/print-shop-042 (1).jpg",
+    ext: "jpg",
+    kind: "image",
+    meta: photo({
+      ocr: true,
+      ocr_engine: "apple-vision",
+      visual: true,
+      camera: "Fujifilm X100V",
+      lens: "23 mm",
+      aperture: "f/2.8",
+      exposure: "1/125 s",
+      iso: 320,
+      taken_at: now() - 5 * D,
+      gps: { lat: 12.9716, lon: 77.5946 },
+    }),
+    size: 235_431,
+    excerpt: "TOTAL 42.00 · 24 sheets · risograph · collected 14:20",
+    age: 41 * D,
+  },
+  {
+    shelf: 2,
+    title: "Journal — the week the library began",
+    path: "/Users/sunildehru/Notes/journal/library-week-one.md",
+    ext: "md",
+    kind: "doc",
+    meta: "{}",
+    size: 3_400,
+    excerpt: "Pointed the first prototype at ten years of notes. It found the bike-shop receipt in four seconds. Keep it local; keep it quiet.",
+    age: yearsAgo(1),
+  },
+  {
+    shelf: 1,
+    title: "Reading notes — The Art of Memory",
+    path: "/Users/sunildehru/Research/reading/art-of-memory.md",
+    ext: "md",
+    kind: "doc",
+    meta: "{}",
+    size: 5_100,
+    excerpt: "Yates on memory palaces: places as the scaffolding of recall. A library is a building you can walk through.",
+    age: yearsAgo(2),
+  },
 ];
 
 const shelves: Shelf[] = [
@@ -478,6 +535,7 @@ export function search(query: string, limit = 40, shelfId: number | null = null,
       score,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
+      channels: ["lexical"], more_passages: 0,
     });
   }
   // Visual matches: photos whose look fits the query even without the words.
@@ -498,6 +556,7 @@ export function search(query: string, limit = 40, shelfId: number | null = null,
       score: 3.5,
       shelf_id: c.shelf_id,
       shelf_name: shelfName(c.shelf_id),
+      channels: ["visual"], more_passages: 0,
     });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
@@ -512,22 +571,42 @@ export function modelStatus(): ModelStatus {
     paddle_bytes: 13_712_535,
     visual_bytes: 155_845_627,
     embedded_images: embedded.size,
+    text: textModel.ready,
+    text_bytes: 34_725_822,
+    text_vectors: textModel.embedded ? cards.length : 0,
+    chunks: cards.length,
   };
 }
 
+// Sample-mode meaning model: "downloaded" and "embedded" only on request.
+const textModel = { ready: false, embedded: false };
+
+export function simulateTextIndex(onProgress?: (p: { done: number; total: number }) => void): Promise<number> {
+  const total = cards.length;
+  return new Promise(resolve => {
+    let done = 0;
+    const timer = window.setInterval(() => {
+      done = Math.min(total, done + 4);
+      onProgress?.({ done, total });
+      if (done >= total) { window.clearInterval(timer); textModel.embedded = true; resolve(total); }
+    }, 120);
+  });
+}
+
 export function simulateDownload(
-  kind: "ocr" | "visual",
+  kind: "ocr" | "visual" | "text",
   onProgress?: (p: DownloadProgress) => void,
 ): Promise<void> {
-  const total = kind === "ocr" ? 13_712_535 : 155_845_627;
-  const name = kind === "ocr" ? "paddle-rec-en.onnx" : "clip-vision.onnx";
+  const total = kind === "ocr" ? 13_712_535 : kind === "text" ? 34_725_822 : 155_845_627;
+  const name = kind === "ocr" ? "paddle-rec-en.onnx" : kind === "text" ? "text-bge-small.onnx" : "clip-vision.onnx";
   return new Promise((resolve) => {
     let done = 0;
     const timer = window.setInterval(() => {
       done = Math.min(total, done + total / 24);
-      onProgress?.({ file: name, file_index: 0, file_count: kind === "ocr" ? 2 : 3, done, total });
+      onProgress?.({ file: name, file_index: 0, file_count: kind === "visual" ? 3 : 2, done, total });
       if (done >= total) {
         window.clearInterval(timer);
+        if (kind === "text") textModel.ready = true;
         resolve();
       }
     }, 70);
@@ -550,7 +629,7 @@ export function simulateVisualIndex(onProgress?: (p: VisualProgress) => void, sh
 const demoImage = (path: string): string => {
   const p = path.toLowerCase();
   if (p.includes("whiteboard")) return "/demo/whiteboard.jpg";
-  if (p.includes("receipt")) return "/demo/receipt.jpg";
+  if (p.includes("receipt") || p.includes("print-shop")) return "/demo/receipt.jpg";
   if (p.includes("memory-palace")) return "/demo/book.jpg";
   if (p.includes("bengaluru")) return "/demo/city.jpg";
   if (p.includes("retrieval-pipeline")) return "/demo/diagram.jpg";
@@ -582,12 +661,205 @@ export function simulateIndex(shelfId: number, onProgress: (p: Progress) => void
     if (settled) return;
     settled = true; window.clearInterval(timer);
     if (!cancelled && shelf) shelf.indexed_at = now();
-    done({ shelf_id: shelfId, indexed: 0, updated: 0, skipped: seen, removed: 0, by_kind: {}, embedded: 0, errors: [], duration_ms: Date.now() - start, cancelled });
+    done({ shelf_id: shelfId, indexed: 0, updated: 0, skipped: seen, removed: 0, moved: 0, by_kind: {}, embedded: 0, errors: [], duration_ms: Date.now() - start, cancelled });
   };
   const timer = window.setInterval(() => {
     const c = entries[seen];
-    if (c) { seen++; onProgress({ seen, indexed: 0, skipped: seen, current: c.path }); }
+    if (c) { seen++; onProgress({ seen, indexed: 0, skipped: seen, queued: entries.length, failed: 0, current: c.path }); }
     if (seen >= entries.length) finish(false);
   }, 260);
   return () => finish(true);
+}
+
+// ---- sample-mode query language, curation and collections -------------
+// A small mirror of the engine's query language so the browser demo can
+// show filters and chips. It is not the engine: no FTS, no models.
+
+const sampleTags = new Map<number, string[]>();
+const sampleNotes = new Map<number, string>();
+// Two sample collections: one gathered by hand, one kept by a search.
+let sampleCollections: Collection[] = [
+  { id: 1, name: "Brand & launch", query: null, cards: 0, created_at: now() - 3 * D },
+  { id: 2, name: "Receipts", query: "receipt kind:image", cards: 0, created_at: now() - 2 * D },
+];
+const sampleMembers = new Map<number, number[]>([[1, cards.filter(c => /brand|deck|whiteboard|memory palace/i.test(c.title)).map(c => c.id)]]);
+const sampleRules = new Map<number, ShelfRules>();
+let nextCollection = 3;
+
+export function parseSampleQuery(input: string): Query {
+  const q: Query = { terms: [], phrases: [], excluded: [], kinds: [], exts: [], shelves: [], tags: [], after: null, before: null, min_size: null, max_size: null, has: [] };
+  const re = /(-?)"([^"]*)"?|(\S+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(input))) {
+    if (m[2] !== undefined) { const words = m[2].toLowerCase().split(/\W+/).filter(Boolean).join(" "); if (!words) continue; if (m[1]) q.excluded.push(words); else if (words.includes(" ")) q.phrases.push(words); else q.terms.push(words); continue; }
+    let tok = m[3]; const neg = tok.startsWith("-") && tok.length > 1; if (neg) tok = tok.slice(1);
+    const [field, value] = tok.includes(":") ? [tok.slice(0, tok.indexOf(":")).toLowerCase(), tok.slice(tok.indexOf(":") + 1).toLowerCase()] : ["", ""];
+    if (!neg && value) {
+      if (["kind", "type", "is"].includes(field)) { const k = value.replace(/s$/, "").replace(/^photo$|^picture$/, "image"); if ((KINDS as string[]).includes(k)) { q.kinds.push(k); continue; } }
+      if (field === "ext") { q.exts.push(value.replace(/^\./, "")); continue; }
+      if (field === "tag") { q.tags.push(value); continue; }
+      if (field === "shelf" || field === "in") { q.shelves.push(value); continue; }
+      if (field === "has" && ["ocr", "gps", "visual", "tags", "notes"].includes(value)) { q.has.push(value); continue; }
+    }
+    const words = tok.toLowerCase().split(/\W+/).filter(Boolean);
+    if (neg) q.excluded.push(...words); else q.terms.push(...words);
+  }
+  return q;
+}
+
+export function searchFull(query: string, limit = 40, shelfId: number | null = null, kind: Kind | null = null): SearchResult {
+  const q = parseSampleQuery(query);
+  const text = [...q.terms, ...q.phrases].join(" ");
+  const filtersOnly = !text && (q.kinds.length || q.exts.length || q.tags.length || q.has.length || q.shelves.length);
+  let hits: Hit[] = filtersOnly
+    ? cards.filter(c => shelfId === null || c.shelf_id === shelfId).sort((a, b) => b.modified - a.modified).map(c => ({ card_id: c.id, chunk_id: 0, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt, score: 1, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["filter"], more_passages: 0 }))
+    : search(text, 200, shelfId, kind);
+  hits = hits.filter(h => {
+    const c = cards.find(x => x.id === h.card_id); if (!c) return false;
+    const meta = JSON.parse(c.meta || "{}");
+    const hay = `${c.title} ${c.excerpt}`.toLowerCase();
+    if (kind && c.kind !== kind) return false;
+    if (q.kinds.length && !q.kinds.includes(c.kind)) return false;
+    if (q.exts.length && !q.exts.includes(c.ext.toLowerCase())) return false;
+    if (q.shelves.length && !q.shelves.some(s => shelfName(c.shelf_id).toLowerCase().startsWith(s))) return false;
+    if (q.tags.some(t => !(sampleTags.get(c.id) ?? []).includes(t))) return false;
+    if (q.excluded.some(x => hay.includes(x))) return false;
+    if (q.phrases.some(p => !hay.includes(p))) return false;
+    for (const h2 of q.has) {
+      if (h2 === "ocr" && !meta.ocr) return false;
+      if (h2 === "gps" && !meta.gps) return false;
+      if (h2 === "visual" && !embedded.has(c.id)) return false;
+      if (h2 === "tags" && !(sampleTags.get(c.id) ?? []).length) return false;
+      if (h2 === "notes" && !sampleNotes.has(c.id)) return false;
+    }
+    return true;
+  });
+  return { hits: hits.slice(0, limit), query: q, relaxed: false, suggestion: !hits.length && /reciept/i.test(query) ? query.replace(/reciept/i, "receipt") : null };
+}
+
+export function cardExtras(id: number) {
+  return { tags: sampleTags.get(id) ?? [], note: sampleNotes.get(id) ?? null, collections: [...sampleMembers].filter(([, ids]) => ids.includes(id)).map(([c]) => c) };
+}
+export function setTags(id: number, tags: string[]): string[] {
+  const clean = [...new Set(tags.map(t => t.trim().replace(/^#/, "").toLowerCase().split(/\s+/).join("-")).filter(Boolean))].sort();
+  sampleTags.set(id, clean); return clean;
+}
+export function setNote(id: number, note: string) { const n = note.trim(); if (n) sampleNotes.set(id, n); else sampleNotes.delete(id); }
+export function allTags(): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const tags of sampleTags.values()) for (const t of tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function refreshCounts() {
+  sampleCollections = sampleCollections.map(c => ({ ...c, cards: (sampleMembers.get(c.id) ?? []).length }));
+  return [...sampleCollections].sort((a, b) => a.name.localeCompare(b.name));
+}
+export function collections() { return refreshCounts(); }
+export function createCollection(name: string, query: string | null) {
+  if (!name.trim()) throw new Error("a collection needs a name");
+  sampleCollections.push({ id: nextCollection++, name: name.trim(), query: query?.trim() || null, cards: 0, created_at: now() });
+  return refreshCounts();
+}
+export function renameCollection(id: number, name: string) { sampleCollections = sampleCollections.map(c => c.id === id ? { ...c, name: name.trim() } : c); return refreshCounts(); }
+export function deleteCollection(id: number) { sampleCollections = sampleCollections.filter(c => c.id !== id); sampleMembers.delete(id); return refreshCounts(); }
+export function addToCollection(id: number, cardId: number) { const m = sampleMembers.get(id) ?? []; if (!m.includes(cardId)) sampleMembers.set(id, [cardId, ...m]); }
+export function removeFromCollection(id: number, cardId: number) { sampleMembers.set(id, (sampleMembers.get(id) ?? []).filter(x => x !== cardId)); }
+export function collectionCards(id: number): Card[] { return (sampleMembers.get(id) ?? []).map(x => cards.find(c => c.id === x)).filter((c): c is Card => !!c); }
+const DEFAULT_RULES: ShelfRules = { exclude: [], use_gitignore: true, watch: true, store_gps: true, round_gps: false, store_camera: true, max_file_mb: 0 };
+export function shelfRules(id: number): ShelfRules { return sampleRules.get(id) ?? { ...DEFAULT_RULES }; }
+export function setShelfRules(id: number, rules: ShelfRules): ShelfRules { sampleRules.set(id, rules); return rules; }
+
+// ---- sample-mode Call, related, duplicates, timeline, places, settings --
+
+import type { Answer } from "./generated/Answer";
+import type { DuplicateGroup } from "./generated/DuplicateGroup";
+import type { MonthBucket } from "./generated/MonthBucket";
+import type { Place } from "./generated/Place";
+
+const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
+
+export function ask(question: string): Answer {
+  const q = words(question).filter(w => !["the", "and", "what", "how", "did", "does", "for", "with", "about"].includes(w));
+  const hits = searchFull(q.join(" "), 6).hits.slice(0, 6);
+  const sources = hits.map((h, i) => {
+    const c = cards.find(x => x.id === h.card_id)!;
+    return { n: i + 1, card_id: c.id, title: c.title, path: c.path, kind: c.kind, passage: c.excerpt };
+  });
+  const sentences = sources.flatMap(s => s.passage.split(/(?<=[.!?])\s+/).filter(t => t.length > 24).map(text => {
+    const w = new Set(words(text));
+    const score = q.filter(t => [...w].some(x => x.startsWith(t))).length / Math.max(1, q.length) + 0.1 / s.n;
+    return { text, source: s.n, score };
+  })).filter(s => s.score > 0.2).sort((a, b) => b.score - a.score).slice(0, 3);
+  return { question, sentences, sources, generated: null, model: null };
+}
+
+export function related(id: number, limit = 8): Hit[] {
+  const card = cards.find(c => c.id === id);
+  if (!card) return [];
+  const mine = new Set(words(`${card.title} ${card.excerpt}`));
+  return cards.filter(c => c.id !== id).map(c => {
+    const overlap = words(`${c.title} ${c.excerpt}`).filter(w => mine.has(w)).length + (c.shelf_id === card.shelf_id ? 0.5 : 0) + (c.kind === card.kind ? 0.5 : 0);
+    return { c, overlap };
+  }).filter(x => x.overlap >= 1.5).sort((a, b) => b.overlap - a.overlap).slice(0, limit).map(({ c, overlap }) => ({
+    card_id: c.id, chunk_id: c.id, title: c.title, path: c.path, ext: c.ext, kind: c.kind, snippet: c.excerpt,
+    score: overlap, shelf_id: c.shelf_id, shelf_name: shelfName(c.shelf_id), channels: ["lexical"], more_passages: 0,
+  }));
+}
+
+export function duplicates(): DuplicateGroup[] {
+  const receipt = cards.filter(c => c.path.includes("print-shop-042"));
+  return receipt.length > 1 ? [{ kind: "similar", cards: receipt, reclaimable: 0 }] : [];
+}
+
+const whenOf = (c: Card) => (JSON.parse(c.meta || "{}").taken_at as number | undefined) ?? c.modified;
+const monthOf = (t: number) => new Date(t * 1000).toISOString().slice(0, 7);
+
+export function timeline(shelfId: number | null = null): MonthBucket[] {
+  const buckets = new Map<string, MonthBucket>();
+  for (const c of cards.filter(c => shelfId === null || c.shelf_id === shelfId)) {
+    const m = monthOf(whenOf(c));
+    const b = buckets.get(m) ?? { month: m, cards: 0, photos: 0 };
+    b.cards++; if (c.kind === "image") b.photos++;
+    buckets.set(m, b);
+  }
+  return [...buckets.values()].sort((a, b) => b.month.localeCompare(a.month));
+}
+
+export function monthCards(month: string, shelfId: number | null = null): Card[] {
+  return cards.filter(c => (shelfId === null || c.shelf_id === shelfId) && monthOf(whenOf(c)) === month)
+    .sort((a, b) => whenOf(b) - whenOf(a)).map(c => detail(c.id)!.card);
+}
+
+export function places(shelfId: number | null = null): Place[] {
+  return cards.filter(c => shelfId === null || c.shelf_id === shelfId).flatMap(c => {
+    const m = JSON.parse(c.meta || "{}");
+    return m.gps ? [{ card_id: c.id, title: c.title, path: c.path, lat: m.gps.lat, lon: m.gps.lon, taken_at: m.taken_at ?? null }] : [];
+  });
+}
+
+export type SampleSettings = { tesseract_languages: string; index_threads: number; llm_enabled: boolean; llm_endpoint: string; llm_model: string };
+const sampleSettings: SampleSettings = { tesseract_languages: "eng", index_threads: 0, llm_enabled: false, llm_endpoint: "http://127.0.0.1:11434", llm_model: "llama3.2" };
+export function getSettings(): SampleSettings { return { ...sampleSettings }; }
+export function setSetting(key: string, value: string): SampleSettings {
+  const fields: Record<string, keyof SampleSettings> = { "ocr.tesseract_languages": "tesseract_languages", "index.threads": "index_threads", "llm.enabled": "llm_enabled", "llm.endpoint": "llm_endpoint", "llm.model": "llm_model" };
+  const field = fields[key];
+  if (!field) throw new Error(`unknown setting ${key}`);
+  if (key === "llm.endpoint" && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(value)) throw new Error("the model endpoint must be on this computer (localhost)");
+  (sampleSettings as Record<string, unknown>)[field] = field === "index_threads" ? Number(value) : field === "llm_enabled" ? value === "true" : value;
+  return getSettings();
+}
+
+export function forgetCard(id: number) {
+  const i = cards.findIndex(c => c.id === id);
+  if (i >= 0) { embedded.delete(id); cards.splice(i, 1); }
+}
+
+export function onThisDay(limit = 12, today = new Date()): Card[] {
+  const md = (d: Date) => `${d.getMonth()}-${d.getDate()}`;
+  return cards
+    .map(c => ({ c, d: new Date(whenOf(c) * 1000) }))
+    .filter(({ d }) => md(d) === md(today) && d.getFullYear() < today.getFullYear())
+    .sort((a, b) => b.d.getTime() - a.d.getTime())
+    .slice(0, limit)
+    .map(({ c }) => detail(c.id)!.card);
 }

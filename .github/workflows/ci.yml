@@ -17,9 +17,10 @@ jobs:
     name: Engine (Rust)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
@@ -30,16 +31,51 @@ jobs:
         run: cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
       - name: Tests
         run: cargo test --manifest-path crates/mnemoteca-core/Cargo.toml
+      - name: CLI and MCP server
+        run: |
+          cargo fmt --manifest-path crates/mnemoteca-cli/Cargo.toml -- --check
+          cargo clippy --manifest-path crates/mnemoteca-cli/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/mnemoteca-cli/Cargo.toml
+      - name: IPC bindings are current
+        run: |
+          cargo test --manifest-path crates/mnemoteca-core/Cargo.toml --features ts export_bindings
+          git add -N src/lib/generated
+          git diff --exit-code -- src/lib/generated
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # RustSec advisories for every lockfile that ships. The two quick-xml
+      # advisories reach only little_exif, a test-only dependency that is not
+      # part of the app (it has no release on a fixed quick-xml yet).
+      - name: RustSec advisories
+        run: |
+          for lock in crates/mnemoteca-core/Cargo.lock crates/mnemoteca-cli/Cargo.lock src-tauri/Cargo.lock; do
+            cargo-audit audit --file "$lock" --ignore RUSTSEC-2026-0194 --ignore RUSTSEC-2026-0195
+          done
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - name: npm advisories (high and above)
+        run: pnpm audit --prod --audit-level high
 
   interface:
     name: Interface (TypeScript)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -48,13 +84,21 @@ jobs:
         run: pnpm test
       - name: Type-check and build
         run: pnpm build
+      - name: Browser smoke test (sample library)
+        run: |
+          pnpm preview --port 4173 --strictPort &
+          npx --yes wait-on@8 http://localhost:4173/
+          CHROMIUM=/usr/bin/google-chrome BASE=http://localhost:4173/ pnpm test:ui
 
   desktop:
     name: Desktop shell (Tauri)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -64,10 +108,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb python3-pil fonts-dejavu-core
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -76,6 +120,8 @@ jobs:
         run: cargo check --manifest-path src-tauri/Cargo.toml
       - name: Format native shell
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Clippy native shell
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Native unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib
       - name: Build ONNX-enabled Linux installer
@@ -90,7 +136,7 @@ jobs:
           ! grep -qi 'libonnxruntime' native-dependencies.txt
       - name: Real desktop IPC and scoped workflow smoke test
         run: xvfb-run -a python3 src-tauri/scripts/native-smoke.py src-tauri/target/release/mnemoteca --output "$RUNNER_TEMP/native-smoke"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mnemoteca-linux-x86_64
           path: |

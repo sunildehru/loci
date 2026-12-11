@@ -23,10 +23,13 @@ try {
 
   // A phrase matching a photograph by appearance rather than filename text.
   await page.keyboard.press("Control+f");
-  await page.locator(".search-field input").fill("skyline");
-  await page.locator(".result-tag.visual").waitFor({ state: "visible" });
+  await page.locator(".search-field input").fill("solar -draft kind:pdf");
+  await page.locator(".qchip").nth(1).waitFor({ state: "visible" });
   await wait(800);
   await shot("02-search");
+  await page.locator(".search-field input").fill("skyline");
+  await page.locator(".result-tag.visual").waitFor({ state: "visible" });
+  await wait(600);
   await page.keyboard.press("Enter");
   await page.locator(".exif-card").waitFor({ state: "visible" });
   await wait(1000);
@@ -71,7 +74,50 @@ try {
   await page.locator(".wf-run-bar").scrollIntoViewIfNeeded();
   await wait(800);
   await shot("08-workflows");
+
+  const go = name => page.locator("aside.sidebar").getByRole("button", { name, exact: true }).click();
+  await page.keyboard.press("Control+j");
+  const ask = page.getByRole("textbox", { name: "Question" });
+  await ask.fill("What does battery storage change?");
+  await ask.press("Enter");
+  await page.locator(".ask-quotes li").first().waitFor({ state: "visible" });
+  await wait(900);
+  await shot("09-ask");
+
+  await go("Timeline");
+  await page.locator(".contact").first().waitFor({ state: "visible" });
+  await wait(1200);
+  await shot("10-timeline");
+  await page.getByRole("tab", { name: "Places" }).click();
+  await page.locator(".pin").first().hover();
+  await wait(800);
+  await shot("11-places");
+
+  await go("Collections");
+  await page.locator(".col-card").first().click();
+  await page.locator(".col-member").first().waitFor({ state: "visible" });
+  await wait(800);
+  await shot("12-collections");
+
+  await go("Tidy");
+  await page.locator(".tidy-group").first().waitFor({ state: "visible" });
+  await wait(800);
+  await shot("13-tidy");
+
+  await page.evaluate(() => localStorage.setItem("mnemoteca.theme", "night"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".lead").waitFor({ state: "visible" });
+  await wait(1400);
+  await shot("14-night");
+
+  // The same library in Spanish, by day.
+  await page.evaluate(() => { localStorage.setItem("mnemoteca.theme", "light"); localStorage.setItem("mnemoteca.locale", "es"); });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".lead").waitFor({ state: "visible" });
+  await wait(1400);
+  await shot("15-spanish");
+  await page.evaluate(() => { localStorage.removeItem("mnemoteca.locale"); localStorage.removeItem("mnemoteca.theme"); });
 } finally {
   await browser.close();
 }
-console.log(`Eight browser-mock screenshots saved to ${OUT}`);
+console.log(`Fifteen browser-mock screenshots saved to ${OUT}`);

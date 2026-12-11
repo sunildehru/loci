@@ -1,5 +1,6 @@
 import { MotionConfig, motion } from "framer-motion";
-import "../room.css";
+import "../styles/room.css";
+import { OnThisDay } from "../components/OnThisDay";
 import { BRAND, GREETING } from "../brand";
 import { CountUp } from "../components/Bits";
 import { EmptyState } from "../components/Feedback";
@@ -7,16 +8,19 @@ import { Icon } from "../components/Icons";
 import { KindIcon } from "../components/KindIcon";
 import { imageSrc, isDesktop } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
-import { cameraDate, dailyMemory, modifiedNewest, shelfShare } from "../lib/story";
+import { cameraDate, dailyMemory, initials, modifiedNewest, shelfShare } from "../lib/story";
 import { listStagger, rowIn } from "../lib/motion";
 import {
   ENGINE_LABEL,
-  KIND_LABEL,
+  KIND_NAME,
   parseMeta,
   type Card,
   type LibraryState,
   type Shelf,
 } from "../lib/types";
+import { locale, t, tn } from "../lib/i18n";
+import { clothFor } from "../lib/binding";
+import type { CSSProperties } from "react";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -25,22 +29,15 @@ const dayLabel = (ts: number): string => {
   const today = new Date();
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((startOf(today) - startOf(d)) / 86400000);
-  if (diff <= 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  if (diff <= 0) return t("lib.today");
+  if (diff === 1) return t("lib.yesterday");
+  if (diff < 7) return d.toLocaleDateString(locale(), { weekday: "long" });
+  return d.toLocaleDateString(locale(), { month: "long", day: "numeric" });
 };
 
-const initials = (title: string): string =>
-  title
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
 
 const clock = (ts: number): string =>
-  new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  new Date(ts * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export function LibraryView({
   state,
@@ -83,7 +80,7 @@ export function LibraryView({
     else groups.push({ label, items: [c] });
   }
 
-  const latest = stats?.last_indexed ? relative(stats.last_indexed) : "never";
+  const latest = relative(stats?.last_indexed);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -96,7 +93,7 @@ export function LibraryView({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            {now.toLocaleDateString(undefined, {
+            {now.toLocaleDateString(locale(), {
               weekday: "long",
               month: "long",
               day: "numeric",
@@ -106,11 +103,11 @@ export function LibraryView({
           <div className="page-actions">
             {shelf && (
               <button className="btn ghost" onClick={onClearShelf}>
-                <Icon name="close" size={14} /> All shelves
+                <Icon name="close" size={14} /> {t("search.allShelves")}
               </button>
             )}
             <button className="btn primary" onClick={onAddShelf}>
-              <Icon name="plus" size={15} /> Add a shelf
+              <Icon name="plus" size={15} /> {t("shelves.add")}
             </button>
           </div>
         </div>
@@ -141,17 +138,16 @@ export function LibraryView({
         >
           {shelf ? (
             <>
-              {shelf.cards.toLocaleString()} files in <span className="mono">{homeShort(shelf.path)}</span>.
-              {shelf.indexed_at ? ` Last read ${relative(shelf.indexed_at)}.` : " Waiting for its first pass."}
+              {t("lib.shelfFiles", { n: shelf.cards.toLocaleString() })} <span className="mono">{homeShort(shelf.path)}</span>.
+              {" "}{shelf.indexed_at ? t("lib.lastRead", { when: relative(shelf.indexed_at) }) : t("lib.firstPass")}
             </>
           ) : stats ? (
             <>
-              You keep {stats.cards.toLocaleString()} files across {stats.shelves}{" "}
-              {stats.shelves === 1 ? "shelf" : "shelves"}.{" "}
-              {lead ? `Most recently modified ${relative(recent[0].modified)}.` : "Nothing here yet."}
+              {t(stats.shelves === 1 ? "lib.keepOne" : "lib.keepMany", { files: stats.cards.toLocaleString(), shelves: stats.shelves })}{" "}
+              {lead ? t("lib.mostRecent", { when: relative(recent[0].modified) }) : t("lib.nothingYet")}
             </>
           ) : (
-            "Opening the reading room…"
+            t("lib.opening")
           )}
         </motion.p>
 
@@ -168,11 +164,11 @@ export function LibraryView({
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          <span>{stats ? `${stats.chunks.toLocaleString()} passages` : "—"}</span>
+          <span>{stats ? t("lib.meta.passages", { n: stats.chunks.toLocaleString() }) : "—"}</span>
           <span className="rule-dot" />
-          <span>{bytes(stats?.bytes ?? 0)} on disk</span>
+          <span>{t("lib.meta.disk", { size: bytes(stats?.bytes ?? 0) })}</span>
           <span className="rule-dot" />
-          <span>Indexed {latest}</span>
+          <span>{t("lib.meta.indexed", { when: latest })}</span>
         </motion.div>
       </header>
 
@@ -182,25 +178,28 @@ export function LibraryView({
         <LeadStory card={lead} onOpen={() => onOpenCard(lead)} />
       ) : (
         <EmptyState
-          title="The shelves are waiting"
-          body={`Point ${BRAND.name} at any folder. Documents, photos, slides, code, archives — everything inside becomes searchable.`}
+          art="shelf"
+          title={t("lib.emptyTitle")}
+          body={t("lib.emptyBody", { app: BRAND.name })}
           action={
             <button className="btn primary" onClick={onAddShelf}>
-              <Icon name="plus" size={15} /> Add a shelf
+              <Icon name="plus" size={15} /> {t("shelves.add")}
             </button>
           }
         />
       )}
 
+      {!shelf && <OnThisDay revision={state} onOpenCard={onOpenCard} />}
+
       {(state?.shelves.length ?? 0) > 0 && (
         <section className="chapters-section">
           <div className="story-label">
-            <span>Chapters</span>
+            <span>{t("lib.chapters")}</span>
             <span className="story-label-note">
-              {shelf ? "Your other shelves" : "The folders you keep"}
+              {shelf ? t("lib.otherShelves") : t("lib.yourFolders")}
             </span>
             <button className="story-label-action" onClick={onAddShelf}>
-              <Icon name="plus" size={12} /> New chapter
+              <Icon name="plus" size={12} /> {t("lib.newChapter")}
             </button>
           </div>
           <div className="chapters">
@@ -224,8 +223,8 @@ export function LibraryView({
       {timeline.length > 0 && (
         <section className="timeline-section">
           <div className="story-label">
-            <span>Recently modified</span>
-            <span className="story-label-note">File modification dates · {timeline.length} entries</span>
+            <span>{t("lib.recent")}</span>
+            <span className="story-label-note">{t("lib.recentNote", { n: timeline.length })}</span>
           </div>
           <div className="timeline">
             {groups.map((g, gi) => (
@@ -256,7 +255,7 @@ export function LibraryView({
                       <span className="timeline-text">
                         <span className="timeline-title">{c.title}</span>
                         <span className="timeline-sub">
-                          {KIND_LABEL[c.kind]} <span className="dot-sep">·</span> {homeShort(c.path)}
+                          {KIND_NAME[c.kind]} <span className="dot-sep">·</span> {homeShort(c.path)}
                         </span>
                       </span>
                       <span className="timeline-size mono">{bytes(c.size)}</span>
@@ -273,14 +272,14 @@ export function LibraryView({
       {stats && (
         <footer className="ledger">
           {[
-            { label: "Files", value: <CountUp value={stats.cards} /> },
-            { label: "Passages", value: <CountUp value={stats.chunks} /> },
-            { label: "On disk", value: bytes(stats.bytes) },
+            { label: t("lib.ledger.files"), value: <CountUp value={stats.cards} /> },
+            { label: t("lib.ledger.passages"), value: <CountUp value={stats.chunks} /> },
+            { label: t("lib.ledger.disk"), value: bytes(stats.bytes) },
             {
-              label: "Recognizer",
-              value: stats.ocr_engine ? ENGINE_LABEL[stats.ocr_engine] ?? stats.ocr_engine : "Not installed",
+              label: t("lib.ledger.ocr"),
+              value: stats.ocr_engine ? ENGINE_LABEL[stats.ocr_engine] ?? stats.ocr_engine : t("lib.ledger.notInstalled"),
             },
-            { label: "Photos by look", value: <CountUp value={stats.visual} /> },
+            { label: t("lib.ledger.visual"), value: <CountUp value={stats.visual} /> },
           ].map((item, i) => (
             <motion.div
               className="ledger-item"
@@ -325,27 +324,27 @@ function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
           <img src={imageSrc(card.path)} alt={card.title} draggable={false} />
         ) : (
           <span className="lead-typographic">
-            <span className="lead-kicker">{KIND_LABEL[card.kind]}</span>
+            <span className="lead-kicker">{KIND_NAME[card.kind]}</span>
             <span className="lead-document-mark"><KindIcon kind={card.kind} path={card.path} size={42} /></span>
             <span className="lead-lines">{card.title}</span>
-            <span className="lead-document-note">A page from your library</span>
+            <span className="lead-document-note">{t("lib.pageNote")}</span>
           </span>
         )}
-        {isPhoto && meta.taken_at && <span className="lead-photo-note"><span>From the camera roll</span><strong>{cameraDate(meta.taken_at)}</strong></span>}
+        {isPhoto && meta.taken_at && <span className="lead-photo-note"><span>{t("lib.cameraRoll")}</span><strong>{cameraDate(meta.taken_at)}</strong></span>}
         <span className="lead-caption">
           <KindIcon kind={card.kind} path={card.path} size={16} />
           <span>{card.ext.toUpperCase()}</span>
           <span className="rule-dot" />
-          <span>Modified {relative(card.modified)}</span>
+          <span>{t("lib.modified", { when: relative(card.modified) })}</span>
         </span>
       </button>
 
       <div className="lead-copy">
         <span className="story-label lead-label">
-          <span>Memory of the day</span>
+          <span>{t("lib.memory")}</span>
         </span>
         <h2 className="lead-title">{card.title}</h2>
-        <p className="lead-excerpt">{hasExcerpt ? card.excerpt : isPhoto ? "A photograph from your own shelves. Open it to explore its details, or find it again by what it shows." : "Open this file to explore its contents and indexed passages."}</p>
+        <p className="lead-excerpt">{hasExcerpt ? card.excerpt : isPhoto ? t("lib.photoExcerpt") : t("lib.fileExcerpt")}</p>
         {(details.length > 0 || meta.gps) && (
           <div className="lead-details">
             {details.map((d) => (
@@ -362,7 +361,7 @@ function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
         )}
         <div className="lead-foot">
           <button className="btn primary" onClick={onOpen}>
-            {isPhoto ? "Explore photograph" : "Read it"} <Icon name="arrow-right" size={14} />
+            {isPhoto ? t("lib.explorePhoto") : t("lib.readIt")} <Icon name="arrow-right" size={14} />
           </button>
           <span className="lead-path mono">{homeShort(card.path)}</span>
         </div>
@@ -394,12 +393,13 @@ function ChapterCard({
   return (
     <motion.div
       className={`chapter ${active ? "active" : ""}`}
+      style={{ "--cloth": clothFor(shelf.id) } as CSSProperties}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.08 + index * 0.05, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ y: -3 }}
     >
-      <button className="chapter-open" onClick={onFilter} aria-pressed={active} aria-label={`Open ${shelf.name} shelf`} />
+      <button className="chapter-open" onClick={onFilter} aria-pressed={active} aria-label={t("lib.openNamed", { name: shelf.name })} />
       <div className="chapter-mosaic" aria-hidden="true">
         <span className="mosaic-back b1" />
         <span className="mosaic-back b2" />
@@ -428,15 +428,15 @@ function ChapterCard({
             onIndex();
           }}
           disabled={indexing}
-          title={indexing ? "Reading this shelf…" : "Index this shelf"}
-          aria-label={`Index ${shelf.name} shelf`}
+          title={indexing ? t("lib.readingShelf") : t("lib.indexShelf")}
+          aria-label={t("lib.indexNamed", { name: shelf.name })}
         >
           <Icon name="refresh" size={13} />
         </button>
       </div>
       <span className="chapter-name">{shelf.name}</span>
       <span className="chapter-path mono">{homeShort(shelf.path)}</span>
-      <span className="chapter-meter" role="meter" aria-label={`${shelf.name}: share of library files`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shelfShare(shelf.cards, totalFiles)} aria-valuetext={`${shelf.cards} of ${totalFiles} files`}>
+      <span className="chapter-meter" role="meter" aria-label={t("lib.shareLabel", { name: shelf.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shelfShare(shelf.cards, totalFiles)} aria-valuetext={t("lib.shareValue", { n: shelf.cards, total: totalFiles })}>
         <motion.span
           initial={{ width: 0 }}
           animate={{ width: `${shelfShare(shelf.cards, totalFiles)}%` }}
@@ -444,8 +444,8 @@ function ChapterCard({
         />
       </span>
       <span className="chapter-bottom">
-        <span>{shelf.cards.toLocaleString()} files</span>
-        <span>{shelf.indexed_at ? relative(shelf.indexed_at) : "not indexed"}</span>
+        <span>{tn("count.files", shelf.cards)}</span>
+        <span>{shelf.indexed_at ? relative(shelf.indexed_at) : t("lib.notIndexed")}</span>
       </span>
     </motion.div>
   );

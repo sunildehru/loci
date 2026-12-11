@@ -1,0 +1,371 @@
+/* ---------- Timeline view: month river, contact sheet, places ---------- */
+.timeline-view {
+  padding-bottom: 80px;
+}
+
+.segmented {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(var(--card-rgb), 0.6);
+}
+.segmented button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.segmented button > * {
+  position: relative;
+}
+.segmented button.on {
+  color: var(--ink);
+}
+.seg-pill {
+  position: absolute !important;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+.river-wrap {
+  padding: 22px 20px 12px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  overflow-x: auto;
+}
+.river {
+  display: grid;
+  direction: rtl; /* newest on the right, reading forward in time */
+  justify-content: start;
+  align-items: end;
+  gap: 3px;
+  height: 170px;
+}
+.river-bar {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.river-bar.empty {
+  cursor: default;
+}
+.river-bar.empty::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.river-fill {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, var(--parchment-3), var(--line-strong));
+  overflow: hidden;
+  transition: filter 0.15s, box-shadow 0.2s;
+}
+.river-photos {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, var(--bronze), var(--bronze-deep));
+  opacity: 0.85;
+}
+.river-bar:hover .river-fill {
+  filter: brightness(1.08);
+}
+.river-bar.on .river-fill {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--bronze);
+}
+.river-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  direction: ltr;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 2;
+}
+.river-bar:hover .river-tip,
+.river-bar:focus-visible .river-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.river-years {
+  display: grid;
+  direction: rtl;
+  justify-content: start;
+  gap: 3px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.river-years span {
+  direction: ltr;
+  padding-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-4);
+  text-align: right;
+  border-right: 1px solid var(--line);
+  padding-right: 6px;
+}
+.river-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--ink-4);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-left: 8px;
+}
+.swatch.files {
+  background: var(--line-strong);
+}
+.swatch.photos {
+  background: var(--bronze);
+}
+
+.month {
+  margin-top: 30px;
+}
+.month-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.month-head h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 30px;
+}
+.month-head span {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.month-skel {
+  height: 140px;
+  border-radius: 12px;
+}
+
+.contact-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.contact {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--parchment-2);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.25s var(--ease-out), box-shadow 0.25s;
+}
+.contact img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease-out);
+}
+.contact:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+.contact:hover img {
+  transform: scale(1.04);
+}
+.contact-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 10px 8px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55));
+  color: #fff;
+  font-size: 11.5px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.contact:hover .contact-cap,
+.contact:focus-visible .contact-cap {
+  opacity: 1;
+}
+
+.month-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 8px;
+}
+.month-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(var(--card-rgb), 0.7);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.month-list button:hover {
+  border-color: var(--line-strong);
+  background: var(--card);
+}
+.month-title {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.month-when {
+  font-size: 11px;
+  color: var(--ink-4);
+}
+
+.places {
+  position: relative;
+}
+.places-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 90% at 50% 40%, rgba(var(--hi), 0.75), transparent 70%),
+    var(--parchment-1);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+.grat {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+}
+.grat-label {
+  fill: var(--ink-4);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+.pin {
+  cursor: pointer;
+  outline: none;
+}
+.pin-dot {
+  fill: var(--bronze);
+  stroke: var(--card);
+  stroke-width: 2.5;
+  transition: r 0.2s;
+}
+.pin.on .pin-dot,
+.pin:focus-visible .pin-dot {
+  fill: var(--bronze-deep);
+}
+.pin-count {
+  fill: var(--paper);
+  font: 700 10px var(--font-sans);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.pin-card {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 18px));
+  display: grid;
+  gap: 6px;
+  width: 180px;
+  padding: 8px;
+  border-radius: 12px;
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--ink);
+}
+.pin-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.places-note {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--ink-4);
+}
+.places-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 60px 20px;
+  border-radius: 20px;
+  text-align: center;
+  color: var(--ink-3);
+}
+.places-empty p {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--ink);
+}
+.places-empty span {
+  font-size: 12px;
+}

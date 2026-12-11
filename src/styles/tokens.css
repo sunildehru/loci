@@ -1,0 +1,282 @@
+/* Mnemoteca — design tokens and base layer. */
+
+:root {
+  --ink: #15181d;
+  --ink-2: #3a3f47;
+  --ink-3: #6a6f78;
+  --ink-4: #a2a6ad;
+  --paper: #fbf9f4;
+  --canvas: #f4f1e9;
+  --card: #fffdf8;
+  --line: #e7e1d4;
+  --line-soft: #efeade;
+  --line-strong: #d5ccb9;
+  --bronze: #a9824b;
+  --bronze-rgb: 169, 130, 75;
+  /* Highlighted words: a tint under text that keeps its own colour. */
+  --mark-bg: #f4e4c2;
+  --mark-bg-strong: #e8cc93;
+  --mark-edge: rgba(169, 130, 75, 0.45);
+  --bronze-deep: #866237;
+  --bronze-soft: #f1e7d4;
+  --bronze-wash: #f7f1e4;
+  --oxblood: #7a2e2e;
+  --oxblood-soft: #f5e7e4;
+  --moss: #5b7a5e;
+  --parchment-1: #fbf7ee;
+  --parchment-2: #efe9dc;
+  --parchment-3: #d8cfbd;
+
+  /* RGB channels for translucent tints: "hi" is the glass highlight,
+     "ink-rgb" the text tone. Themes swap these, so a rgba(var(--hi), .7)
+     panel is frosted parchment by day and smoked walnut by night. */
+  --hi: 255, 255, 255;
+  --ink-rgb: 21, 24, 29;
+  --paper-rgb: 251, 249, 244;
+  --card-rgb: 255, 253, 248;
+  --canvas-rgb: 244, 241, 233;
+
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  --shadow-xs: 0 1px 2px rgba(21, 24, 29, 0.05);
+  --shadow-sm: 0 2px 6px -2px rgba(21, 24, 29, 0.08), 0 1px 2px rgba(21, 24, 29, 0.04);
+  --shadow-md: 0 14px 34px -18px rgba(21, 24, 29, 0.28), 0 2px 8px -2px rgba(21, 24, 29, 0.08);
+  --shadow-lg: 0 40px 90px -30px rgba(21, 24, 29, 0.42), 0 12px 30px -12px rgba(21, 24, 29, 0.16);
+
+  --r-xs: 5px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 14px;
+
+  /* Light glass: translucent parchment with a lit top edge. */
+  --glass: linear-gradient(180deg, rgba(var(--hi), 0.62), rgba(var(--hi), 0.46));
+  --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.78), rgba(var(--hi), 0.62));
+  --glass-line: rgba(var(--hi), 0.72);
+  --glass-edge: rgba(122, 103, 70, 0.16);
+  --glass-shadow: 0 24px 60px -38px rgba(58, 44, 22, 0.5), 0 2px 8px -4px rgba(58, 44, 22, 0.12);
+  --glass-blur: blur(20px) saturate(1.35);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --titlebar: 44px;
+  --sidebar: 252px;
+  --inspector: 440px;
+}
+
+/* Night reading room: walnut and lamplight. Same hierarchy, inverted
+   value scale; bronze is lifted so accents keep their contrast. */
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #efe8da;
+  --ink-2: #cfc6b5;
+  --ink-3: #9d9483;
+  --ink-4: #6d665a;
+  --paper: #1b1813;
+  --canvas: #13110d;
+  --card: #211d17;
+  --line: #322c23;
+  --line-soft: #29241d;
+  --line-strong: #4a4135;
+  --bronze: #d2a96e;
+  --bronze-rgb: 210, 169, 110;
+  --mark-bg: rgba(210, 169, 110, 0.22);
+  --mark-bg-strong: rgba(210, 169, 110, 0.42);
+  --mark-edge: rgba(230, 194, 140, 0.55);
+  --bronze-deep: #e6c28c;
+  --bronze-soft: #3a2f20;
+  --bronze-wash: #2a2319;
+  --oxblood: #d98a7e;
+  --oxblood-soft: #3a211d;
+  --moss: #9dbb98;
+  --parchment-1: #241f18;
+  --parchment-2: #2c261e;
+  --parchment-3: #4a4135;
+  --hi: 44, 38, 30;
+  --ink-rgb: 239, 232, 218;
+  --paper-rgb: 27, 24, 19;
+  --card-rgb: 33, 29, 23;
+  --canvas-rgb: 19, 17, 13;
+  --glass: linear-gradient(180deg, rgba(var(--hi), 0.72), rgba(28, 24, 19, 0.62));
+  --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.86), rgba(28, 24, 19, 0.78));
+  --glass-line: rgba(255, 236, 200, 0.07);
+  --glass-edge: rgba(255, 220, 160, 0.1);
+  --glass-shadow: 0 30px 70px -40px rgba(0, 0, 0, 0.9), 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 16px 40px -18px rgba(0, 0, 0, 0.8), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 40px 100px -30px rgba(0, 0, 0, 0.9), 0 12px 30px -12px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="night"] img {
+  /* Photographs are not inverted, just eased off full glare. */
+  filter: brightness(0.94);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01";
+  overscroll-behavior: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  user-select: text;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--bronze-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bronze);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d8cfbd transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #d8cfbd;
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Accessibility ---------- */
+
+/* One visible keyboard-focus ring for every control; mouse clicks stay quiet. */
+:where(button, a, select, summary, [role="button"], [role="tab"], [role="option"], [role="switch"], [tabindex]):focus-visible {
+  outline: 2px solid var(--bronze);
+  outline-offset: 2px;
+  border-radius: max(4px, inherit);
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 100;
+  transform: translate(-50%, -160%);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s var(--ease-out);
+}
+.skip-link:focus {
+  transform: translate(-50%, 0);
+}
+
+/* Higher contrast when the OS asks for it: firmer lines, darker secondary
+   text, less translucency. */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-3: #4a4f57;
+    --ink-4: #61666e;
+    --line: #cfc5b1;
+    --line-soft: #ddd4c2;
+    --glass: var(--card);
+    --glass-strong: var(--card);
+  }
+  :root[data-theme="night"] {
+    --ink-3: #c2b9a8;
+    --ink-4: #a39a89;
+    --line: #5a5042;
+    --line-soft: #463e33;
+    --glass: var(--card);
+    --glass-strong: var(--card);
+  }
+}
+
+/* Windows high-contrast themes: let system colours through. */
+@media (forced-colors: active) {
+  .glass,
+  .river-fill,
+  .qchip,
+  .tag {
+    forced-color-adjust: auto;
+    border: 1px solid CanvasText;
+  }
+}
+
+@keyframes mark-draw {
+  from { background-size: 0% 100%; }
+  to { background-size: 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  mark { animation: none !important; }
+}

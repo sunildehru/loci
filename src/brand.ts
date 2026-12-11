@@ -1,8 +1,10 @@
+import { t } from "./lib/i18n";
+
 // Every user-facing brand string lives here. Rename the product in one place.
 export const BRAND = {
   name: "Mnemoteca",
   tagline: "A library for your memory",
-  version: "0.3.0",
+  version: "0.4.0",
   demoUser: "Sunil Dehru",
   origin: "mnēmē (memory) + thēkē (repository) — Greek",
   positioning:
@@ -10,8 +12,8 @@ export const BRAND = {
 } as const;
 
 export const GREETING = (hour: number): string => {
-  if (hour < 5) return "Still awake";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+  if (hour < 5) return t("greet.late");
+  if (hour < 12) return t("greet.morning");
+  if (hour < 17) return t("greet.afternoon");
+  return t("greet.evening");
 };

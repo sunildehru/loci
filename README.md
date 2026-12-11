@@ -1,259 +1,249 @@
 # Mnemoteca
 
 [![CI](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml/badge.svg)](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-15181d.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-15181d.svg)](LICENSE)
 
 **A library for your memory.**
 
-Mnemoteca turns files in folders you choose into a local, searchable library: documents, code,
-photos, slides, spreadsheets and more. Version 0.3 adds tiered photo OCR, optional real CLIP visual
-search, EXIF details and a story-led, light-glass reading room. No account, no sync, no telemetry.
-Indexing and search run locally; optional model downloads are the explicit network exception.
+Mnemoteca turns the folders you choose into a private, searchable library: documents, code,
+photos, email, notebooks, slides and spreadsheets. Find things by the words in them, by what they
+mean, or by what a photo shows; ask a question and get sentences quoted from your own files, with
+their sources. No account, no sync, no telemetry. Indexing, search and answers run on your
+computer; optional model downloads are the one explicit network exception.
 
 > *mnēmē* (memory) + *thēkē* (repository) — the same suffix as *bibliothēkē*, “library”.
 
-![The story-led library](docs/screenshots/01-library.png)
+![The library, by day](docs/screenshots/01-library.png)
+
+## What is new in 0.4
+
+- **Ask** (`Ctrl/⌘+J`): answers quoted verbatim from your files, each with a numbered source.
+  Optionally, a model running *on this computer* can add a short cited summary.
+- **Meaning search**: an optional 34 MB model (bge-small) finds passages that share no words with
+  your query. Words, meaning and looks are fused by rank, and every result says how it was found.
+- **A query language**: `"exact phrase"`, `-exclude`, `kind:pdf`, `ext:md`, `shelf:work`,
+  `tag:receipts`, `after:2024-03`, `year:2023`, `size:>5mb`, `has:gps`. Filters show as chips you
+  can remove; misspellings get a *did you mean*.
+- **Timeline and Places**: your files month by month, and geotagged photos on an offline map.
+- **On this day**: what you made or photographed on today's date in earlier years.
+- **Tags, margin notes and collections** (manual or *smart*, kept filled by a search), all searchable.
+- **Tidy**: identical files and look-alike photos, side by side. Nothing is deleted from the app.
+- **Live watching**, per-shelf **exclusions** and `.gitignore`, and per-shelf **photo privacy**.
+- **Scanned PDFs** are read page by page; **email**, **Jupyter notebooks**, legacy **.xls/.ods**
+  and the **text inside ZIP archives** are indexed.
+- **In English or Spanish**, following your system or a choice in Settings.
+- A **night reading room** theme, a first-run welcome, a global quick-search shortcut
+  (`Ctrl/⌘+Shift+Space`) and a tray icon.
+- A **command line** and a read-only **MCP server** (`mnemoteca mcp`) for AI assistants.
+- Under the hood: search no longer waits for indexing, indexing runs in parallel, the schema is
+  versioned, logs are local, and the interface is built from generated, type-checked bindings.
+
+The full list is in the [changelog](CHANGELOG.md).
+
+| Ask | Search, understood |
+|---|---|
+| ![Ask](docs/screenshots/09-ask.png) | ![Search with chips](docs/screenshots/02-search.png) |
+
+| Timeline | Places |
+|---|---|
+| ![Timeline](docs/screenshots/10-timeline.png) | ![Places](docs/screenshots/11-places.png) |
+
+| Inspector with tags, margin and related | Night reading room |
+|---|---|
+| ![Inspector](docs/screenshots/03-inspector.png) | ![Night](docs/screenshots/14-night.png) |
+
+| Settings, with the language choice | En español |
+|---|---|
+| ![Settings](docs/screenshots/07-settings.png) | ![The library in Spanish](docs/screenshots/15-spanish.png) |
+
+The screenshots show the **browser sample library** (`pnpm dev`): sample files, simulated indexing
+and model progress, and a sample answerer that matches words only. The desktop app runs the Rust
+engine, SQLite and the ONNX models against your real folders.
 
 ## Files are not the same as searchable content
 
-A **shelf** is a folder you connect. Each eligible, successfully read file becomes a **card**, even
-when it has no extractable text — filename-only cards remain searchable by name and path.
+A **shelf** is a folder you connect. Each eligible, successfully read file becomes a **card**,
+even with no extractable text: filename-only cards are still searchable by name and path.
 
-| Family | Content coverage in 0.3 |
+| Family | Content coverage in 0.4 |
 |---|---|
-| Text and code | Markdown, plain text, CSV/TSV, common code/config extensions; unknown text-like files are also read as text. |
-| Word and documents | `.docx`/`.docm`, RTF, HTML, EPUB, `.odt`/`.ott`; selected XML/HTML parts are reduced to plain text, not a faithful rendered document. Legacy binary `.doc` uses printable-string recovery. |
-| Slides and sheets | `.pptx`/`.pptm`, `.xlsx`/`.xlsm`, `.odp`/`.odg`; selected text/cell XML is extracted. This is not formula evaluation, layout preservation or complete Office compatibility. Legacy `.ppt`/`.xls` and `.ods` have no dedicated reader. |
-| PDF | Extracts an existing text layer. Missing/very short text is marked “No text layer”; scanned PDF pages are **not** rendered or OCR’d. |
-| Raster images | JPEG, PNG, GIF, WebP, BMP and TIFF have built-in decoding for dimensions, Paddle OCR and CLIP. EXIF is read where supported by the metadata parser. HEIC/HEIF, AVIF and ICO are classified as images, but built-in decoding is not enabled; native OS OCR/preview support varies. SVG is indexed as text, not rasterized. |
-| Video and audio | Filename/kind/path cards only. No transcription or media-content analysis. |
-| Archives | Readable ZIP containers expose up to 2,000 entry names. Members are **not** recursively extracted/indexed. TAR, 7z, RAR and other archive extensions are classified, but have no dedicated content reader. |
-| Other binaries | Best-effort printable-string recovery, not format-aware parsing. A file can remain searchable only by its filename/kind/path. |
+| Text and code | Markdown, plain text, CSV/TSV, common code and config; unknown text-like files too. |
+| Documents | `.docx`/`.docm`, RTF, HTML, EPUB, `.odt`/`.ott`; selected XML/HTML text, not a rendered document. Legacy `.doc` uses printable-string recovery. |
+| Email | `.eml`: subject, sender, recipients, date, plain or de-HTMLed body, attachment *names*. |
+| Notebooks | `.ipynb`: markdown and code cells and their text outputs (never embedded images). |
+| Slides and sheets | `.pptx`/`.pptm`, `.xlsx`/`.xlsm`, `.odp`/`.odg`; legacy `.xls`, `.xlsb` and `.ods` through calamine (cell values, not formulas). Legacy `.ppt` has no reader. |
+| PDF | The text layer. Without one, the largest image on each page (up to 40 pages) goes through photo recognition, so most scans become searchable; vector-only or unusual encodings may not. |
+| Photos | JPEG, PNG, GIF, WebP, BMP, TIFF: dimensions, EXIF, recognised text and (optionally) a visual vector. HEIC/AVIF/ICO are classified but not decoded. SVG is indexed as text. |
+| Archives | ZIP: up to 2,000 member names, plus the text of text-like members (1 MiB each, 4 MiB per archive). Nested archives are not opened. TAR/7z/RAR are listed by name only. |
+| Audio and video | Name, kind and path. No transcription. |
+| Other binaries | Best-effort printable-string recovery. |
 
-### Coverage and data limits
+The walker visits connected shelves to depth 16, never follows symlinks, and skips dot-folders,
+known build/cache/system folders, anything a shelf's `.gitignore`/`.ignore` excludes (unless you
+turn that off) and the shelf's own **Leave out** patterns. Files over 24 MiB (photos 64 MiB, or a
+lower per-shelf cap) are skipped. Card counts are not raw file counts; review the index report
+after a scan.
 
-The walker does not scan your whole machine automatically. It visits connected shelves to a maximum
-depth of 16, does not follow symlinks, and excludes dot-prefixed files/folders and known build,
-cache and system directories (including `node_modules`, `target`, `dist`, `build`, `Library` and
-`AppData`; see `indexer.rs` for the complete list). Walk errors can also leave files unvisited.
+**Freshness.** Shelves are watched while the app is open: a burst of changes becomes one
+incremental scan a few seconds later, and unchanged files are skipped by their
+[fingerprints](crates/mnemoteca-core/INCREMENTAL.md). Watching is per shelf and can be turned off.
+A renamed or moved file (same bytes, within the shelf) keeps its card, with its tags and notes.
 
-Files over **24 MiB** are skipped; image-category files have a **64 MiB** limit. Selected Office/EPUB
-content entries over **12 MiB** are skipped. Binary recovery scans only the first **16 MiB**, with
-an approximate 2 MB output cutoff. These are input/reader bounds, not a guaranteed total memory or
-index-size limit. Unreadable files and extraction failures may produce no card; review indexing
-reports rather than expecting the card count to equal every file in a folder.
+## Search, meaning and answers
 
-Reindexing refreshes the local index and removes cards no longer in the completed pass. Cancelled
-runs do not sweep missing cards, but can leave partial updates. There is no live file watcher yet.
-The interface’s “Files” count is indexed cards; “Passages” includes filename-only fallback text;
-“On disk” is the sum of indexed source-file sizes, **not** the size of the database or model cache.
+Every query is parsed first. Plain words must all appear (the last one as a prefix); if no
+passage holds them all, files with *any* of them are shown, marked as such, and stop-words are
+ignored. Then independent ranked lists are combined by **reciprocal rank fusion**:
+
+| Channel | Source | Needs |
+|---|---|---|
+| Words | SQLite FTS5 / BM25 over passages and your margin notes | nothing |
+| Sketch | the same candidates re-ordered by a deterministic hashed embedding | nothing |
+| Meaning | nearest passages by **bge-small-en-v1.5** sentence vectors (int8-stored) | the 34 MB model |
+| Look | nearest photos by **CLIP ViT-B/32**, only above a similarity floor | the 149 MB model |
+| Filter | a query that is only filters (`kind:image has:gps`) browses newest first | nothing |
+
+A labelled relevance suite measures this (MRR and recall@3). With the meaning model: keyword
+queries MRR 1.000, meaning-only queries included MRR 0.958. Meaning search works best in English;
+it is similarity, not understanding, and the floor that keeps unrelated text out also means some
+paraphrases are missed.
+
+**Ask** retrieves the best passages the same way, splits them into sentences, and scores each by
+how much of the question it covers (rare words weigh more), its meaning similarity, and its
+source's rank. The top sentences are shown verbatim with their sources. If nothing answers, it
+says *Not found in your library*. If you enable a local model (an Ollama-compatible endpoint on
+`localhost`), it writes a short summary **only from those numbered passages**, citing them; the
+endpoint is checked to be on this computer, and file paths are never sent to it.
 
 ## Recognition: local inference, optional downloads
 
-### Text in photos
+| Model | Size | What it adds |
+|---|---|---|
+| PaddleOCR (PP-OCRv4 det + English PP-OCRv3 rec) | ~13 MiB | text in photos and scanned pages where the OS has no engine |
+| bge-small-en-v1.5 (int8 ONNX) | ~34 MiB | passages by meaning |
+| CLIP ViT-B/32 (quantised ONNX) | ~149 MiB | photos by what they show |
 
-For each image, the engine tries the following order, continuing when an engine fails or returns
-no usable text:
-
-1. **Native OCR:** Apple Vision on macOS, or Windows Media OCR with available profile language
-   packs on Windows. No Mnemoteca model download is needed. Native availability is probed at
-   runtime; it is not a promise that every image or language will be recognized.
-2. **PaddleOCR:** inference code is included, but model weights are **not** bundled in the installer.
-   The optional download is about **13 MiB** (13,712,535 bytes): PP-OCRv4 detection and an
-   **English PP-OCRv3 recognizer**. No Python/Paddle installation is required.
-3. **System Tesseract:** a `tesseract` executable on `PATH`, using `-l eng --psm 3`. Install the
-   English language data too. Linux has no native OCR tier in this implementation.
-
-With no successful recognizer, the image can still have a filename card and available EXIF.
-Recognition quality varies; an OCR badge means usable text was returned, not that it is correct.
-The inspector records the engine that actually produced the text. After installing an engine or
-changing Windows language packs, restart the app to refresh cached availability probes.
-
-In **Settings → Recognition**, “Download OCR models” appears when Paddle is absent and neither
-native OCR engine is available, including when Tesseract is already installed. Native-ready systems
-do not currently expose that download action. Reindex existing shelves to populate or refresh OCR;
-downloading alone does not rewrite old cards.
-
-### Photos by what they show
-
-The optional **CLIP ViT-B/32** bundle is about **149 MiB** (155,845,627 bytes): quantized ONNX image
-and text encoders plus a tokenizer. These are real model embeddings, not the text-search sketch.
-Photos and search phrases become normalized 512-dimensional vectors; cosine similarity adds
-visual candidates to the lexical results, with per-file de-duplication.
-
-Download the visual model in Settings, then choose **Embed photos** for existing image cards.
-That backfill processes at most 5,000 missing image vectors per invocation; repeat for larger
-libraries. Subsequent shelf indexing embeds decodable images when CLIP is loaded. Decoding or
-inference failures leave some cards unembedded. CLIP uses an oriented, center-cropped 224×224 image
-and a query limited to 77 tokens; it is similarity retrieval, not object detection, captioning,
-a document-reading model or guaranteed semantic understanding.
+Text in photos tries, in order: **Apple Vision** (macOS) or **Windows Media OCR** (installed
+language packs), then **PaddleOCR** if downloaded, then system **Tesseract** with the languages you
+set (`eng+deu`, default `eng`). The inspector records which engine actually read each file.
+Every download is checked against a pinned SHA-256 before use. Download models in
+**Settings → Recognition**; *Embed photos* and *Embed passages* backfill existing cards (new files
+are embedded while indexing).
 
 ## Privacy and local data
 
-Original files are read, not moved or rewritten. The app stores extracted text, paths, metadata,
-passages and image vectors in `library.db` in the OS app-data directory, with SQLite WAL/SHM sidecar
-files while in use. Optional weights live in its `models/` subdirectory. There is no cloud search
-or document upload in this pipeline. Model downloads contact public Hugging Face URLs (and any
-redirect/CDN hosts), so those services can see the download request/IP, not your indexed documents.
-Downloaded bytes are checked against pinned SHA-256 values before installation; cached readiness
-checks also validate expected sizes and pinned SHA-256 hashes before reporting models ready.
+Original files are only ever read. The index lives in `library.db` (SQLite, WAL) in the app's data
+folder, with downloaded models in `models/` and rotating local logs in `logs/` (seven days; never
+the text of your searches). Model downloads contact Hugging Face's public URLs; the optional Ask
+model is reached on this computer only. There is no cloud search and no telemetry.
 
-**EXIF can be sensitive.** Available camera, lens, exposure, ISO, focal length, capture time and GPS
-coordinates are copied into card metadata. Camera/exposure words enter searchable image text;
-capture date and GPS are displayed metadata, not dedicated date/location search fields. GPS is
-stored at its parsed precision even though the UI rounds its display. There is no EXIF/GPS opt-out,
-redaction control, index encryption or secure-erasure guarantee in 0.3. Protect the app-data folder
-and its backups as you would your documents; avoid indexing sensitive originals or use sanitized
-copies. Removing a shelf removes its active index records, not the original files, and does not
-promise forensic removal from SQLite pages or backups.
-
-Saved searches and workflow run metadata use the app webview’s local storage, separate from SQLite.
-Saved searches retain the phrase, shelf scope and file type (up to 24 entries); these phrases can
-themselves be sensitive. Run history retains up to 12 runs with recipe, shelf identity, timestamps,
-status and summary, not result bodies or search phrases. History summaries can contain error
-details, so do not treat this as a redacted audit log. Local-storage failures may prevent persistence;
-there is no sync. Interrupted runs do not automatically resume.
+- **Photo privacy is per shelf**: keep GPS, round it to ~1 km, or drop it; keep or drop camera
+  details. The choice applies before indexing, so dropped words are never searchable, and changing
+  it re-reads that shelf's photos.
+- **Deleting means deleting**: removing a shelf or forgetting a file overwrites its rows
+  (`secure_delete`) and compacts the database. Backups you made, and OS-level copies, are yours to
+  manage.
+- **Backup and restore**: *Back up…* writes a consistent copy (index, tags, notes, collections);
+  *Restore…* verifies a backup and swaps it in at the next launch, keeping the replaced library.
+- The index is **not encrypted** in 0.4. Protect the data folder as you would your documents
+  (full-disk encryption covers it). Saved searches and workflow history are stored in the library
+  too, so they are backed up and restored with it.
 
 ## The interface
 
-The library reads like a personal journal: a dated masthead, “Memory of the day” lead, shelf
-**chapters**, a grouped recent-file timeline and a compact ledger. These are editorial views of
-indexed files, not generated stories. The featured lead uses deterministic day-based selection,
-preferring photos with an excerpt or available annotations in the current recent-card set; without
-photos it falls back to the newest modified file. It is not a scheduled job or an exhaustive daily
-selection from every file. Recency follows file modification time, not acquisition time.
-The browser uses a fixed sample greeting name; the native app uses an unnamed greeting, not account personalization.
+The library reads like a journal: a dated masthead, a *memory of the day* (an original photo with
+annotations, never a "(1)" copy), *on this day* from earlier years, shelf chapters, a recent-files
+timeline and a ledger. Search, Ask, Timeline, Collections, Tidy and Workflows are one click or
+keystroke away; the inspector slides in with the file, its EXIF, tags, a ruled margin for notes,
+collections, related cards and *forget*. Warm parchment by day, walnut and lamplight by night (or
+following the system), EB Garamond for the voice and Inter for the work. Every control has a
+visible keyboard focus, the OS high-contrast and reduced-motion settings are respected, and the
+command palette (`Ctrl/⌘+K`) reaches everything, including *Search for…* and *Ask: …* any phrase.
 
-Warm parchment, ink and bronze sit beneath translucent **light-glass** panels, lit edges and soft
-blur. EB Garamond supplies the display voice; Inter handles the working surface. Search, a sliding
-photo/document inspector, indexing progress and the `⌘K` / `Ctrl+K` command palette remain the
-working tools. Motion respects the OS reduced-motion preference.
+## Command line and MCP
 
-### Saved searches and on-demand workflows
+```bash
+mnemoteca search "roof quote after:2024" --limit 5
+mnemoteca ask "when is the rent due"
+mnemoteca card 412 --json
+mnemoteca mcp            # serve the library to an MCP client over stdio
+```
 
-Save a search to retain its phrase **and** shelf/type filters. Reopening it restores those filters;
-an unavailable shelf prompts an error rather than silently broadening the search. The Workflows
-workspace provides fixed local recipes with inspectable steps, actual operation outcomes and recent
-run metadata. Runs start only when you press **Run workflow**: no schedules, triggers, unattended
-service or automatic resumption.
+The `mnemoteca` binary (`crates/mnemoteca-cli`) opens the desktop app's library (or `--library`,
+`$MNEMOTECA_LIBRARY`) with a read-only connection and makes no network calls. `mnemoteca mcp`
+exposes four read-only tools (`search`, `ask`, `get_card`, `list_shelves`) to an AI assistant that
+you point at it, for example:
 
-- **Refresh a shelf:** validates the selected shelf, runs the native indexer, then reloads counts.
-  Cancellation is available during the scan; partial changes can remain.
-- **Build a photo index:** requires installed CLIP, embeds missing image vectors in the **selected
-  shelf only**, then reloads counts. It does not download models. This differs from Settings’
-  library-wide **Embed photos** action. Each pass has the default 5,000-card backfill cap.
-- **Find within a shelf:** searches the selected shelf with an optional file-type filter and opens
-  matching cards. It requests up to 40 results and is not an exhaustive library export.
+```json
+{ "mcpServers": { "mnemoteca": { "command": "mnemoteca", "args": ["mcp"] } } }
+```
 
-Steps reflect operation results, with failures/skipped steps and outcomes visible. Photo/find runs
-have no cancellation control in the workflow UI. An empty find or zero newly embedded photos can be
-a valid completed run; completion is not proof that every file had readable content.
+Anything those tools return is then visible to that assistant and its provider. Run it only with
+assistants you are comfortable sharing those files with.
 
-| Search | Photo inspector |
-|---|---|
-| ![Search](docs/screenshots/02-search.png) | ![Photo metadata and recognition](docs/screenshots/03-inspector.png) |
-
-| Document inspector | Command palette |
-|---|---|
-| ![Document inspector](docs/screenshots/04-document.png) | ![Command palette](docs/screenshots/05-palette.png) |
-
-| Indexing | Settings |
-|---|---|
-| ![Indexing a chapter](docs/screenshots/06-indexing.png) | ![Recognition settings](docs/screenshots/07-settings.png) |
-
-![On-demand workflow workspace](docs/screenshots/08-workflows.png)
-
-The screenshots and [`docs/demo.mp4`](docs/demo.mp4) show the **browser sample library** (`pnpm dev`),
-where search uses fixture tags and simulated indexing/model progress. Native Tauri runs the Rust
-readers, SQLite, and ONNX inference against real local files.
-
-## This release
-
-See [0.3.0 installation and verification](docs/RELEASE-0.3.0.md) for the exact Linux compatibility floor, the native receipt/search checks, and the remaining release gates. Repeated scans [skip unchanged files](crates/mnemoteca-core/INCREMENTAL.md) when their size, high-resolution modification time and pipeline signature match; installing recognition models invalidates the relevant photo fingerprints. Files whose OCR or embedding may have failed are retried rather than silently marked complete.
-
-## Architecture and retrieval
+## Architecture
 
 | Layer | Path | Responsibility |
 |---|---|---|
-| Engine | `crates/mnemoteca-core` | Folder walking, extraction, EXIF, tiered OCR, model downloads, CLIP, chunking, SQLite storage and retrieval. |
-| Shell | `src-tauri` | Tauri v2 commands, app-data paths, progress events, local file opening/reveal and model actions. |
-| Interface | `src` | React/TypeScript, Vite, Framer Motion, story UI and browser fixtures. |
+| Engine | `crates/mnemoteca-core` | Walking (ripgrep's `ignore`), extraction, EXIF, tiered OCR, model downloads, CLIP and bge, chunking, SQLite (one writer, pooled readers), versioned migrations, query parsing, rank fusion, answers, duplicates, timeline. |
+| Shell | `src-tauri` | Tauri v2 commands, file watching, settings, backup/restore, tray, global shortcut, logs, path confinement. |
+| CLI | `crates/mnemoteca-cli` | `mnemoteca` command line and MCP server. |
+| Interface | `src` | React/TypeScript, Vite, Framer Motion; state in small hooks; IPC types generated from Rust by ts-rs; a browser sample library. |
 
-Text is split around paragraph boundaries at roughly 900 characters with 120-character overlap.
-SQLite FTS5 (`unicode61`, diacritic folding) retrieves BM25 candidates with prefix queries; a
-substring fallback runs when lexical retrieval yields no hits. A deterministic 384-dimensional
-`HashedEmbedder` sketch re-ranks those candidates. It is **not** a learned sentence embedding and
-does not retrieve arbitrary synonyms by itself. Optional CLIP text-to-image similarity is a
-separate route for embedded image cards. Results are de-duplicated per card with the best passage.
+Indexing walks once, extracts/recognises/embeds on a worker pool, and writes on one thread; reads
+use separate WAL connections, so search stays instant mid-scan.
 
 ## Running it
 
-Use Node 22+, pnpm and a current stable Rust toolchain. Native builds also need the platform’s
-Tauri prerequisites; on Linux install `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`,
-`librsvg2-dev`, `build-essential` and `patchelf`. Initial dependency/ONNX Runtime builds need network
-access independently of the app’s optional model downloads.
+Node 22+, pnpm and Rust 1.100.1 (pinned in `rust-toolchain.toml`), plus the platform's Tauri
+prerequisites (Linux: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+build-essential patchelf`).
 
 ```bash
 pnpm install
-pnpm dev          # browser demo: sample library, no Rust/filesystem inference
-pnpm tauri dev    # native desktop app: real shelves and engine
-pnpm tauri build  # native bundles for the current platform
-```
-
-For the last OCR fallback on Debian/Ubuntu:
-
-```bash
-sudo apt-get install tesseract-ocr tesseract-ocr-eng
-tesseract --version
+pnpm dev                 # browser preview: the sample library
+pnpm tauri dev           # the desktop app: your folders, the real engine
+pnpm tauri build         # installers for this platform
+cargo install --path crates/mnemoteca-cli   # the mnemoteca command
 ```
 
 ### Testing
 
 ```bash
-pnpm test
-pnpm build
+pnpm test                # unit and component tests (Vitest, jsdom)
+pnpm build               # type-check + production build
+pnpm test:ui             # browser smoke suite (needs `pnpm preview` running)
 cargo test --manifest-path crates/mnemoteca-core/Cargo.toml
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
-cargo fmt --manifest-path crates/mnemoteca-core/Cargo.toml -- --check
+cargo test --manifest-path crates/mnemoteca-cli/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
 
-With a built preview already running, `pnpm test:ui` runs Chromium assertions for saved scopes,
-sample workflows, cancellation/navigation, history, EXIF and narrow layouts in the browser client.
-Linux packaged-binary checks use `src-tauri/scripts/native-smoke.py`;
-`src-tauri/scripts/package-linux.sh` builds and checks the ONNX-enabled `.deb`. See
-[`docs/TESTING.md`](docs/TESTING.md) for platform-specific manual checks.
-
-Model-enabled checks use **test-only** directory variables; these do not change the desktop app’s
-model location or download models. Point them at the files downloaded by native Settings:
-
-```bash
-export MNEMOTECA_PADDLE_DIR="/absolute/path/to/app-data/models"
-export MNEMOTECA_CLIP_DIR="$MNEMOTECA_PADDLE_DIR"
-cargo test --manifest-path crates/mnemoteca-core/Cargo.toml reads_rendered_text_when_models_are_present -- --nocapture
-cargo test --manifest-path crates/mnemoteca-core/Cargo.toml matching_caption_scores_higher_than_unrelated_text -- --nocapture
-```
-
-Both model tests skip early when the variables are unset; when set, missing or invalid models fail
-the run. Use `--nocapture` to confirm inference actually ran. Coverage boundaries, platform native
-QA, and browser capture commands live in [`docs/TESTING.md`](docs/TESTING.md).
+Model-backed tests run when you point them at downloaded models:
+`MNEMOTECA_PADDLE_DIR`, `MNEMOTECA_CLIP_DIR`, `MNEMOTECA_TEXT_DIR`. See
+[docs/TESTING.md](docs/TESTING.md) for the relevance harness, platform OCR checks and manual QA.
 
 ## Building installers
 
-The optional [manual package workflow](.github/workflows/manual-packages.yml) builds Linux x86-64 `.deb`, macOS `.dmg`, and Windows x86-64 NSIS artifacts on their respective runners. Run it from **Actions → Build desktop packages (manual)** in your own repository. It does not publish, notarize, or sign anything; verify artifacts on the target OS before distributing.
-
-Third-party notices that accompany the bundled frontend and engine are under [`public/licenses`](public/licenses). Model weights are not embedded in the source archive; their upstream distributions and pinned hashes are listed in `crates/mnemoteca-core/src/models.rs`. Sample asset provenance is in [`public/demo/ABOUT.txt`](public/demo/ABOUT.txt).
+Pushing a `v*` tag runs [the release workflow](.github/workflows/release.yml): Linux (deb,
+AppImage), macOS (dmg) and Windows (nsis, msi) installers on a **draft** release with generated
+notes and SHA-256 checksums. Signing runs only when its secrets are configured; see
+[the 0.4.0 release notes](docs/RELEASE-0.4.0.md). Third-party notices are in
+[`public/licenses`](public/licenses); model sources and hashes are in
+`crates/mnemoteca-core/src/models.rs`.
 
 ## Roadmap
 
-- Learned sentence embeddings for document semantic retrieval
-- Scanned-PDF rendering/OCR and broader image/archive format support
-- Live file watching and configurable shelf exclusions
-- EXIF/GPS privacy controls and encrypted storage
-- A **Call** view: extractive answers with source-card citations
-
-*(Planned for later releases.)*
+- An encrypted index (SQLCipher with the key in the OS keychain)
+- HEIC/AVIF decoding
+- Optional local transcription of audio and video
+- Multilingual meaning search and more OCR languages for PaddleOCR
+- Signed, auto-updating installers
 
 ## License
 
-MIT
+Licensed under the [Apache License, Version 2.0](LICENSE); see also [NOTICE](NOTICE). Versions up
+to 0.3 were released under the MIT licence. Third-party notices for everything the app bundles are
+in [`public/licenses`](public/licenses).
+
+"Mnemoteca" and the Mnemoteca mark identify this project; the licence does not grant permission to use them
+for other products (Apache-2.0, section 6).

@@ -1,4 +1,4 @@
-# Testing strategy — 0.3
+# Testing strategy — 0.4
 
 Test behavior at the cheapest layer that covers it. Mnemoteca’s browser demo, filesystem/SQLite
 engine, and native desktop shell run in separate environments, so verify each layer directly.
@@ -11,6 +11,9 @@ Run from the repository root:
 pnpm test
 pnpm build
 cargo test --manifest-path crates/mnemoteca-core/Cargo.toml
+cargo test --manifest-path crates/mnemoteca-cli/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml --lib
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml --features ts export_bindings  # then: git diff src/lib/generated
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path crates/mnemoteca-core/Cargo.toml --all-targets -- -D warnings
 cargo fmt --manifest-path crates/mnemoteca-core/Cargo.toml -- --check
@@ -20,8 +23,11 @@ cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 | Layer | What it can establish | What it does not establish |
 |---|---|---|
 | Engine unit tests | Selected format extraction, chunking, SQLite operations/retrieval, indexing/cancellation, EXIF parsing and OCR/vector helper behavior. | Complete format compatibility, native OCR behavior, model quality across a real library, release packaging. |
-| Vitest | Utility formatting, metadata parsing, saved-search decoding/scope, daily-photo selection and browser sample/search consistency covered by the checked-in tests. | Native filesystem access, ONNX inference or a real desktop window. |
-| TypeScript build | Type-checks the frontend and builds Vite assets. | Rust/TypeScript IPC contract equivalence; there is no generated shared schema check. |
+| Vitest | Utilities (query chips, timeline layout, theme, match highlighting, copy-name detection, tag normalisation), the message catalogs (every Spanish key present, placeholders matching English, plural forms) and the sample library. | Native filesystem access, ONNX inference or a real desktop window. |
+| Component tests (`*.test.tsx`, jsdom) | Rendering and interaction of the welcome, Ask (quote, sources, not-found), inspector curation and inspector match marking against the sample bridge. | Visual layout, real IPC. |
+| Relevance harness (`relevance_tests.rs`) | MRR and recall@3 on a labelled corpus; keyword queries gate CI, meaning queries are reported with `MNEMOTECA_TEXT_DIR`. | Quality on your library. |
+| CLI/MCP tests | Argument parsing, a read-only connection that refuses writes, the MCP handshake, tool results and JSON-RPC errors. | A specific MCP client's behaviour. |
+| TypeScript build and bindings | Type-checks the frontend against types generated from Rust (ts-rs; CI fails if `src/lib/generated` is stale) and builds Vite assets. | Command names and argument shapes, which are not generated. |
 | Desktop `cargo check` | The Tauri crate compiles against the engine for the host target. | Other OS targets, runtime commands, installer behavior or file-opening integrations. |
 | Rust format/Clippy | Style and lint gates for the selected crate/targets. | Correctness or runtime privacy guarantees. |
 | Browser capture scripts | Visual review of sample interactions. | An assertion-based end-to-end test or native engine validation. |
@@ -30,6 +36,71 @@ Record the exact revision, OS, toolchain, commands, summary, and any failures wh
 release. The CI workflow runs Rust format/Clippy/tests, frontend tests/build, Linux desktop
 compile/native unit tests, and a Linux `.deb` build with dependency checks; it does not provide
 OCR/CLIP weights or test Apple Vision/Windows OCR.
+
+## 0.4 checks
+
+### Meaning search and Ask
+
+```bash
+export MNEMOTECA_TEXT_DIR="/absolute/path/to/app-data/models"   # text-bge-small.onnx + tokenizer
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml relevance -- --nocapture --test-threads 1
+cargo test --manifest-path crates/mnemoteca-core/Cargo.toml meaning_search -- --nocapture
+```
+
+The relevance run prints a per-query table. Record MRR and recall@3 for both the keyword subset and
+all queries; a drop in the keyword subset is a regression. In the app, ask a question whose answer is
+in one file and check the quote is verbatim and the source opens. Ask something your files do not
+answer: the result must be "Not found in your library". With a local model enabled, check the
+summary cites only numbered sources, and that a non-loopback endpoint is refused.
+
+### Live watching (manual)
+
+With a watched shelf open in the app: create a file with a unique word, wait ~5 s, search for it;
+edit it and search for the new word; delete it and confirm the card disappears after the next
+coalesced scan. Turn *Watch for changes* off in the shelf's Rules and confirm a new file is not
+picked up until *Index*. Start a manual index while a watched refresh is pending: they must not run
+at the same time. On the Windows run recorded for 0.4, a new file was searchable after 10 s.
+
+### Driving the real app (Windows)
+
+WebView2 accepts a debugging port, so the native app can be scripted like a browser:
+
+```bash
+pnpm dev   # the debug build loads the UI from :1420
+WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333 src-tauri/target/debug/mnemoteca.exe
+# then: playwright-core chromium.connectOverCDP("http://localhost:9333")
+```
+
+The app uses the real `%APPDATA%\com.mnemoteca.desktop` (and WebView2 data under `%LOCALAPPDATA%`);
+move or delete both after a test run. The 0.4 run on Windows 11 indexed a fixture shelf (Markdown,
+email, notebook, text, a receipt photo and an image-only PDF), found the email, the scanned PDF's
+words via Windows OCR, an invoice by meaning ("what did my computer cost"), answered a rent
+question with the verbatim sentence, picked up a new file through the watcher, and logged no
+console errors. The receipt photo (the small, low-contrast sample image) yielded **no** recognised
+text from Windows OCR or PaddleOCR; it was found only by its file name. Use a sharp, high-contrast
+photo of text when checking photo OCR, and confirm the inspector shows an OCR engine badge rather
+than inferring recognition from a search hit.
+
+### Privacy and data
+
+Forget a file and search the raw `library.db` bytes for one of its unique words (a unit test does
+this automatically). Toggle *Keep photo locations* off and rescan: GPS must be gone from the
+inspector and `has:gps`. Back up, add a shelf, restore, relaunch: the shelf must be gone and a
+`library.before-restore-*.db` present. Diagnostics must contain no paths or file names.
+Logged panics are message, location and thread only, with quoted text blanked (a unit test feeds
+one a parser-style message holding file text).
+
+### Language, marks and result shortcuts (manual)
+
+In Settings, choose *Español*: the sidebar, open view, dates, counts and toasts switch at once,
+the view you were on stays open, and the choice survives a restart. On desktop, the tray menu
+reads *Abrir Mnemoteca / Búsqueda rápida… / Salir*. Back to *Same as the system*.
+
+Search for two words that occur several times in one long file. The result says "N more
+passages"; opening it marks every occurrence, `↑`/`↓` beside the counter step through them and
+scroll each into view, accented and unaccented spellings both marked. From Ask, opening a source
+marks the quoted sentence. With a result selected in the list, `Ctrl/⌘+Enter` opens the file in
+its app, `Ctrl/⌘+Shift+Enter` reveals it and `Ctrl/⌘+Shift+C` copies its path (toast).
 
 ## Optional model-enabled checks
 
@@ -107,8 +178,9 @@ profile so destructive/privacy checks do not affect a real library.
 Use fixtures containing a known unique phrase in `.md`, `.docx`, `.pptx`, `.xlsx`, `.odt`, `.epub`,
 RTF, HTML and a text-layer PDF. Verify content search, not just a card/icon. Include a scanned PDF:
 it must not appear to have been OCR’d. Include CSV/TSV, SVG, unknown text-like data, a printable-string
-binary, an opaque binary, audio/video and a ZIP with known entry names. ZIP search should find member
-names, not text inside members. TAR/7z/RAR should not be represented as parsed archives.
+binary, an opaque binary, audio/video and a ZIP with known entry names and a text member. ZIP search
+should find member names and member text, but not text inside nested archives or binaries. TAR/7z/RAR
+should not be represented as parsed archives.
 
 Test files just above/below the 24 MiB ordinary-file and 64 MiB image limits; over-limit files can
 be skipped entirely. Test an Office content entry over 12 MiB, hidden files/folders, known skipped

@@ -20,6 +20,7 @@ pub struct ModelFile {
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct DownloadProgress {
     pub file: String,
     pub file_index: usize,
@@ -63,6 +64,24 @@ pub const VISUAL: &[ModelFile] = &[
         url: "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/tokenizer.json",
         sha256: "f7f3b7af117d467b58374797691a6438d3e6b9e9cef800dfd5dced7f697a90cd",
         bytes: 2_224_119,
+    },
+];
+
+/// BAAI bge-small-en-v1.5 (MIT), int8-quantised ONNX export by Xenova.
+/// 384-d sentence embeddings for meaning-based passage retrieval.
+pub const TEXT: &[ModelFile] = &[
+    ModelFile {
+        name: "text-bge-small.onnx",
+        url:
+            "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/onnx/model_quantized.onnx",
+        sha256: "6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4",
+        bytes: 34_014_426,
+    },
+    ModelFile {
+        name: "text-bge-tokenizer.json",
+        url: "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/tokenizer.json",
+        sha256: "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+        bytes: 711_396,
     },
 ];
 
@@ -125,6 +144,11 @@ where
         }
         let target = path_for(dir, file);
         let part = target.with_extension("part");
+        tracing::info!(
+            model = file.name,
+            bytes = file.bytes,
+            "downloading model file"
+        );
         let response = ureq::get(file.url)
             .call()
             .map_err(|e| crate::Error::Invalid(format!("could not download {}: {e}", file.name)))?;

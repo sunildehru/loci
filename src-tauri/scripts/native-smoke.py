@@ -107,11 +107,11 @@ def main():
         invoke("index_shelf", {"id": other_id})
         recent = invoke("recent_cards", {"limit": 1, "shelfId": shelf["id"]})
         assert len(recent) == 1 and recent[0]["shelf_id"] == shelf["id"], recent
-        scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": "document"})
+        scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": "document"})["hits"]
         # The fixture's Markdown kind is sourced from the actual recent card.
         if not scoped:
             kind = invoke("recent_cards", {"limit": 1, "shelfId": other_id})[0]["kind"]
-            scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": kind})
+            scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": kind})["hits"]
         assert len(scoped) == 1 and scoped[0]["path"] == str(other / "scope.md"), scoped
         report["checks"]["scoped_search"] = scoped
         image_card = next(c for c in invoke("recent_cards", {"limit": 10, "shelfId": shelf["id"]}) if c["kind"] == "image")

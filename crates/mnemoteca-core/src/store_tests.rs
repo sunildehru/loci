@@ -26,7 +26,7 @@ fn vector() -> Vec<f32> {
 #[test]
 fn refresh_replaces_fts_metadata_and_visual_vectors() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "obsoletecamera");
     s.put_visual(id, &vector()).unwrap();
     assert!(s.has_visual(id).unwrap());
@@ -69,7 +69,7 @@ fn refresh_replaces_fts_metadata_and_visual_vectors() {
 #[test]
 fn failed_refresh_rolls_back_card_chunks_fts_and_visual() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "oldbody");
     s.put_visual(id, &vector()).unwrap();
     s.conn.execute_batch("CREATE TRIGGER fail_chunk BEFORE INSERT ON chunks BEGIN SELECT RAISE(ABORT, 'test failure'); END;").unwrap();
@@ -96,7 +96,7 @@ fn failed_refresh_rolls_back_card_chunks_fts_and_visual() {
 #[test]
 fn visual_insert_is_atomic_and_rejects_invalid_vectors() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "photo");
     for v in [vec![1.0; 2], vec![0.0; 512], vec![f32::NAN; 512]] {
         assert!(s.put_visual(id, &v).is_err());
@@ -156,7 +156,7 @@ fn scoped_search_filters_all_channels_before_candidate_limits() {
 #[test]
 fn deletion_cascades_vectors_and_cleans_fts() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/image.png", "image", "photo");
     s.put_visual(id, &vector()).unwrap();
     assert_eq!(s.forget_missing(1, &[]).unwrap(), 1);
@@ -190,7 +190,7 @@ fn backfill_scope_is_applied_before_limit() {
 #[test]
 fn opening_legacy_library_cleans_ghost_fts_rows_even_if_ids_were_reused() {
     let s = Store::in_memory().unwrap();
-    s.add_shelf("T", "/tmp").unwrap();
+    s.add_shelf("T", &crate::test_root()).unwrap();
     let id = put(&s, 1, "/tmp/photo.png", "image", "currentbody");
     let chunk_id: i64 = s
         .conn
@@ -210,4 +210,141 @@ fn opening_legacy_library_cleans_ghost_fts_rows_even_if_ids_were_reused() {
     s.migrate().unwrap();
     assert!(s.search("ghostbody", 10).unwrap().is_empty());
     assert_eq!(s.search("currentbody", 10).unwrap().len(), 1);
+}
+
+#[test]
+fn migrations_record_the_schema_version_and_reopen_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    {
+        let s = Store::open(&db).unwrap();
+        assert_eq!(s.schema_version().unwrap(), crate::store::SCHEMA_VERSION);
+        s.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.shelves().unwrap().len(), 1);
+}
+
+#[test]
+fn refuses_a_library_from_a_newer_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.pragma_update(None, "user_version", 999).unwrap();
+    }
+    let error = Store::open(&db)
+        .err()
+        .expect("newer schema must be rejected");
+    assert!(error.to_string().contains("newer Mnemoteca"));
+}
+
+#[test]
+fn card_paths_resolve_only_inside_their_shelf() {
+    let shelf = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let inside_file = shelf.path().join("note.md");
+    std::fs::write(&inside_file, "inside").unwrap();
+    let outside_file = outside.path().join("secret.md");
+    std::fs::write(&outside_file, "outside").unwrap();
+
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", shelf.path().to_str().unwrap()).unwrap();
+    let good = put(&s, 1, inside_file.to_str().unwrap(), "doc", "inside");
+    // A card row pointing outside its shelf (e.g. a tampered database).
+    let bad = put(&s, 1, outside_file.to_str().unwrap(), "doc", "outside");
+
+    let resolved = s.card_path_in_shelf(good).unwrap();
+    assert_eq!(resolved, std::fs::canonicalize(&inside_file).unwrap());
+    assert!(s.card_path_in_shelf(bad).is_err());
+    assert!(s.card_path_in_shelf(9999).is_err());
+}
+
+#[test]
+fn removed_text_does_not_survive_in_the_database_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    let s = Store::open(&db).unwrap();
+    s.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    let id = put(&s, 1, "/x/secret.md", "doc", "zebracorn-passphrase-7731");
+    s.compact().unwrap();
+    let bytes = |p: &std::path::Path| std::fs::read(p).unwrap_or_default();
+    let needle = b"zebracorn-passphrase-7731";
+    let contains = |hay: &[u8]| hay.windows(needle.len()).any(|w| w == needle);
+    assert!(contains(&bytes(&db)), "fixture text should be stored first");
+
+    s.forget_card(id).unwrap();
+    s.compact().unwrap();
+    drop(s);
+    let mut wal = db.clone().into_os_string();
+    wal.push("-wal");
+    assert!(
+        !contains(&bytes(&db)),
+        "forgotten text left in the main file"
+    );
+    assert!(
+        !contains(&bytes(std::path::Path::new(&wal))),
+        "left in the WAL"
+    );
+}
+
+#[test]
+fn backups_are_consistent_and_checked_before_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(&dir.path().join("library.db")).unwrap();
+    s.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    put(&s, 1, "/x/a.md", "doc", "alpha");
+    let dest = dir.path().join("backup.mnemoteca");
+    s.backup_to(&dest).unwrap();
+    assert!(
+        s.backup_to(&dest).is_err(),
+        "never overwrite an existing file"
+    );
+    assert_eq!(
+        Store::inspect_backup(&dest).unwrap(),
+        (crate::store::SCHEMA_VERSION, 1)
+    );
+    let junk = dir.path().join("junk.db");
+    std::fs::write(&junk, b"definitely not sqlite").unwrap();
+    assert!(Store::inspect_backup(&junk).is_err());
+}
+
+#[test]
+fn reader_connections_can_suggest_answer_and_relate() {
+    // Regression: these used to create a temp fts5vocab table, which a
+    // query_only reader refuses ("attempt to write a readonly database").
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("library.db");
+    let w = Store::open(&db).unwrap();
+    w.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    let a = put(
+        &w,
+        1,
+        "/x/lease.md",
+        "doc",
+        "Monthly rent is 950 EUR, due on the first.",
+    );
+    put(&w, 1, "/x/bike.md", "doc", "Rent a bike for 10 EUR a day.");
+    let r = Store::open_reader(&db).unwrap();
+    let res = r
+        .search_full("montly", Default::default(), 10, None, None)
+        .unwrap();
+    assert_eq!(res.suggestion.as_deref(), Some("monthly"));
+    assert!(!r
+        .answer("monthly rent", None, None, None)
+        .unwrap()
+        .sentences
+        .is_empty());
+    r.related(a, 5).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn shelf_paths_use_one_separator_style() {
+    let dir = tempfile::tempdir().unwrap();
+    let forward = dir.path().to_string_lossy().replace('\\', "/");
+    let s = Store::in_memory().unwrap();
+    s.add_shelf("T", &forward).unwrap();
+    let stored = &s.shelves().unwrap()[0].path;
+    assert!(!stored.contains('/'), "{stored}");
 }

@@ -4,6 +4,109 @@ All notable changes to Mnemoteca are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] — 2026-12-16
+
+### Added
+
+- **Ask** (`Ctrl/⌘+J`): answers as sentences quoted verbatim from your files, scored by
+  IDF-weighted coverage of the question, meaning similarity and source rank, each with a
+  numbered source. "Not found in your library" when nothing answers. Optional summaries from a
+  model on this computer (Ollama-compatible, loopback-only endpoint, passages only, no paths).
+- **Meaning search** with an optional bge-small-en-v1.5 model (~34 MB, pinned SHA-256): passages
+  are embedded while indexing (int8-stored) and can be backfilled from Settings.
+- **Query language**: `"phrases"`, `-exclusions`, `kind:`, `ext:`, `shelf:`, `tag:`,
+  `after:`/`before:`/`on:`/`year:`, `size:>`, `has:ocr|gps|visual|tags|notes`; AND first, then an
+  any-word fallback that ignores stop-words; *did you mean* from the index vocabulary.
+- **Rank fusion**: words, sketch, meaning and look channels combined by reciprocal rank instead of
+  added scores; CLIP results need a real similarity; every hit lists its channels.
+- **Timeline** (months, empty ones kept) and **Places** (offline map of geotagged photos).
+- **On this day**: files from today's date in earlier years on the library front page.
+- **Tags, margin notes and collections** (manual, or smart = a saved query), all searchable and
+  stored in the library database.
+- **Tidy**: byte-identical files (SHA-256) and look-alike photos (64-bit dHash, banded).
+- **Related cards** in the inspector, by meaning, look or distinctive words.
+- **Renames keep their card**: a moved or renamed file (same bytes) keeps its tags, notes and
+  collections.
+- Saved searches and workflow history are stored **in the library** (backed up with it), moved
+  from 0.3's webview storage on first launch.
+- **Live file watching** per shelf, debounced into incremental scans.
+- **Per-shelf rules**: exclude patterns, `.gitignore`/`.ignore`, a size cap, keep/round/drop photo
+  GPS, keep/drop camera details.
+- **Readers**: scanned PDFs (embedded page images through the OCR chain, up to 40 pages), email
+  (`.eml`), Jupyter notebooks, legacy `.xls`/`.xlsb`/`.ods` (calamine), text inside ZIP members
+  (bounded against zip bombs).
+- **Configurable Tesseract languages**, validated before they reach the command line.
+- **Secure deletion** (`secure_delete` + compaction), **forget a file** (optionally excluding it),
+  **backup** and **staged restore** that keeps the replaced library.
+- **Night reading room** theme with a system/night/day toggle; first-run **welcome**; grouped
+  sidebar; command palette that can *Search for* or *Ask* any phrase; **global quick-search**
+  shortcut (`Ctrl/⌘+Shift+Space`) and a **tray** icon.
+- **Command line and MCP server** (`crates/mnemoteca-cli`): `search`, `ask`, `card`, `shelves`,
+  `stats`, and four read-only MCP tools over stdio.
+- **Local logs** (seven days, never search text) and a redacted **diagnostics** report.
+- **Accessibility**: a visible focus ring on every control, a skip link, `prefers-contrast` and
+  forced-colours support.
+- **A library you can see**: shelves bound in their own cloth (sidebar spines, chapter edges),
+  results as ruled catalogue cards with call numbers, a **folio** reading mode with marginalia,
+  book typography (hanging quotes, footnote citations, old-style figures, running-head labels),
+  **lamplight** at night, highlights drawn in like a pen, a privacy **seal**, a stamped "not in
+  the catalogue" card, line drawings for empty moments, page turns between views, and a welcome
+  that opens on a stamped library card.
+- **A new mark**: an alcove of the memory palace, keystoned and lit, with the leaning volume kept;
+  new app icons and favicon.
+- **Spanish**, and a **language setting** (follow the system, or pick one). Every interface
+  string, notice, plural and date comes from a typed catalog; a test holds each translation to
+  the full key set and to English's placeholders.
+- **Searched words marked in the inspector**, with a match counter and previous/next; each
+  result says how many **more passages** of the file matched (also in the CLI and MCP output).
+- **Keyboard actions on results**: `Ctrl/⌘+Enter` opens the file in its app, `Ctrl/⌘+Shift+Enter`
+  shows it in its folder, `Ctrl/⌘+Shift+C` copies its path.
+- The **tray menu** follows the interface language.
+- **Panics are logged locally** (message, place and thread, quoted text blanked), including the
+  ones a reader hits inside the per-file guard, which used to leave only "a reader crashed".
+- **Accent-insensitive everywhere**, not only in the index: Ask, did-you-mean and related cards
+  now fold accents the way search does, and Spanish function words are stopwords.
+- **Tag-driven releases** for Linux, macOS and Windows with generated notes and checksums.
+
+### Changed
+
+- Search never waits for indexing: one writer and a pool of WAL reader connections.
+- Indexing extracts, recognises and embeds on a worker pool (cores − 1, max 8); text formats first.
+- Schema migrations are numbered (`PRAGMA user_version`); newer libraries are refused, not
+  downgraded. Schema 4.
+- File opening and revealing go through card ids confined to their shelf.
+- IPC types are generated from Rust (ts-rs) and checked in CI; the stylesheet is split by area.
+- `INDEX_VERSION` is `index-v3`: existing cards are processed once more (content hashes, titles).
+- **Faster search** (criterion benchmark, 5k cards / 20k passages): words 126 → 20 ms, because
+  FTS5 now picks the top passages before snippets are built; words + meaning 269 → 33–37 ms, as
+  passage vectors stay in memory per connection, invalidated by `PRAGMA data_version`.
+- Watched shelves show a quiet mark in the sidebar.
+
+### Fixed
+
+- In the night theme, highlighted words in search results were unreadable (light text on a fixed
+  light highlight).
+- Ask's "not found" card was centred by a class shared with empty states, and passages under it
+  were headed "Sources"; they are "Closest passages" now.
+
+- **Windows OCR crashed the process** on the first photo (a dangling COM factory after the probe
+  thread's apartment ended); the MTA is now pinned for the process.
+- Engine tests assumed `/tmp`, so 10 failed on Windows.
+- Typing straight after `Ctrl+F` or `Ctrl+K` lost the first characters.
+- Primary buttons disappeared on hover in the night theme.
+- "Memory of the day" could feature a "(1)" copy.
+- Did-you-mean, answers and related cards failed on read-only connections.
+- A panic in one file's reader is contained to that file: release builds unwind instead of
+  aborting, so `catch_unwind` around each file can do its job.
+
+### Known limits
+
+- The index is not encrypted. A file that is renamed *and* edited before the next scan is treated
+  as a new card.
+- Meaning search is English-first and similarity, not understanding.
+- macOS paths (Apple Vision, the tray, the global shortcut) compile in CI but were not run on a Mac
+  for this release.
+
 ## [0.3.0] — 2026-11-07
 
 ### Added

@@ -1,12 +1,27 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { imageSrc } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
 import { cameraDate } from "../lib/story";
 import { inspector } from "../lib/motion";
-import { ENGINE_LABEL, KIND_LABEL, parseMeta, type Card, type CardDetail } from "../lib/types";
+import { ENGINE_LABEL, KIND_NAME, parseMeta, type Card, type CardDetail } from "../lib/types";
+import type { Notify } from "../state/useToasts";
+import { Curation } from "./Curation";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
+import { t, tn } from "../lib/i18n";
+import { highlight } from "../lib/highlight";
+
+const FOLIO_KEY = "mnemoteca.folio";
+function readFolio(): boolean {
+  try { return localStorage.getItem(FOLIO_KEY) === "1"; } catch { return false; }
+}
+function writeFolio(on: boolean) {
+  try { if (on) localStorage.setItem(FOLIO_KEY, "1"); else localStorage.removeItem(FOLIO_KEY); } catch { /* session only */ }
+}
+
+// Stable default, so an inspector opened outside Search does not re-mark on every render.
+const NO_TERMS: readonly string[] = [];
 
 export function Inspector({
   card,
@@ -15,6 +30,10 @@ export function Inspector({
   onClose,
   onOpen,
   onReveal,
+  onOpenCard,
+  onForget,
+  notify,
+  highlightTerms = NO_TERMS,
 }: {
   card: Card | null;
   detail: CardDetail | null;
@@ -22,9 +41,19 @@ export function Inspector({
   onClose: () => void;
   onOpen: (c: Card) => void;
   onReveal: (c: Card) => void;
+  onOpenCard: (id: number, fallback?: Partial<Card>) => void;
+  onForget: (c: Card, exclude: boolean) => void;
+  notify: Notify;
+  /** Words and phrases from the current search, marked in the text. */
+  highlightTerms?: readonly string[];
 }) {
   const [copied, setCopied] = useState(false);
-  useEffect(() => setCopied(false), [card?.id]);
+  // Folio: the inspector opens wide, text in a reading column, curation in the margin.
+  const [folio, setFolio] = useState(() => readFolio());
+  const toggleFolio = () => setFolio(v => { writeFolio(!v); return !v; });
+  const [confirmForget, setConfirmForget] = useState(false);
+  const [exclude, setExclude] = useState(true);
+  useEffect(() => { setCopied(false); setConfirmForget(false); }, [card?.id]);
 
   const meta = card ? parseMeta(card) : {};
 
@@ -41,31 +70,52 @@ export function Inspector({
 
   const currentDetail = detail?.card.id === card?.id ? detail : null;
   const body = currentDetail?.body ?? card?.excerpt ?? "";
-  const paragraphs = body.split(/\n\n+/).filter(Boolean).slice(0, 12);
+  const allParagraphs = useMemo(() => body.split(/\n\n+/).filter(Boolean), [body]);
+  const marked = useMemo(() => allParagraphs.map(p => highlight(p, highlightTerms)), [allParagraphs, highlightTerms]);
+  // Twelve paragraphs as before, but far enough to reach the last match.
+  const lastHit = marked.reduce((at, parts, i) => (parts.some(x => x.hit) ? i : at), -1);
+  const paragraphs = marked.slice(0, Math.min(Math.max(12, lastHit + 1), 80));
+  const matches = paragraphs.reduce((n, parts) => n + parts.filter(x => x.hit).length, 0);
+  const [current, setCurrent] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setCurrent(0), [card?.id, highlightTerms]);
+  const goTo = (i: number) => {
+    if (!matches) return;
+    const next = (i + matches) % matches;
+    setCurrent(next);
+    bodyRef.current?.querySelectorAll("mark")[next]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   return (
     <MotionConfig reducedMotion="user"><AnimatePresence>
       {card && (
         <motion.aside
-          className="inspector"
+          className={`inspector${folio ? " folio" : ""}`}
           variants={inspector}
           initial="initial"
           animate="animate"
           exit="exit"
           key="inspector"
-          aria-label="File details"
+          aria-label={t("insp.label")}
         >
           <div className="inspector-head">
             <span className="inspector-kind">
               <KindIcon kind={card.kind} path={card.path} size={22} />
-              {KIND_LABEL[card.kind] ?? "File"}
+              {KIND_NAME[card.kind] ?? t("insp.file")}
             </span>
-            <button className="icon-btn" onClick={onClose} title="Close (Esc)" aria-label="Close">
+            <span className="inspector-head-actions">
+            <button className={`icon-btn${folio ? " on" : ""}`} onClick={toggleFolio} aria-pressed={folio}
+              title={folio ? t("insp.folioOff") : t("insp.folioOn")} aria-label={t("insp.folio")}>
+              <Icon name="book-open" size={16} />
+            </button>
+            <button className="icon-btn" onClick={onClose} title={t("insp.closeEsc")} aria-label={t("welcome.close")}>
               <Icon name="close" size={16} />
             </button>
+            </span>
           </div>
 
           <div className="inspector-scroll">
+            <div className="inspector-page">
             {card.kind === "image" && (
               <motion.div
                 className="inspector-photo"
@@ -82,7 +132,7 @@ export function Inspector({
 
             <h2 className="inspector-title">{card.title}</h2>
 
-            <button className="path-line" onClick={copy} title="Copy path">
+            <button className="path-line" onClick={copy} title={t("insp.copyPath")}>
               <span className="path-text">{homeShort(card.path)}</span>
               <span className="path-copy">{copied ? <Icon name="check" size={13} /> : <Icon name="copy" size={13} />}</span>
             </button>
@@ -91,22 +141,22 @@ export function Inspector({
               <span className="chip">{card.ext.toUpperCase()}</span>
               <span className="chip">{bytes(card.size)}</span>
               <span className="chip">{relative(card.modified)}</span>
-              {meta.pages ? <span className="chip">{meta.pages} pages</span> : null}
+              {meta.pages ? <span className="chip">{t("insp.pages", { n: meta.pages })}</span> : null}
               {meta.ocr ? (
                 <span className="chip chip-accent">
                   OCR{meta.ocr_engine ? ` · ${ENGINE_LABEL[meta.ocr_engine] ?? meta.ocr_engine}` : ""}
                 </span>
               ) : null}
-              {meta.visual ? <span className="chip chip-visual">Visual index</span> : null}
-              {meta.scanned && card.kind !== "image" ? <span className="chip chip-warn">No text layer</span> : null}
+              {meta.visual ? <span className="chip chip-visual">{t("insp.visual")}</span> : null}
+              {meta.scanned && card.kind !== "image" ? <span className="chip chip-warn">{t("insp.noTextLayer")}</span> : null}
               {meta.author ? <span className="chip">{meta.author}</span> : null}
-              {meta.entries ? <span className="chip">{meta.entries} entries</span> : null}
+              {meta.entries ? <span className="chip">{t("insp.entries", { n: meta.entries })}</span> : null}
             </div>
 
             {card.kind === "image" && (meta.camera || meta.lens || meta.aperture || meta.exposure || meta.iso || meta.focal || meta.taken_at || meta.gps || meta.width || meta.height) && (
               <div className="exif-card">
                 <div className="exif-head">
-                  <span className="exif-title">Photograph</span>
+                  <span className="exif-title">{t("insp.photo")}</span>
                   {meta.taken_at && (
                     <span className="exif-date">
                       {cameraDate(meta.taken_at)}
@@ -116,31 +166,31 @@ export function Inspector({
                 <dl className="exif-grid">
                   {meta.camera && (
                     <>
-                      <dt>Camera</dt>
+                      <dt>{t("insp.camera")}</dt>
                       <dd>{meta.camera}</dd>
                     </>
                   )}
                   {meta.lens && (
                     <>
-                      <dt>Lens</dt>
+                      <dt>{t("insp.lens")}</dt>
                       <dd>{meta.lens}</dd>
                     </>
                   )}
                   {(meta.aperture || meta.exposure) && (
                     <>
-                      <dt>Exposure</dt>
+                      <dt>{t("insp.exposure")}</dt>
                       <dd>{[meta.aperture, meta.exposure].filter(Boolean).join(" · ")}</dd>
                     </>
                   )}
                   {(meta.iso || meta.focal) && (
                     <>
-                      <dt>Settings</dt>
+                      <dt>{t("insp.settings")}</dt>
                       <dd>{[meta.focal, meta.iso ? `ISO ${meta.iso}` : null].filter(Boolean).join(" · ")}</dd>
                     </>
                   )}
                   {meta.gps && (
                     <>
-                      <dt>Location</dt>
+                      <dt>{t("insp.location")}</dt>
                       <dd className="exif-gps">
                         <Icon name="pin" size={12} />
                         {meta.gps.lat.toFixed(3)}, {meta.gps.lon.toFixed(3)}
@@ -149,7 +199,7 @@ export function Inspector({
                   )}
                   {(meta.width || meta.height) && (
                     <>
-                      <dt>Dimensions</dt>
+                      <dt>{t("insp.dimensions")}</dt>
                       <dd>{meta.width ?? "—"} × {meta.height ?? "—"}</dd>
                     </>
                   )}
@@ -159,8 +209,16 @@ export function Inspector({
 
             {(card.kind !== "image" || meta.ocr) && <div className="inspector-section">
               <div className="inspector-label">
-                <span>{card.kind === "image" ? "Extracted text" : "Text"}</span>
-                <span className="inspector-meta">{currentDetail ? `${currentDetail.chunks} passage${currentDetail.chunks === 1 ? "" : "s"}` : "—"}</span>
+                <span>{card.kind === "image" ? t("insp.extracted") : t("insp.text")}</span>
+                {matches > 0 ? (
+                  <span className="match-nav" role="group" aria-label={tn("count.matches", matches)}>
+                    <span className="inspector-meta" aria-live="polite">{t("insp.matchOf", { i: current + 1, n: matches })}</span>
+                    <button className="icon-btn" onClick={() => goTo(current - 1)} title={t("insp.prevMatch")} aria-label={t("insp.prevMatch")}><Icon name="arrow-up" size={12} /></button>
+                    <button className="icon-btn" onClick={() => goTo(current + 1)} title={t("insp.nextMatch")} aria-label={t("insp.nextMatch")}><Icon name="arrow-down" size={12} /></button>
+                  </span>
+                ) : (
+                  <span className="inspector-meta">{currentDetail ? t(currentDetail.chunks === 1 ? "insp.passage" : "insp.passages", { n: currentDetail.chunks }) : "—"}</span>
+                )}
               </div>
               {loading ? (
                 <div className="skeleton-stack">
@@ -170,23 +228,53 @@ export function Inspector({
                   <div className="skeleton" style={{ width: "78%" }} />
                 </div>
               ) : (
-                <div className="inspector-body">
-                  {paragraphs.length === 0 && <p className="inspector-empty">No readable text was extracted from this file. Open the original to view its contents.</p>}
-                  {paragraphs.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
+                <div className="inspector-body" ref={bodyRef}>
+                  {paragraphs.length === 0 && <p className="inspector-empty">{t("insp.noText")}</p>}
+                  {(() => {
+                    let n = -1;
+                    return paragraphs.map((parts, i) => (
+                      <p key={i}>
+                        {parts.map((part, j) => {
+                          if (!part.hit) return part.text;
+                          n += 1;
+                          return <mark key={j} className={n === current ? "current" : undefined}>{part.text}</mark>;
+                        })}
+                      </p>
+                    ));
+                  })()}
                 </div>
               )}
             </div>}
-            {card.kind === "image" && !meta.ocr && <p className="inspector-image-note">{meta.visual ? "Indexed by appearance. This photograph has no extracted text." : "No text was extracted from this image."}</p>}
+            {card.kind === "image" && !meta.ocr && <p className="inspector-image-note">{meta.visual ? t("insp.byAppearance") : t("insp.noImageText")}</p>}
+
+            </div>
+            <div className="inspector-margin">
+            {currentDetail && <Curation card={card} notify={notify} onOpenCard={onOpenCard} />}
+
+            {currentDetail && (
+              <div className="forget-row">
+                {confirmForget ? (
+                  <>
+                    <button className="btn sm danger" onClick={() => onForget(card, exclude)}><Icon name="eye-off" size={13} /> {t("insp.forgetIt")}</button>
+                    <label><input type="checkbox" checked={exclude} onChange={e => setExclude(e.target.checked)} /> {t("insp.skipFuture")}</label>
+                    <button className="btn sm ghost" onClick={() => setConfirmForget(false)}>{t("insp.keep")}</button>
+                  </>
+                ) : (
+                  <button className="btn sm ghost" onClick={() => setConfirmForget(true)} title={t("insp.forgetHint")}>
+                    <Icon name="eye-off" size={13} /> {t("insp.forget")}
+                  </button>
+                )}
+              </div>
+            )}
+            </div>
           </div>
 
           <div className="inspector-foot">
             <button className="btn primary" onClick={() => onOpen(card)}>
-              <Icon name="external" size={15} /> Open file
+              <Icon name="external" size={15} /> {t("insp.open")}
             </button>
             <button className="btn ghost" onClick={() => onReveal(card)}>
-              <Icon name="folder" size={15} /> Show in folder
+              <Icon name="folder" size={15} /> {t("tidy.show")}
             </button>
           </div>
         </motion.aside>

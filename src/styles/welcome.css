@@ -1,0 +1,284 @@
+/* ---------- First-run welcome ---------- */
+.welcome-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 16, 10, 0.34);
+  backdrop-filter: blur(10px) saturate(1.1);
+}
+.welcome {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 26px 32px 22px;
+  border-radius: 24px;
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 rgba(var(--hi), 0.8), var(--shadow-lg);
+}
+.welcome-steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+.welcome-steps span {
+  height: 3px;
+  flex: 1;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background 0.3s;
+}
+.welcome-steps span.on {
+  background: var(--bronze);
+}
+.welcome-steps span.done {
+  background: var(--bronze-soft);
+}
+.welcome-body {
+  min-height: 330px;
+}
+.welcome-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 18px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+}
+.welcome h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+}
+.welcome h2 em,
+.welcome-lede em {
+  font-style: italic;
+  color: var(--bronze-deep);
+}
+.welcome-lede {
+  margin: 12px 0 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.welcome-points {
+  display: grid;
+  gap: 12px;
+}
+.welcome-point {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.welcome-point-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bronze-wash);
+  color: var(--bronze-deep);
+}
+.welcome-point strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+.welcome-point p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+.welcome-drop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--bronze);
+  background: var(--bronze-wash);
+  color: var(--bronze-deep);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out), background 0.2s;
+}
+.welcome-drop:hover {
+  transform: translateY(-2px);
+  background: var(--bronze-soft);
+}
+.welcome-drop span {
+  display: grid;
+}
+.welcome-drop strong {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--ink);
+}
+.welcome-drop small {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.welcome-keys {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 20px;
+}
+.welcome-keys div {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.welcome-keys code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--bronze-deep);
+}
+.welcome-models {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(var(--card-rgb), 0.6);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.welcome-models p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.welcome-models ul {
+  margin: 0 0 10px;
+  padding-left: 22px;
+  line-height: 1.8;
+  color: var(--ink-3);
+}
+.welcome-models strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.welcome-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+.welcome-foot .spacer {
+  flex: 1;
+}
+
+/* ---------- The library card ---------- */
+.lib-card {
+  position: relative;
+  width: min(400px, 100%);
+  margin: 4px 0 22px;
+  padding: 14px 18px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background-color: var(--card);
+  background-image:
+    linear-gradient(180deg, transparent 46px, rgba(178, 74, 62, 0.4) 46px, rgba(178, 74, 62, 0.4) 47px, transparent 47px),
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(var(--ink-rgb), 0.05) 21px 22px);
+  background-position: 0 0, 0 47px;
+  box-shadow: 0 16px 30px -22px rgba(40, 30, 14, 0.7);
+  transform: rotate(-1.6deg);
+  animation: card-slide 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lib-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  margin-bottom: 14px;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  color: var(--ink);
+}
+.lib-card-head em {
+  margin-left: auto;
+  font-size: 11px;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.lib-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 22px;
+}
+.lib-card dt {
+  color: var(--ink-4);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lib-card dd {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-2);
+  /* Room for the stamp, whatever the language. */
+  padding-right: 96px;
+}
+.lib-card-stamp {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border: 2.5px double rgba(170, 58, 46, 0.75);
+  border-radius: 50%;
+  color: rgba(170, 58, 46, 0.85);
+  font: 600 8.5px/1.25 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-14deg);
+  mask-image: radial-gradient(circle at 35% 35%, #000 55%, rgba(0, 0, 0, 0.7) 85%);
+  animation: lib-stamp 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) 0.65s both;
+}
+.lib-card-stamp b {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  max-width: 64px;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="night"] .lib-card-stamp {
+  border-color: rgba(230, 128, 112, 0.75);
+  color: rgba(236, 140, 124, 0.9);
+}
+@keyframes card-slide {
+  from { opacity: 0; transform: translateY(10px) rotate(-4deg); }
+  to { opacity: 1; transform: rotate(-1.6deg); }
+}
+@keyframes lib-stamp {
+  from { opacity: 0; transform: rotate(-20deg) scale(1.6); }
+  to { opacity: 1; transform: rotate(-14deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-card, .lib-card-stamp { animation: none; }
+}

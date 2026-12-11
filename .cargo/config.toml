@@ -1,0 +1,8 @@
+# Repo-wide so it applies however cargo is invoked (cargo reads config from
+# the working directory upwards, not from --manifest-path).
+#
+# ts-rs: write IPC bindings straight into the interface. JSON numbers from
+# SQLite ids/sizes fit in a double, so i64/u64 become `number`, not bigint.
+[env]
+TS_RS_EXPORT_DIR = { value = "src/lib/generated", relative = true }
+TS_RS_LARGE_INT = "number"

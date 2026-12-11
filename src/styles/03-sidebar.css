@@ -1,0 +1,436 @@
+/* ---------- Sidebar ---------- */
+.sidebar {
+  width: var(--sidebar);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px 12px;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  position: relative;
+  z-index: 10;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 2px 8px 18px;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: inset 0 1px 0 rgba(var(--hi), 0.14), 0 4px 10px -4px rgba(21, 24, 29, 0.4);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-name {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+}
+
+.brand-tag {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 168px;
+  font-size: 9px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 450;
+  transition: color 0.15s ease;
+  text-align: left;
+}
+
+.nav-item svg {
+  color: var(--ink-3);
+  transition: color 0.15s ease;
+}
+
+.nav-item:hover {
+  color: var(--ink);
+}
+
+.nav-item.active {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.nav-active {
+  position: absolute;
+  inset: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-xs);
+  z-index: -1;
+}
+
+.nav-item.active svg {
+  color: var(--ink);
+}
+
+.nav-label {
+  flex: 1;
+}
+
+.nav-hint {
+  font-size: 10px;
+  color: var(--ink-4);
+  font-family: var(--font-mono);
+}
+
+.nav-item.small {
+  height: 32px;
+  margin-top: 6px;
+}
+
+.sidebar-section {
+  margin-top: 22px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(var(--ink-rgb), 0.06);
+  color: var(--ink);
+}
+
+.icon-btn.danger:hover {
+  background: var(--oxblood-soft);
+  color: var(--oxblood);
+}
+
+.shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.shelf-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  transition: background 0.13s ease;
+  text-align: left;
+}
+
+.shelf-row svg {
+  color: var(--ink-4);
+}
+
+.shelf-row:hover {
+  background: rgba(var(--ink-rgb), 0.04);
+}
+
+.shelf-row.active {
+  background: var(--bronze-soft);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.shelf-row.active svg {
+  color: var(--bronze-deep);
+}
+
+.shelf-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelf-count {
+  font-size: 10.5px;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-row.active .shelf-count {
+  color: var(--bronze-deep);
+}
+
+.shelf-empty {
+  font-size: 11.5px;
+  color: var(--ink-4);
+  padding: 6px 10px;
+  line-height: 1.5;
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.storage {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: var(--r-md);
+  padding: 11px 12px;
+  box-shadow: var(--shadow-xs);
+}
+
+.storage-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.storage-value {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.storage-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-soft);
+  margin: 8px 0 7px;
+  overflow: hidden;
+}
+
+.storage-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--bronze), #c3a06b);
+}
+
+.storage-note {
+  font-size: 10px;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 0.4: quiet group labels between Read / Browse / Keep. */
+.nav-group {
+  display: block;
+  margin: 12px 0 4px 12px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  opacity: 0.8;
+}
+
+/* A quiet live mark for shelves the app is watching. */
+.watch-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--moss);
+  box-shadow: 0 0 0 0 rgba(91, 122, 94, 0.5);
+  animation: watch-breathe 3.2s ease-in-out infinite;
+}
+@keyframes watch-breathe {
+  50% { box-shadow: 0 0 0 4px rgba(91, 122, 94, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-dot { animation: none; }
+}
+
+/* Shelves as bound volumes: a cloth spine with two gilt bands. */
+.spine,
+.spines i {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 7px;
+  height: var(--h, 18px);
+  border-radius: 1.5px 1.5px 1px 1px;
+  background:
+    linear-gradient(180deg, transparent 17%, rgba(226, 192, 128, 0.85) 17%, rgba(226, 192, 128, 0.85) 22%, transparent 22%,
+      transparent 78%, rgba(226, 192, 128, 0.85) 78%, rgba(226, 192, 128, 0.85) 83%, transparent 83%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.22), transparent 38%, rgba(255, 255, 255, 0.14) 62%, rgba(0, 0, 0, 0.18)),
+    var(--cloth);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.22);
+  transform-origin: 50% 100%;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shelf-row .spine { margin: 0 6px; align-self: center; }
+.shelf-row:hover .spine { transform: translateY(-1.5px); }
+/* The chosen volume is drawn half out of the shelf. */
+.shelf-row.active .spine { transform: translateX(1px) rotate(-7deg); }
+
+.spines {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  width: 19px;
+  height: 18px;
+  flex: none;
+}
+.spines i { width: 5px; }
+.spines i:nth-child(1) { height: 16px; }
+.spines i:nth-child(2) { height: 18px; }
+.spines i:nth-child(3) { height: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spine, .spines i { transition: none; }
+}
+@media (forced-colors: active) {
+  .spine, .spines i { forced-color-adjust: none; border: 1px solid CanvasText; }
+}
+
+/* ---------- The privacy seal ---------- */
+.storage {
+  position: relative;
+}
+.seal-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--ink-3);
+  text-align: left;
+  transition: color 0.15s ease;
+}
+.seal-btn:hover,
+.seal-btn[aria-expanded="true"] {
+  color: var(--ink);
+}
+.seal-mark .seal-wax {
+  fill: #9b3d30;
+  stroke: rgba(0, 0, 0, 0.18);
+  stroke-width: 0.6;
+}
+.seal-mark .seal-ring {
+  fill: none;
+  stroke: rgba(255, 220, 200, 0.45);
+  stroke-width: 0.9;
+}
+.seal-mark .seal-book {
+  fill: none;
+  stroke: rgba(255, 232, 215, 0.85);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.seal-btn .seal-mark {
+  flex: none;
+  filter: drop-shadow(0 1px 1px rgba(60, 10, 0, 0.3));
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seal-btn:hover .seal-mark {
+  transform: rotate(-12deg) scale(1.06);
+}
+.seal-panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: 300px;
+  padding: 16px 16px 14px;
+  border-radius: 14px;
+  z-index: 40;
+  outline: none;
+  /* Opaque paper: a note you read, not glass the sidebar shows through. */
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-lg);
+}
+.seal-panel-head {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.seal-panel-head p {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.seal-panel dl {
+  display: grid;
+  gap: 9px;
+  margin: 0 0 12px;
+}
+.seal-panel dt {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.seal-panel dd {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal-btn .seal-mark { transition: none; }
+}
+
+/* The mark sits in the same lamp-lit tile as the app icon, in both themes. */
+.brand-mark {
+  background: radial-gradient(120% 120% at 50% 0%, #2c251c, #15120e 70%);
+  color: #d8b47c;
+  --logo-gilt: #f6e2b8;
+}

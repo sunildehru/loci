@@ -6,7 +6,7 @@ const library: LibraryState = {
   shelves: [{ id: 7, name: "Photos", path: "/photos", cards: 4, indexed_at: 1 }, { id: 9, name: "Empty", path: "/empty", cards: 0, indexed_at: null }],
   stats: { shelves: 2, cards: 4, chunks: 4, bytes: 10, last_indexed: 1, by_kind: { image: 4 }, ocr: false, ocr_engine: null, visual: 4 }, recent: [],
 };
-const models: ModelStatus = { paddle: false, visual: true, ocr_engine: null, engines: [], paddle_bytes: 0, visual_bytes: 150, embedded_images: 4 };
+const models: ModelStatus = { paddle: false, visual: true, ocr_engine: null, engines: [], paddle_bytes: 0, visual_bytes: 150, embedded_images: 4, text: false, text_bytes: 0, text_vectors: 0, chunks: 4 };
 const base = { recipe: "refresh" as const, state: library, shelfId: 7, query: "receipt", models, busy: false };
 const run: RunMetadata = { id: "run-1", recipe: "find", shelfId: 7, shelfName: "Photos", startedAt: 1000, finishedAt: 2000, status: "completed", summary: "2 matching files", preview: true };
 function memory(value: string | null = null): MetadataStorage {
@@ -14,7 +14,7 @@ function memory(value: string | null = null): MetadataStorage {
   return { getItem: () => saved, setItem: (_key, v) => { saved = v; } };
 }
 function hit(card_id: number, shelf_id = 7, kind: Hit["kind"] = "image"): Hit {
-  return { card_id, chunk_id: card_id, title: "Receipt", path: "/photos/receipt.jpg", ext: "jpg", kind, snippet: "Shop", score: 1, shelf_id, shelf_name: "Photos" };
+  return { card_id, chunk_id: card_id, title: "Receipt", path: "/photos/receipt.jpg", ext: "jpg", kind, snippet: "Shop", score: 1, shelf_id, shelf_name: "Photos", channels: ["lexical"], more_passages: 0 };
 }
 
 describe("on-demand recipes", () => {
@@ -87,7 +87,7 @@ describe("actual result processing", () => {
     expect(scopedFiles([], 7, null)).toEqual([]);
   });
   it("reports real index counts and only the count of errors", () => {
-    const report: IndexReport = { shelf_id: 7, indexed: 2, updated: 1, skipped: 3, removed: 4, by_kind: {}, embedded: 0, errors: ["secret/file.jpg: error"], duration_ms: 200, cancelled: false };
+    const report: IndexReport = { shelf_id: 7, indexed: 2, updated: 1, skipped: 3, removed: 4, moved: 0, by_kind: {}, embedded: 0, errors: ["secret/file.jpg: error"], duration_ms: 200, cancelled: false };
     expect(reportSummary(report)).toBe("2 new · 1 updated · 3 skipped · 4 removed · 1 errors");
     expect(reportSummary(report)).not.toContain("secret");
   });

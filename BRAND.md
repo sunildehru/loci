@@ -1,4 +1,4 @@
-# Mnemoteca — brand guide, 0.3
+# Mnemoteca — brand guide, 0.4
 
 > *mnēmē* (memory) + *thēkē* (repository). The suffix is the one in *bibliothēkē* — a library.
 
@@ -21,8 +21,8 @@ Photo OCR prefers native OS recognition, then optional downloaded Paddle weights
 English recognition), then system Tesseract. The code ships with the app; Paddle weights do not.
 CLIP photo similarity is a real optional model route (about 149 MiB), separate from deterministic
 text-search sketches. Do not call document search a learned sentence transformer, or similarity
-retrieval guaranteed understanding. Scanned-PDF OCR, transcription, encrypted storage and live
-file watching are not 0.3 features.
+retrieval guaranteed understanding. Scanned PDFs are read through the same recognition chain (0.4). Transcription and
+encrypted storage are not shipped; do not imply either.
 
 “Private” describes local processing and the absence of account/sync/telemetry, not encryption or
 redaction. EXIF capture time and GPS are retained in the local index; rounded display is not GPS
@@ -46,11 +46,12 @@ normal connection metadata, and opening a source launches an external applicatio
 | Repository and package identifiers | `mnemoteca` |
 | Avoid | Mnemoteca™, MNEMOTECA, “the Mnemoteca app” |
 
-There is no standalone CLI shipped in 0.3.
+The command line is `mnemoteca` (lowercase, as typed). Call it "the command line" or "the CLI";
+its MCP mode is "the MCP server".
 
 | Term | Meaning |
 |---|---|
-| **Shelf** | A connected source folder, indexed on demand. Not automatically watched. |
+| **Shelf** | A connected source folder. Watched for changes while the app is open, unless its rules say otherwise. |
 | **Chapter** | The story UI’s visual presentation of a shelf, not another storage entity. |
 | **Card** | One indexed file; its content may be extracted or filename-only. |
 | **Passage** | A searchable chunk, including fallback filename/metadata text. |
@@ -58,7 +59,12 @@ There is no standalone CLI shipped in 0.3.
 | **Workflow** | A fixed local recipe you run on demand, with operation-backed step states. |
 | **Saved search** | A locally retained phrase with its shelf scope and file type. |
 | **Visual index** | Stored CLIP image embeddings, not OCR text. |
-| **Call** / **Margin** | Answer-with-citations / attached note concepts on the roadmap, not shipped views. |
+| **Ask** (internally *Call*) | Answers quoted verbatim from your files, each with a numbered source. Never "the AI says". |
+| **Margin** | A note you attach to a card. Searchable; survives re-reading the file. |
+| **Collection** | Cards gathered by hand, or a *smart* collection kept filled by a saved search. |
+| **Tidy** | Identical files and look-alike photos, shown side by side. It never deletes. |
+| **Rules** | A shelf's choices: what to leave out, whether to watch, what photo metadata to keep. |
+| **Night reading room** | The dark theme. "Daylight" for the light one. |
 
 ## Story UI
 
@@ -113,9 +119,14 @@ handles body text, controls and metadata. Use system monospace for paths, code a
 serifs should feel editorial, not ornamental; long paths need truncation with a way to inspect or
 copy the original.
 
-The logo is a shelf of book spines, one leaning, resting on a shelf line, in bronze on an ink rounded
-square. Preserve clear space equal to one spine’s width and inspect small-size legibility.
-Source icon: `src-tauri/icons/icon.png`, with platform icons alongside it.
+The logo is an alcove of the memory palace: a keystoned arch over a softly lit niche, two gilt-banded
+volumes standing in it and a third leaning against the arch, the memory that refuses the grid, all on
+a shelf line. The art of memory placed what it kept in the niches of an imagined building; the mark
+is one such niche. It is drawn in gold on a lamp-lit ink rounded square (the night room's palette), in
+the app icon and in the sidebar alike, so it does not invert with the theme. Preserve clear space
+equal to one volume's width; the arch must stay legible at 16 px, where the bands drop out.
+The mark is `src/components/Logo.tsx`; the 1024 px icon master is rendered from it, and
+`pnpm tauri icon` generates `src-tauri/icons/` and `public/favicon.png` from that master.
 
 ## Light-glass surfaces
 
@@ -147,3 +158,12 @@ The browser capture set is `docs/screenshots/01-library.png`, `02-search.png`, `
 `08-workflows.png` (visual layout board in `docs/brand-board.png`). Keep the sequence aligned with `scripts/shots.mjs`. `docs/demo.mp4` is a browser
 sample interaction recording. Use sanitized data in captures; real paths and EXIF/GPS can disclose
 private information. Native behavior requires the separate QA pass in `docs/TESTING.md`.
+
+## 0.4 voice notes
+
+- Ask answers *quote*; they do not *say*. Write "From your files" above quotes, never "Answer:" or
+  an assistant persona. A local summary is labelled with the model's name and "on this computer".
+- Meaning search is "finds passages by meaning", not "understands your files".
+- Deleting language is exact: *forget* removes a card from the library; files are never deleted by
+  Mnemoteca. Tidy shows copies; it does not clean up.
+- Night is a reading room by lamplight: warm walnut and bronze, never pure black or blue-grey.

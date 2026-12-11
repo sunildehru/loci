@@ -1,3 +1,18 @@
+// Wire types come from the Rust structs (ts-rs, `cargo test --features ts`
+// in crates/mnemoteca-core); CI fails if they drift. Only narrowing, such as
+// `kind` as a union, and UI-only types are written by hand here.
+import type { Card as RawCard } from "./generated/Card";
+import type { CardDetail as RawCardDetail } from "./generated/CardDetail";
+import type { Hit as RawHit } from "./generated/Hit";
+export type { Shelf } from "./generated/Shelf";
+export type { Stats } from "./generated/Stats";
+export type { DownloadProgress } from "./generated/DownloadProgress";
+export type { Progress } from "./generated/Progress";
+export type { IndexReport } from "./generated/IndexReport";
+import type { Shelf } from "./generated/Shelf";
+import type { Stats } from "./generated/Stats";
+import { t } from "./i18n";
+
 export type Kind =
   | "doc"
   | "code"
@@ -21,63 +36,35 @@ export const KINDS: Kind[] = [
   "file",
 ];
 
+export type Card = Omit<RawCard, "kind"> & { kind: Kind };
+export type Hit = Omit<RawHit, "kind"> & { kind: Kind };
+export type CardDetail = Omit<RawCardDetail, "card"> & { card: Card };
+
+// Getters, so each lookup reads the active language.
 export const KIND_LABEL: Record<Kind, string> = {
-  doc: "Documents",
-  code: "Code",
-  pdf: "PDFs",
-  image: "Images",
-  sheet: "Spreadsheets",
-  slide: "Slides",
-  media: "Media",
-  archive: "Archives",
-  file: "Other files",
+  get doc() { return t("kind.doc"); },
+  get code() { return t("kind.code"); },
+  get pdf() { return t("kind.pdf"); },
+  get image() { return t("kind.image"); },
+  get sheet() { return t("kind.sheet"); },
+  get slide() { return t("kind.slide"); },
+  get media() { return t("kind.media"); },
+  get archive() { return t("kind.archive"); },
+  get file() { return t("kind.file"); },
 };
 
-export interface Card {
-  id: number;
-  shelf_id: number;
-  title: string;
-  path: string;
-  ext: string;
-  kind: Kind;
-  meta: string;
-  size: number;
-  modified: number;
-  excerpt: string;
-}
-
-export interface Hit {
-  card_id: number;
-  chunk_id: number;
-  title: string;
-  path: string;
-  ext: string;
-  kind: Kind;
-  snippet: string;
-  score: number;
-  shelf_id: number;
-  shelf_name: string;
-}
-
-export interface Shelf {
-  id: number;
-  name: string;
-  path: string;
-  cards: number;
-  indexed_at: number | null;
-}
-
-export interface Stats {
-  shelves: number;
-  cards: number;
-  chunks: number;
-  bytes: number;
-  last_indexed: number | null;
-  by_kind: Record<string, number>;
-  ocr: boolean;
-  ocr_engine: string | null;
-  visual: number;
-}
+/** One file's kind, for a card ("Document"); KIND_LABEL is the plural, for filters. */
+export const KIND_NAME: Record<Kind, string> = {
+  get doc() { return t("kind.one.doc"); },
+  get code() { return t("kind.one.code"); },
+  get pdf() { return t("kind.one.pdf"); },
+  get image() { return t("kind.one.image"); },
+  get sheet() { return t("kind.one.sheet"); },
+  get slide() { return t("kind.one.slide"); },
+  get media() { return t("kind.one.media"); },
+  get archive() { return t("kind.one.archive"); },
+  get file() { return t("kind.one.file"); },
+};
 
 export interface ModelStatus {
   paddle: boolean;
@@ -87,14 +74,10 @@ export interface ModelStatus {
   paddle_bytes: number;
   visual_bytes: number;
   embedded_images: number;
-}
-
-export interface DownloadProgress {
-  file: string;
-  file_index: number;
-  file_count: number;
-  done: number;
-  total: number;
+  text: boolean;
+  text_bytes: number;
+  text_vectors: number;
+  chunks: number;
 }
 
 export interface VisualProgress {
@@ -106,32 +89,6 @@ export interface LibraryState {
   shelves: Shelf[];
   stats: Stats;
   recent: Card[];
-}
-
-export interface CardDetail {
-  card: Card;
-  body: string;
-  chunks: number;
-}
-
-export interface Progress {
-  seen: number;
-  indexed: number;
-  skipped: number;
-  current: string;
-}
-
-export interface IndexReport {
-  shelf_id: number;
-  indexed: number;
-  updated: number;
-  skipped: number;
-  removed: number;
-  by_kind: Record<string, number>;
-  embedded: number;
-  errors: string[];
-  duration_ms: number;
-  cancelled: boolean;
 }
 
 export interface Meta {

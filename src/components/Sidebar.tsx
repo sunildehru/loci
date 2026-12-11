@@ -1,18 +1,28 @@
 import { MotionConfig, motion } from "framer-motion";
 import { BRAND } from "../brand";
-import { platform } from "../lib/bridge";
-import { useState } from "react";
+import { platform, watchedShelves } from "../lib/bridge";
+import { Fragment, useEffect, useState } from "react";
 import { bytes } from "../lib/format";
 import type { Shelf, Stats } from "../lib/types";
 import { Icon, type IconName } from "./Icons";
 import { Logo } from "./Logo";
+import { t, type MessageKey } from "../lib/i18n";
+import { clothFor } from "../lib/binding";
+import { Spine } from "./Spine";
+import { PrivacySeal } from "./PrivacySeal";
+import type { CSSProperties } from "react";
 
-export type View = "library" | "search" | "workflows" | "settings";
+export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
 
-const nav: { id: View; label: string; icon: IconName; hint: string }[] = [
-  { id: "library", label: "Library", icon: "library", hint: "" },
-  { id: "workflows", label: "Workflows", icon: "layers", hint: "" },
-  { id: "search", label: "Search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F" },
+// Keys, not strings: translated at render so a language change applies.
+const nav: { id: View; icon: IconName; hint: string; group: MessageKey }[] = [
+  { id: "library", icon: "library", hint: "", group: "nav.group.read" },
+  { id: "search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: "nav.group.read" },
+  { id: "ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: "nav.group.read" },
+  { id: "timeline", icon: "calendar", hint: "", group: "nav.group.browse" },
+  { id: "collections", icon: "bookmark", hint: "", group: "nav.group.browse" },
+  { id: "workflows", icon: "layers", hint: "", group: "nav.group.keep" },
+  { id: "tidy", icon: "copies", hint: "", group: "nav.group.keep" },
 ];
 
 export function Sidebar({
@@ -32,7 +42,14 @@ export function Sidebar({
   onShelf: (id: number | null) => void;
   onAddShelf: () => void;
 }) {
+  const total = stats?.cards ?? 0;
   const [hover, setHover] = useState<string | null>(null);
+  const [watched, setWatched] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    watchedShelves().then(ids => { if (live) setWatched(ids); }).catch(() => {});
+    return () => { live = false; };
+  }, [shelves]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -46,11 +63,13 @@ export function Sidebar({
       </div>
 
       <nav className="nav" aria-label="Main">
-        {nav.map((item) => {
+        {nav.map((item, i) => {
           const active = view === item.id;
+          const first = i === 0 || nav[i - 1].group !== item.group;
           return (
+            <Fragment key={item.id}>
+            {first && i > 0 && <span className="nav-group" aria-hidden="true">{t(item.group)}</span>}
             <button
-              key={item.id}
               aria-current={active ? "page" : undefined}
               className={`nav-item ${active ? "active" : ""}`}
               onClick={() => onView(item.id)}
@@ -65,19 +84,20 @@ export function Sidebar({
                 />
               )}
               <Icon name={item.icon} size={17} />
-              <span className="nav-label">{item.label}</span>
+              <span className="nav-label">{t(`nav.${item.id}`)}</span>
               {item.hint && (hover === item.id || active) && (
                 <span className="nav-hint">{item.hint}</span>
               )}
             </button>
+            </Fragment>
           );
         })}
       </nav>
 
       <div className="sidebar-section">
         <div className="section-head">
-          <span>Shelves</span>
-          <button className="icon-btn" onClick={onAddShelf} title="Add a shelf" aria-label="Add a shelf">
+          <span>{t("shelves.title")}</span>
+          <button className="icon-btn" onClick={onAddShelf} title={t("shelves.add")} aria-label={t("shelves.add")}>
             <Icon name="plus" size={15} />
           </button>
         </div>
@@ -86,8 +106,12 @@ export function Sidebar({
             className={`shelf-row ${activeShelf === null ? "active" : ""}`}
             onClick={() => onShelf(null)}
           >
-            <Icon name="layers" size={15} />
-            <span className="shelf-name">Everything</span>
+            <span className="spines" aria-hidden="true">
+              {(shelves.length ? shelves.slice(0, 3) : [{ id: 0 }, { id: 1 }, { id: 2 }]).map(s => (
+                <i key={s.id} style={{ "--cloth": clothFor(s.id) } as CSSProperties} />
+              ))}
+            </span>
+            <span className="shelf-name">{t("shelves.everything")}</span>
             <span className="shelf-count">{stats?.cards ?? 0}</span>
           </button>
           {shelves.map((s) => (
@@ -97,13 +121,14 @@ export function Sidebar({
               onClick={() => onShelf(s.id)}
               title={s.path}
             >
-              <Icon name="folder" size={15} />
+              <Spine shelfId={s.id} share={total ? s.cards / total : 0} />
               <span className="shelf-name">{s.name}</span>
+              {watched.includes(s.id) && <span className="watch-dot" title={t("side.watching")} aria-label={t("side.watching")} />}
               <span className="shelf-count">{s.cards}</span>
             </button>
           ))}
           {shelves.length === 0 && (
-            <p className="shelf-empty">No shelves yet. Point {BRAND.name} at a folder.</p>
+            <p className="shelf-empty">{t("shelves.empty", { app: BRAND.name })}</p>
           )}
         </div>
       </div>
@@ -111,12 +136,13 @@ export function Sidebar({
       <div className="sidebar-foot">
         <div className="storage">
           <div className="storage-line">
-            <span>On this machine</span>
+            <span>{t("storage.here")}</span>
             <span className="storage-value">{stats ? bytes(stats.bytes) : "—"}</span>
           </div>
           <span className="storage-note">
-            {stats?.chunks.toLocaleString() ?? 0} passages · {stats?.shelves ?? 0} shelves
+            {t(stats?.shelves === 1 ? "storage.noteOne" : "storage.note", { passages: stats?.chunks.toLocaleString() ?? 0, shelves: stats?.shelves ?? 0 })}
           </span>
+          <PrivacySeal onSettings={() => onView("settings")} />
         </div>
         <button
           className={`nav-item small ${view === "settings" ? "active" : ""}`}
@@ -126,7 +152,7 @@ export function Sidebar({
             <motion.span layoutId="nav-active" className="nav-active" transition={{ type: "spring", stiffness: 500, damping: 40 }} />
           )}
           <Icon name="settings" size={16} />
-          <span className="nav-label">Settings</span>
+          <span className="nav-label">{t("nav.settings")}</span>
         </button>
       </div>
     </aside>
