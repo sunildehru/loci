@@ -775,6 +775,7 @@ import type { Answer } from "./generated/Answer";
 import type { DuplicateGroup } from "./generated/DuplicateGroup";
 import type { MonthBucket } from "./generated/MonthBucket";
 import type { Place } from "./generated/Place";
+import type { DayBucket } from "./generated/DayBucket";
 
 const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
 
@@ -823,6 +824,17 @@ export function timeline(shelfId: number | null = null): MonthBucket[] {
     buckets.set(m, b);
   }
   return [...buckets.values()].sort((a, b) => b.month.localeCompare(a.month));
+}
+
+export function activityDays(days = 7, shelfId: number | null = null): DayBucket[] {
+  const since = Date.now() / 1000 - days * 86400;
+  const byDay = new Map<string, number>();
+  for (const c of cards.filter(c => (shelfId === null || c.shelf_id === shelfId) && c.modified >= since)) {
+    const d = new Date(c.modified * 1000);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    byDay.set(key, (byDay.get(key) ?? 0) + 1);
+  }
+  return [...byDay].map(([day, n]) => ({ day, cards: n })).sort((a, b) => b.day.localeCompare(a.day));
 }
 
 export function monthCards(month: string, shelfId: number | null = null): Card[] {

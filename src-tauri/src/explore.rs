@@ -119,6 +119,25 @@ pub async fn timeline(
     .await
 }
 
+/// Files changed per day over the last `days` days (local calendar days).
+#[tauri::command]
+pub async fn activity_days(
+    app: tauri::AppHandle,
+    days: u32,
+    shelf_id: Option<i64>,
+) -> Result<Vec<mnemoteca_core::DayBucket>, String> {
+    let days = days.clamp(1, 366) as i64;
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+        - days * 86_400;
+    blocking(app, move |state| {
+        state.library.read().days(since, shelf_id).map_err(err)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn month_cards(
     app: tauri::AppHandle,

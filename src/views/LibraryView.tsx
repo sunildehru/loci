@@ -1,10 +1,9 @@
 import { MotionConfig, motion } from "framer-motion";
 import "../styles/room.css";
 import "../styles/front-page.css";
-import { Bookcase, Composition, Frontispiece, YearInPages } from "../components/FrontPage";
+import { Bookcase, Composition, Overview, Plate, YearInPages } from "../components/FrontPage";
 import { OnThisDay } from "../components/OnThisDay";
 import { BRAND, GREETING } from "../brand";
-import { CountUp } from "../components/Bits";
 import { EmptyState } from "../components/Feedback";
 import { Icon } from "../components/Icons";
 import { KindIcon } from "../components/KindIcon";
@@ -39,6 +38,7 @@ export function LibraryView({
   onAddShelf,
   onClearShelf,
   onFilter,
+  onGo,
 }: {
   state: LibraryState | null;
   loading: boolean;
@@ -50,6 +50,8 @@ export function LibraryView({
   onIndexShelf: (id: number) => void;
   onClearShelf: () => void;
   onFilter: (id: number) => void;
+  /** Go to another view, from the overview's modules. */
+  onGo?: (view: "settings" | "timeline") => void;
 }) {
   const now = new Date();
   const shelf = state?.shelves.find((s) => s.id === activeShelf) ?? null;
@@ -100,6 +102,8 @@ export function LibraryView({
           </div>
         </div>
 
+        <div className="masthead-body">
+          <div className="masthead-words">
         <motion.h1
           className="masthead-title"
           initial={{ opacity: 0, y: 10 }}
@@ -139,6 +143,10 @@ export function LibraryView({
           )}
         </motion.p>
 
+          </div>
+          {!shelf && (stats?.cards ?? 0) > 0 && <Plate />}
+        </div>
+
         <motion.div
           className="masthead-rule"
           initial={{ scaleX: 0 }}
@@ -161,15 +169,7 @@ export function LibraryView({
       </header>
 
       {!shelf && stats && stats.cards > 0 && (
-        <Frontispiece
-          ledger={[
-            { label: t("lib.ledger.files"), value: <CountUp value={stats.cards} /> },
-            { label: t("lib.ledger.passages"), value: <CountUp value={stats.chunks} /> },
-            { label: t("lib.ledger.visual"), value: <CountUp value={stats.visual} /> },
-            { label: t("lib.ledger.disk"), value: bytes(stats.bytes) },
-            { label: t("front.indexed"), value: latest },
-          ]}
-        />
+        <Overview stats={stats} shelfCount={state?.shelves.length ?? 0} latest={latest} onGo={v => onGo?.(v)} />
       )}
 
       {loading ? (

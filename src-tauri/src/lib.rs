@@ -835,6 +835,7 @@ pub fn run() {
             explore::related,
             explore::duplicates,
             explore::timeline,
+            explore::activity_days,
             explore::month_cards,
             explore::places,
             explore::on_this_day,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { composition, lastTwelveMonths, spinesFor } from "./dashboard";
+import { composition, lastSevenDays, lastTwelveMonths, nextStep, spinesFor } from "./dashboard";
+import type { ModelStatus } from "./types";
 
 describe("front page figures", () => {
   it("lays out the last twelve months, oldest first, filling gaps", () => {
@@ -31,5 +32,20 @@ describe("front page figures", () => {
     expect(c.map(x => x.kind)).toEqual(["doc", "image", "pdf"]);
     expect(c[0].share).toBeCloseTo(8 / 18);
     expect(composition({})).toEqual([]);
+  });
+  it("lays out the last seven local days, oldest first", () => {
+    const week = lastSevenDays([{ day: "2026-12-07", cards: 3 }, { day: "2026-12-05", cards: 1 }], new Date(2026, 11, 7, 20));
+    expect(week.map(d => d.day)).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"]);
+    expect(week.map(d => d.cards)).toEqual([0, 0, 0, 0, 1, 0, 3]);
+  });
+  it("offers one next step, only when there is work for it", () => {
+    const base = { text: true, visual: true, embedded_images: 4, text_vectors: 27, chunks: 27 } as unknown as ModelStatus;
+    expect(nextStep(null, 7)).toBeNull();
+    expect(nextStep(base, 7)).toEqual({ kind: "embed-photos", n: 3 });
+    expect(nextStep({ ...base, embedded_images: 7, text_vectors: 20 }, 7)).toEqual({ kind: "embed-passages", n: 7 });
+    expect(nextStep({ ...base, embedded_images: 7, text: false }, 7)).toEqual({ kind: "get-meaning" });
+    expect(nextStep({ ...base, embedded_images: 7 }, 7)).toBeNull();
+    // No visual model: unembedded photos are not offered as work.
+    expect(nextStep({ ...base, visual: false }, 7)).toBeNull();
   });
 });

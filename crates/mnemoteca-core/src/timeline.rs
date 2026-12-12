@@ -14,6 +14,15 @@ pub struct MonthBucket {
     pub photos: i64,
 }
 
+/// Files changed on one local calendar day.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct DayBucket {
+    /// "2026-12-07", in the computer's local time.
+    pub day: String,
+    pub cards: i64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Place {
@@ -43,6 +52,25 @@ impl Store {
                 month: r.get(0)?,
                 cards: r.get(1)?,
                 photos: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Files changed per local calendar day since `since` (Unix seconds),
+    /// newest first. Days with no changes are left out. This is the
+    /// library's recent rhythm, so it counts by modification time, not by
+    /// when a photograph was taken.
+    pub fn days(&self, since: i64, shelf_id: Option<i64>) -> Result<Vec<DayBucket>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT strftime('%Y-%m-%d', modified, 'unixepoch', 'localtime') AS d, COUNT(*)
+             FROM cards WHERE modified >= ?1 AND (?2 IS NULL OR shelf_id = ?2)
+             GROUP BY d ORDER BY d DESC",
+        )?;
+        let rows = stmt.query_map(params![since, shelf_id], |r| {
+            Ok(DayBucket {
+                day: r.get(0)?,
+                cards: r.get(1)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -196,5 +224,33 @@ mod tests {
             .map(|c| c.id)
             .collect();
         assert_eq!(ids, [last_year, older]);
+    }
+
+    #[test]
+    fn days_count_recent_changes_per_day() {
+        let s = Store::in_memory().unwrap();
+        s.add_shelf("T", &crate::test_root()).unwrap();
+        // Noon UTC keeps each file on the same calendar day in any time zone.
+        let noon = |day: i64| 1_796_558_400 + day * 86_400; // 2026-12-06 12:00 UTC
+        for (i, day) in [0i64, 0, 0, -2, -9].into_iter().enumerate() {
+            s.put_card(
+                1,
+                &format!("/f{i}.md"),
+                "f",
+                "md",
+                "doc",
+                "{}",
+                1,
+                noon(day),
+                "b",
+                &["b".into()],
+            )
+            .unwrap();
+        }
+        let days = s.days(noon(-7) - 43_200, None).unwrap();
+        let counts: Vec<i64> = days.iter().map(|d| d.cards).collect();
+        assert_eq!(counts, vec![3, 1], "{days:?}");
+        assert!(days[0].day > days[1].day);
+        assert!(s.days(noon(-7), Some(99)).unwrap().is_empty());
     }
 }

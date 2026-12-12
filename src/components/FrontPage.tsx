@@ -1,43 +1,178 @@
 // The Library's front page: a frontispiece and ledger, the bookcase, the
 // year in pages and what the library holds. See docs/DESIGN.md.
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import plate from "../assets/plates/marot-library.jpg";
 import { clothFor } from "../lib/binding";
-import { timeline } from "../lib/bridge";
-import { composition, lastTwelveMonths, spinesFor } from "../lib/dashboard";
+import { activityDays, modelStatus, timeline } from "../lib/bridge";
+import { composition, lastSevenDays, lastTwelveMonths, nextStep, spinesFor, type NextStep } from "../lib/dashboard";
+import { bytes } from "../lib/format";
+import type { DayBucket } from "../lib/generated/DayBucket";
+import { CountUp } from "./Bits";
+import { Icon } from "./Icons";
 import { locale, t, tn } from "../lib/i18n";
 import type { MonthBucket } from "../lib/generated/MonthBucket";
-import { KIND_LABEL, type Kind, type Shelf } from "../lib/types";
+import { KIND_LABEL, type Kind, type ModelStatus, type Shelf, type Stats } from "../lib/types";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 /** The engraved plate, printed in the theme's ink, with its caption. */
-export function Frontispiece({ ledger }: { ledger: { label: string; value: ReactNode }[] }) {
+export function Plate() {
   return (
-    <section className="front-top">
-      <figure className="plate">
-        <motion.div
-          className="plate-ink"
-          style={{ "--plate": `url(${plate})` } as CSSProperties}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-          role="img"
-          aria-label={t("front.plateAlt")}
-        />
-        <figcaption>{t("front.plateCaption")}</figcaption>
-      </figure>
-      <dl className="front-ledger" aria-label={t("front.ledger")}>
-        <p className="eyebrow">{t("front.ledger")}</p>
-        {ledger.map((row, i) => (
-          <motion.div key={row.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.06 }}>
-            <dt>{row.label}</dt>
-            <dd>{row.value}</dd>
+    <figure className="plate">
+      <motion.div
+        className="plate-ink"
+        style={{ "--plate": `url(${plate})` } as CSSProperties}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+        role="img"
+        aria-label={t("front.plateAlt")}
+      />
+      <figcaption>{t("front.plateCaption")}</figcaption>
+    </figure>
+  );
+}
+
+type Go = (view: "settings" | "timeline") => void;
+
+function ModuleHead({ title, hint, onOpen, openLabel }: { title: string; hint: string; onOpen: () => void; openLabel: string }) {
+  return (
+    <header className="module-head">
+      <h3>{title}</h3>
+      <span className="module-hint" title={hint} aria-label={hint}><Icon name="info" size={13} /></span>
+      <button className="icon-btn module-open" onClick={onOpen} aria-label={openLabel} title={openLabel}>
+        <Icon name="chevron-right" size={15} />
+      </button>
+    </header>
+  );
+}
+
+/** The last seven days: one column a day, its dot grown by the files changed that day. */
+function WeekModule({ shelfId, onGo, onCount }: { shelfId: number | null; onGo: Go; onCount: (n: number) => void }) {
+  const [buckets, setBuckets] = useState<DayBucket[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    activityDays(7, shelfId).then(b => { if (live) setBuckets(b); }).catch(() => { if (live) setBuckets([]); });
+    return () => { live = false; };
+  }, [shelfId]);
+  const week = lastSevenDays(buckets ?? [], new Date());
+  const total = week.reduce((n, d) => n + d.cards, 0);
+  const max = Math.max(1, ...week.map(d => d.cards));
+  const busiest = week.reduce((a, b) => (b.cards > a.cards ? b : a), week[0]);
+  useEffect(() => { if (buckets) onCount(total); }, [buckets, total, onCount]);
+  const weekday = (d: Date, style: "narrow" | "long") => d.toLocaleDateString(locale(), { weekday: style });
+  return (
+    <section className="module">
+      <ModuleHead title={t("front.week")} hint={t("front.weekHint")} onOpen={() => onGo("timeline")} openLabel={t("front.openTimeline")} />
+      <div className="week-figure">
+        <strong>{buckets === null ? "…" : total.toLocaleString(locale())}</strong>
+        <span>
+          <b>{t("front.weekFiles")}</b>
+          {total > 0 && busiest.cards > 0 ? t("front.busiest", { day: weekday(busiest.date, "long") }) : t("front.quiet")}
+        </span>
+      </div>
+      <ol className="week-days">
+        {week.map((d, i) => {
+          const size = d.cards ? 10 + Math.round(Math.sqrt(d.cards / max) * 16) : 8;
+          return (
+            <li key={d.day} className={i === 6 ? "today" : ""} title={`${d.date.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" })}: ${tn("count.files", d.cards)}`}>
+              <span className="week-dot-box">
+                <motion.span className={`week-dot${d.cards ? " on" : ""}`} initial={{ scale: 0 }} animate={{ scale: 1 }}
+                  transition={{ delay: 0.15 + i * 0.05, type: "spring", stiffness: 320, damping: 20 }} style={{ width: size, height: size }} />
+              </span>
+              <span className="week-letter">{weekday(d.date, "narrow")}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** How the library can be searched: words always, meaning and look when their models are in. */
+function FindableModule({ status, images, onGo }: { status: ModelStatus | null; images: number; onGo: Go }) {
+  const rows = status
+    ? [
+        { label: t("front.byWords"), done: status.chunks, of: status.chunks, off: false },
+        { label: t("front.byMeaning"), done: status.text_vectors, of: status.chunks, off: !status.text },
+        { label: t("front.byLook"), done: status.embedded_images, of: images, off: !status.visual },
+      ]
+    : [];
+  return (
+    <section className="module">
+      <ModuleHead title={t("front.findable")} hint={t("front.findableHint")} onOpen={() => onGo("settings")} openLabel={t("front.openRecognition")} />
+      <ul className="findable">
+        {rows.map((r, i) => {
+          const pct = r.off || !r.of ? 0 : Math.round((Math.min(r.done, r.of) / r.of) * 100);
+          return (
+            <li key={r.label} className={r.off ? "off" : ""}>
+              <span className="findable-label">{r.label}</span>
+              <span className="findable-meter">
+                <motion.span initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ delay: 0.2 + i * 0.08, duration: 0.7, ease: [0.22, 1, 0.36, 1] }} />
+              </span>
+              <span className="findable-value mono">{r.off ? t("front.notInstalled") : `${pct}%`}</span>
+            </li>
+          );
+        })}
+        {!status && <li className="findable-wait">…</li>}
+      </ul>
+    </section>
+  );
+}
+
+/** One work item worth doing now, when there is one. */
+function NextStepBanner({ step, onGo }: { step: NextStep; onGo: Go }) {
+  if (!step) return null;
+  const title = step.kind === "embed-photos" ? t("next.photos", { n: step.n })
+    : step.kind === "embed-passages" ? t("next.passages", { n: step.n.toLocaleString(locale()) })
+    : t("next.meaning");
+  const body = step.kind === "embed-photos" ? t("next.photosBody") : step.kind === "embed-passages" ? t("next.passagesBody") : t("next.meaningBody");
+  return (
+    <motion.aside className="next-step" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
+      <div>
+        <p className="next-title">{title}</p>
+        <p className="next-body">{body}</p>
+      </div>
+      <button className="btn primary" onClick={() => onGo("settings")}>{t("next.open")} <Icon name="arrow-right" size={14} /></button>
+    </motion.aside>
+  );
+}
+
+/**
+ * The front page's overview: the week and how findable the library is, its
+ * figures with a line each, and the one next step if there is one.
+ */
+export function Overview({ stats, shelfCount, latest, onGo }: { stats: Stats; shelfCount: number; latest: string; onGo: Go }) {
+  const [status, setStatus] = useState<ModelStatus | null>(null);
+  const [week, setWeek] = useState<number | null>(null);
+  useEffect(() => { modelStatus().then(setStatus).catch(() => {}); }, [stats.cards, stats.chunks]);
+  const images = stats.by_kind.image ?? 0;
+  const top = composition(stats.by_kind).slice(0, 3)
+    .map(p => `${p.files.toLocaleString(locale())} ${(KIND_LABEL[p.kind as Kind] ?? p.kind).toLocaleLowerCase(locale())}`).join(" · ");
+  const figures = [
+    { label: t("lib.ledger.files"), value: <CountUp value={stats.cards} />, note: top },
+    { label: t("lib.ledger.passages"), value: <CountUp value={stats.chunks} />, note: t("front.perFile", { n: stats.cards ? (stats.chunks / stats.cards).toFixed(1) : "0" }) },
+    { label: t("lib.ledger.disk"), value: bytes(stats.bytes), note: t(shelfCount === 1 ? "front.acrossOne" : "front.acrossMany", { n: shelfCount }) },
+    { label: t("front.indexed"), value: latest, note: week === null ? "…" : t("front.weekNote", { n: week }) },
+  ];
+  return (
+    <>
+      <div className="modules">
+        <WeekModule shelfId={null} onGo={onGo} onCount={setWeek} />
+        <FindableModule status={status} images={images} onGo={onGo} />
+      </div>
+      <dl className="figures">
+        {figures.map((f, i) => (
+          <motion.div key={f.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.05 }}>
+            <dt>{f.label}</dt>
+            <dd>{f.value}</dd>
+            <dd className="figure-note">{f.note}</dd>
           </motion.div>
         ))}
       </dl>
-    </section>
+      <NextStepBanner step={nextStep(status, images)} onGo={onGo} />
+    </>
   );
 }
 

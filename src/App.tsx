@@ -224,6 +224,7 @@ export default function App() {
                     onIndexShelf={indexing.start}
                     onClearShelf={() => setShelfFilter(null)}
                     onFilter={setShelfFilter}
+                    onGo={go}
                   />
                 )}
                 {view === "search" && (

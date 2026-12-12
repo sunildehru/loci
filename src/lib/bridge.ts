@@ -339,6 +339,7 @@ import type { DuplicateGroup } from "./generated/DuplicateGroup";
 import type { MonthBucket } from "./generated/MonthBucket";
 import type { Place } from "./generated/Place";
 import { t } from "./i18n";
+import type { DayBucket } from "./generated/DayBucket";
 
 export async function ask(question: string, shelfId: number | null = null): Promise<Answer> {
   if (!isDesktop) { await new Promise(r => setTimeout(r, 350)); return mock.ask(question); }
@@ -358,6 +359,12 @@ export async function duplicates(shelfId: number | null = null): Promise<Duplica
 export async function timeline(shelfId: number | null = null): Promise<MonthBucket[]> {
   if (!isDesktop) return mock.timeline(shelfId);
   return invoke<MonthBucket[]>("timeline", { shelfId });
+}
+
+/** Files changed per local day over the last `days` days, newest first. */
+export async function activityDays(days = 7, shelfId: number | null = null): Promise<DayBucket[]> {
+  if (!isDesktop) return mock.activityDays(days, shelfId);
+  return invoke<DayBucket[]>("activity_days", { days, shelfId });
 }
 
 export async function monthCards(month: string, shelfId: number | null = null): Promise<LibraryState["recent"]> {
