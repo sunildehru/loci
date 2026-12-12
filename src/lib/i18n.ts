@@ -765,6 +765,8 @@ const en = {
   "appear.day": "Day",
   "appear.night": "Night",
   "about.title": "About",
+  "badge.tidy": "{n} sets of copies to review",
+  "badge.collections": "{n} collections",
 } as const;
 
 export type MessageKey = keyof typeof en;

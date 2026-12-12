@@ -761,4 +761,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "appear.day": "Día",
   "appear.night": "Noche",
   "about.title": "Acerca de",
+  "badge.tidy": "{n} grupos de copias por revisar",
+  "badge.collections": "{n} colecciones",
 };

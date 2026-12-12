@@ -434,3 +434,15 @@
   color: #d8b47c;
   --logo-gilt: #f6e2b8;
 }
+
+/* A count beside a destination, set like a page number. */
+.nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--bronze-soft);
+  color: var(--bronze-deep);
+  font: 500 11px/16px var(--font-mono);
+  text-align: center;
+}

@@ -7,7 +7,7 @@ import { ShelfDialog } from "./components/ShelfDialog";
 import { Sidebar, type View } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { Welcome, WELCOMED_KEY } from "./components/Welcome";
-import { forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile, setTrayLabels } from "./lib/bridge";
+import { collections as listCollections, duplicates, forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile, setTrayLabels } from "./lib/bridge";
 import { basename } from "./lib/format";
 import { turnDirection, viewVariants } from "./lib/motion";
 import { decodeSaved, searchKey, toggleSaved, SAVED_KEY, type SavedSearch } from "./lib/savedSearch";
@@ -121,6 +121,21 @@ export default function App() {
     if (!seen) setWelcome(true);
   }, [state]);
 
+  // Counts beside Tidy and Collections: sets of copies to review, collections kept.
+  // Read a moment after the library settles, so they never hold up the first paint.
+  const [badges, setBadges] = useState<Partial<Record<View, number>>>({});
+  const libraryCards = state?.stats.cards ?? 0;
+  useEffect(() => {
+    if (!libraryCards) { setBadges({}); return; }
+    let live = true;
+    const timer = window.setTimeout(() => {
+      Promise.all([duplicates(null).catch(() => []), listCollections().catch(() => [])]).then(([groups, cols]) => {
+        if (live) setBadges({ tidy: groups.length, collections: cols.length });
+      });
+    }, 1200);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [libraryCards, view]);
+
   // The OS-wide shortcut brings the window forward with the palette open.
   useEffect(() => onQuickSearch(() => setPaletteOpen(true)), []);
   // A watched shelf refreshed in the background: show the new state.
@@ -199,6 +214,7 @@ export default function App() {
             onView={go}
             onShelf={id => { setShelfFilter(id); go("library"); }}
             onAddShelf={() => setDialogOpen(true)}
+            badges={badges}
           />
 
           <main id="main" tabIndex={-1} className={`main ${openCard ? "has-inspector" : ""}`} aria-label={crumbFor(view)}>

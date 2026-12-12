@@ -33,7 +33,10 @@ export function Sidebar({
   onView,
   onShelf,
   onAddShelf,
+  badges,
 }: {
+  /** Small counts beside a destination: copy sets in Tidy, collections. */
+  badges?: Partial<Record<View, number>>;
   view: View;
   shelves: Shelf[];
   stats: Stats | null;
@@ -85,9 +88,11 @@ export function Sidebar({
               )}
               <Icon name={item.icon} size={17} />
               <span className="nav-label">{t(`nav.${item.id}`)}</span>
-              {item.hint && (hover === item.id || active) && (
+              {item.hint && (hover === item.id || active) ? (
                 <span className="nav-hint">{item.hint}</span>
-              )}
+              ) : (badges?.[item.id] ?? 0) > 0 ? (
+                <span className="nav-badge" aria-label={t(`badge.${item.id === "tidy" ? "tidy" : "collections"}`, { n: badges?.[item.id] ?? 0 })}>{badges?.[item.id]}</span>
+              ) : null}
             </button>
             </Fragment>
           );
