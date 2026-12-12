@@ -478,3 +478,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* At night the plate is printed in lamplit gold, held back so it does not glare. */
+:root[data-theme="night"] .plate-ink {
+  background: #cfb284;
+  opacity: 0.55;
+}
