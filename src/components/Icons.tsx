@@ -68,10 +68,14 @@ const paths: Record<IconName, JSX.Element> = {
       <path d="m16 16 4 4" />
     </>
   ),
+  // Three adjustment sliders at different settings. (The old gear was a circle
+  // with rays and read as the theme's sun beside it.)
   settings: (
     <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v2.2M12 18.8V21M4.2 7.5l1.9 1.1M17.9 15.4l1.9 1.1M4.2 16.5l1.9-1.1M17.9 8.6l1.9-1.1" />
+      <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="17" cy="17" r="2" />
     </>
   ),
   folder: <path d="M3.5 7.2a2 2 0 0 1 2-2h3.4l2 2.2h7.6a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
