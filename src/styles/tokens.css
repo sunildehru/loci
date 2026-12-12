@@ -36,27 +36,28 @@
   --card-rgb: 255, 253, 248;
   --canvas-rgb: 244, 241, 233;
 
-  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   --shadow-xs: 0 1px 2px rgba(21, 24, 29, 0.05);
   --shadow-sm: 0 2px 6px -2px rgba(21, 24, 29, 0.08), 0 1px 2px rgba(21, 24, 29, 0.04);
   --shadow-md: 0 14px 34px -18px rgba(21, 24, 29, 0.28), 0 2px 8px -2px rgba(21, 24, 29, 0.08);
   --shadow-lg: 0 40px 90px -30px rgba(21, 24, 29, 0.42), 0 12px 30px -12px rgba(21, 24, 29, 0.16);
 
-  --r-xs: 5px;
-  --r-sm: 7px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --r-xs: 3px;
+  --r-sm: 5px;
+  --r-md: 7px;
+  --r-lg: 10px;
 
   /* Light glass: translucent parchment with a lit top edge. */
-  --glass: linear-gradient(180deg, rgba(var(--hi), 0.62), rgba(var(--hi), 0.46));
-  --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.78), rgba(var(--hi), 0.62));
-  --glass-line: rgba(var(--hi), 0.72);
-  --glass-edge: rgba(122, 103, 70, 0.16);
-  --glass-shadow: 0 24px 60px -38px rgba(58, 44, 22, 0.5), 0 2px 8px -4px rgba(58, 44, 22, 0.12);
-  --glass-blur: blur(20px) saturate(1.35);
+  /* Formerly frosted glass; now paper. Kept as tokens so every surface follows. */
+  --glass: var(--card);
+  --glass-strong: var(--card);
+  --glass-line: var(--line);
+  --glass-edge: var(--line);
+  --glass-shadow: 0 1px 0 rgba(40, 30, 14, 0.04), 0 12px 28px -24px rgba(40, 30, 14, 0.45);
+  --glass-blur: none;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --titlebar: 44px;
@@ -97,11 +98,11 @@
   --paper-rgb: 27, 24, 19;
   --card-rgb: 33, 29, 23;
   --canvas-rgb: 19, 17, 13;
-  --glass: linear-gradient(180deg, rgba(var(--hi), 0.72), rgba(28, 24, 19, 0.62));
-  --glass-strong: linear-gradient(180deg, rgba(var(--hi), 0.86), rgba(28, 24, 19, 0.78));
-  --glass-line: rgba(255, 236, 200, 0.07);
-  --glass-edge: rgba(255, 220, 160, 0.1);
-  --glass-shadow: 0 30px 70px -40px rgba(0, 0, 0, 0.9), 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+  --glass: var(--card);
+  --glass-strong: var(--card);
+  --glass-line: var(--line);
+  --glass-edge: var(--line);
+  --glass-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 16px 36px -26px rgba(0, 0, 0, 0.85);
   --shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 16px 40px -18px rgba(0, 0, 0, 0.8), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 40px 100px -30px rgba(0, 0, 0, 0.9), 0 12px 30px -12px rgba(0, 0, 0, 0.6);
