@@ -386,7 +386,7 @@
   bottom: calc(100% + 10px);
   width: 300px;
   padding: 16px 16px 14px;
-  border-radius: 14px;
+  border-radius: 8px;
   z-index: 40;
   outline: none;
   /* Opaque paper: a note you read, not glass the sidebar shows through. */

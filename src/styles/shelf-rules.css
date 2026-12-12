@@ -3,7 +3,7 @@
   overflow: hidden;
   margin: 2px 0 14px 46px;
   padding: 16px 18px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: rgba(var(--card-rgb), 0.65);
 }

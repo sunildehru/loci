@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1px;
-  border-radius: 14px;
+  border-radius: 8px;
   overflow: hidden;
   background: rgba(122, 103, 70, 0.1);
   border: 1px solid var(--glass-line);

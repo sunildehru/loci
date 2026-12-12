@@ -42,7 +42,7 @@
 
 .river-wrap {
   padding: 22px 20px 12px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--glass);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-shadow);
@@ -291,7 +291,7 @@
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 20px;
+  border-radius: 8px;
   background:
     radial-gradient(120% 90% at 50% 40%, rgba(var(--hi), 0.75), transparent 70%),
     var(--parchment-1);
@@ -356,7 +356,7 @@
   justify-items: center;
   gap: 6px;
   padding: 60px 20px;
-  border-radius: 20px;
+  border-radius: 8px;
   text-align: center;
   color: var(--ink-3);
 }

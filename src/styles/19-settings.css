@@ -179,7 +179,7 @@
 .about-mark {
   width: 56px;
   height: 56px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: radial-gradient(120% 120% at 50% 0%, #2c251c, #15120e 70%);
   color: #d8b47c;
   --logo-gilt: #f6e2b8;

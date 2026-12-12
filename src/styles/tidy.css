@@ -6,7 +6,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   margin-bottom: 26px;
-  border-radius: 18px;
+  border-radius: 8px;
   border: 1px solid var(--glass-edge);
   background: var(--glass);
   box-shadow: var(--glass-shadow);
@@ -35,7 +35,7 @@
   justify-items: center;
   gap: 6px;
   padding: 60px 20px;
-  border-radius: 20px;
+  border-radius: 8px;
   text-align: center;
   color: var(--moss);
 }
@@ -55,7 +55,7 @@
 }
 .tidy-group {
   padding: 16px 18px 18px;
-  border-radius: 18px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: rgba(var(--card-rgb), 0.75);
 }

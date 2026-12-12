@@ -75,8 +75,8 @@ export function AppearancePanel({ pref, onChoose }: { pref: ThemePref; onChoose:
       <div className="panel-head"><h2>{t("appear.title")}</h2></div>
       <div className="appearance" role="radiogroup" aria-label={t("appear.title")}>
         {options.map(([value, key]) => (
-          <button key={value} role="radio" aria-checked={pref === value} className={`swatch-opt${pref === value ? " on" : ""}`} onClick={() => onChoose(value)}>
-            <span className={`swatch swatch-${value}`} aria-hidden="true">
+          <button key={value} role="radio" aria-checked={pref === value} className={`appear-opt${pref === value ? " on" : ""}`} onClick={() => onChoose(value)}>
+            <span className={`appear-swatch appear-${value}`} aria-hidden="true">
               <i /><i /><i />
             </span>
             <span>{t(key)}</span>

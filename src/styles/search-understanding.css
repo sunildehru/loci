@@ -21,7 +21,7 @@
 .syntax-card {
   overflow: hidden;
   margin-top: 10px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: rgba(var(--card-rgb), 0.75);
 }

@@ -135,7 +135,7 @@
   flex-wrap: wrap;
   gap: 14px;
 }
-.swatch-opt {
+.appear-opt {
   display: grid;
   gap: 8px;
   justify-items: start;
@@ -143,7 +143,7 @@
   font-size: 13px;
   color: var(--ink-2);
 }
-.swatch {
+.appear-swatch {
   position: relative;
   display: block;
   width: 128px;
@@ -153,27 +153,27 @@
   overflow: hidden;
   transition: box-shadow 0.15s ease;
 }
-.swatch i {
+.appear-swatch i {
   position: absolute;
   left: 14px;
   height: 4px;
   border-radius: 2px;
 }
-.swatch i:nth-child(1) { top: 18px; width: 58px; height: 8px; }
-.swatch i:nth-child(2) { top: 36px; width: 86px; }
-.swatch i:nth-child(3) { top: 46px; width: 70px; }
-.swatch-light { background: #f6f1e7; }
-.swatch-light i { background: #3d3830; }
-.swatch-light i:nth-child(1) { background: #1c1a17; }
-.swatch-night { background: radial-gradient(90px 60px at 60% 0%, #3a2f22, #15120e); }
-.swatch-night i { background: #cfc6b5; }
-.swatch-night i:nth-child(1) { background: #d2a96e; }
-.swatch-system { background: linear-gradient(90deg, #f6f1e7 50%, #1b1813 50%); }
-.swatch-system i { background: linear-gradient(90deg, #3d3830 calc(64px - 14px), #cfc6b5 calc(64px - 14px)); }
-.swatch-opt.on .swatch {
+.appear-swatch i:nth-child(1) { top: 18px; width: 58px; height: 8px; }
+.appear-swatch i:nth-child(2) { top: 36px; width: 86px; }
+.appear-swatch i:nth-child(3) { top: 46px; width: 70px; }
+.appear-light { background: #f6f1e7; }
+.appear-light i { background: #3d3830; }
+.appear-light i:nth-child(1) { background: #1c1a17; }
+.appear-night { background: radial-gradient(90px 60px at 60% 0%, #3a2f22, #15120e); }
+.appear-night i { background: #cfc6b5; }
+.appear-night i:nth-child(1) { background: #d2a96e; }
+.appear-system { background: linear-gradient(90deg, #f6f1e7 50%, #1b1813 50%); }
+.appear-system i { background: linear-gradient(90deg, #3d3830 calc(64px - 14px), #cfc6b5 calc(64px - 14px)); }
+.appear-opt.on .appear-swatch {
   box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--bronze);
 }
-.swatch-opt.on {
+.appear-opt.on {
   color: var(--ink);
   font-weight: 500;
 }
