@@ -755,4 +755,10 @@ export const es: Partial<Record<MessageKey, string>> = {
   "next.meaning": "La búsqueda por significado está desactivada",
   "next.meaningBody": "Un modelo de 34 MB, descargado una vez, encuentra pasajes que no comparten palabras con lo que escribes.",
   "next.open": "Abrir Reconocimiento",
+  "settings.contents": "Contenido",
+  "appear.title": "Apariencia",
+  "appear.system": "Igual que el sistema",
+  "appear.day": "Día",
+  "appear.night": "Noche",
+  "about.title": "Acerca de",
 };

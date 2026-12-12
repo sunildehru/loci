@@ -759,6 +759,12 @@ const en = {
   "next.meaning": "Search by meaning is off",
   "next.meaningBody": "A 34 MB model, downloaded once, finds passages that share no words with what you type.",
   "next.open": "Open Recognition",
+  "settings.contents": "Contents",
+  "appear.title": "Appearance",
+  "appear.system": "Same as the system",
+  "appear.day": "Day",
+  "appear.night": "Night",
+  "about.title": "About",
 } as const;
 
 export type MessageKey = keyof typeof en;

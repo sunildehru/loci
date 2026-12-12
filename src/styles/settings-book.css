@@ -1,0 +1,218 @@
+/* ============================================================
+   Settings as a book (docs/DESIGN.md): a contents column on the
+   left, numbered sections on rules on the right, no boxed panels.
+   ============================================================ */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+
+/* Contents: numbered entries, the section in view marked in the margin. */
+.settings-contents {
+  position: sticky;
+  top: 8px;
+  padding-top: 26px;
+}
+.settings-contents ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border-left: 1px solid var(--line);
+}
+.settings-contents a {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0 6px 14px;
+  font-size: 13px;
+  color: var(--ink-3);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.settings-contents a:hover {
+  color: var(--ink);
+}
+.settings-contents a.on {
+  color: var(--ink);
+  font-weight: 500;
+}
+.settings-contents a.on::before {
+  content: "";
+  position: absolute;
+  left: -1.5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--bronze);
+}
+.toc-n {
+  min-width: 14px;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  color: var(--bronze-deep);
+  font-variant-numeric: oldstyle-nums;
+}
+
+/* Sections: numbered, on a rule, flat. */
+.settings-pages {
+  counter-reset: section;
+  min-width: 0;
+}
+.set-section {
+  counter-increment: section;
+  scroll-margin-top: 12px;
+  padding: 26px 0 30px;
+  border-top: 1px solid var(--ink);
+}
+.set-section + .set-section {
+  border-top-color: var(--line);
+}
+.settings .set-section .panel {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.settings .set-section .panel + .panel {
+  margin-top: 28px;
+}
+.settings .set-section .panel-head {
+  margin-bottom: 14px;
+}
+.settings .set-section .panel-head h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 26px;
+  color: var(--ink);
+}
+/* The section number before the first title in each section. */
+.settings .set-section > .panel:first-child .panel-head h2::before {
+  content: "§ " counter(section) "  ";
+  white-space: pre;
+  font-size: 0.72em;
+  color: var(--bronze-deep);
+  font-variant-numeric: oldstyle-nums;
+}
+.settings .set-section .panel-copy {
+  max-width: 62ch;
+}
+/* Definition lists read as a two-column index. */
+.settings .set-section .kv {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 0;
+}
+.settings .set-section .kv dt,
+.settings .set-section .kv dd {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.settings .set-section .kv dt {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.settings .set-section .kv dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+/* The about section closes the book, centred, its colophon last. */
+.settings .set-section .about {
+  align-items: flex-start;
+  min-height: 0;
+}
+
+/* ---------- Appearance: three swatches ---------- */
+.appearance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.swatch-opt {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.swatch {
+  position: relative;
+  display: block;
+  width: 128px;
+  height: 80px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  transition: box-shadow 0.15s ease;
+}
+.swatch i {
+  position: absolute;
+  left: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+.swatch i:nth-child(1) { top: 18px; width: 58px; height: 8px; }
+.swatch i:nth-child(2) { top: 36px; width: 86px; }
+.swatch i:nth-child(3) { top: 46px; width: 70px; }
+.swatch-light { background: #f6f1e7; }
+.swatch-light i { background: #3d3830; }
+.swatch-light i:nth-child(1) { background: #1c1a17; }
+.swatch-night { background: radial-gradient(90px 60px at 60% 0%, #3a2f22, #15120e); }
+.swatch-night i { background: #cfc6b5; }
+.swatch-night i:nth-child(1) { background: #d2a96e; }
+.swatch-system { background: linear-gradient(90deg, #f6f1e7 50%, #1b1813 50%); }
+.swatch-system i { background: linear-gradient(90deg, #3d3830 calc(64px - 14px), #cfc6b5 calc(64px - 14px)); }
+.swatch-opt.on .swatch {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--bronze);
+}
+.swatch-opt.on {
+  color: var(--ink);
+  font-weight: 500;
+}
+.lang-field {
+  display: block;
+  max-width: 320px;
+}
+
+@media (max-width: 980px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+  .settings-contents {
+    display: none;
+  }
+}
+
+/* Recognition: three columns divided by rules, not three boxes. */
+.settings .set-section .recog-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  gap: 0;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+.settings .set-section .recog-item {
+  border: none;
+  border-left: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 18px 22px;
+}
+.settings .set-section .recog-item:first-child {
+  border-left: none;
+  padding-left: 0;
+}
+@media (max-width: 1100px) {
+  .settings .set-section .recog-grid { grid-template-columns: 1fr; }
+  .settings .set-section .recog-item { border-left: none; padding-left: 0; border-top: 1px solid var(--line-soft); }
+  .settings .set-section .recog-item:first-child { border-top: none; }
+}

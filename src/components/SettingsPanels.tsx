@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
+import type { ThemePref } from "../lib/theme";
 import { useEffect, useState } from "react";
+import type { MessageKey } from "../lib/i18n";
 import {
   diagnostics,
   exportLibrary,
@@ -16,7 +18,74 @@ import { rowIn } from "../lib/motion";
 import type { Notify } from "../state/useToasts";
 import { Icon } from "./Icons";
 import "../styles/settings-panels.css";
+import "../styles/settings-book.css";
 import { LANGUAGES, readLocalePref, resolveLocale, setLocalePref, t, type LocalePref } from "../lib/i18n";
+
+/** The page's contents, numbered like a book's; the section in view is marked. */
+const SECTIONS: [string, MessageKey][] = [
+  ["shelves", "shelves.title"],
+  ["recognition", "recog.title"],
+  ["appearance", "appear.title"],
+  ["ask", "llm.title"],
+  ["data", "data.title"],
+  ["privacy", "settings.privacy"],
+  ["reading", "reading.title"],
+  ["keys", "keys.title"],
+  ["about", "about.title"],
+];
+
+export function SettingsContents() {
+  const [current, setCurrent] = useState("shelves");
+  useEffect(() => {
+    const seen = new Map<string, boolean>();
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) seen.set(e.target.id.replace("set-", ""), e.isIntersecting);
+      const first = SECTIONS.find(([id]) => seen.get(id));
+      if (first) setCurrent(first[0]);
+    }, { rootMargin: "-10% 0px -60% 0px" });
+    for (const [id] of SECTIONS) {
+      const el = document.getElementById(`set-${id}`);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, []);
+  return (
+    <nav className="settings-contents" aria-label={t("settings.contents")}>
+      <p className="eyebrow">{t("settings.contents")}</p>
+      <ol>
+        {SECTIONS.map(([id, key], i) => (
+          <li key={id}>
+            <a href={`#set-${id}`} className={current === id ? "on" : ""} aria-current={current === id ? "location" : undefined}
+              onClick={e => { e.preventDefault(); setCurrent(id); document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+              <span className="toc-n">{i + 1}</span>
+              <span>{t(key)}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** Day, night or the system's choice, each shown as a small swatch of paper and ink. */
+export function AppearancePanel({ pref, onChoose }: { pref: ThemePref; onChoose: (p: ThemePref) => void }) {
+  const options: [ThemePref, MessageKey][] = [["system", "appear.system"], ["light", "appear.day"], ["night", "appear.night"]];
+  return (
+    <motion.section className="panel" variants={rowIn} initial="initial" animate="animate">
+      <div className="panel-head"><h2>{t("appear.title")}</h2></div>
+      <div className="appearance" role="radiogroup" aria-label={t("appear.title")}>
+        {options.map(([value, key]) => (
+          <button key={value} role="radio" aria-checked={pref === value} className={`swatch-opt${pref === value ? " on" : ""}`} onClick={() => onChoose(value)}>
+            <span className={`swatch swatch-${value}`} aria-hidden="true">
+              <i /><i /><i />
+            </span>
+            <span>{t(key)}</span>
+          </button>
+        ))}
+      </div>
+    </motion.section>
+  );
+}
 
 /** Interface language: follow the system, or pin one catalog. */
 export function LanguagePanel() {
