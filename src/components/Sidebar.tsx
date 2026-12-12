@@ -76,6 +76,7 @@ export function Sidebar({
               aria-current={active ? "page" : undefined}
               className={`nav-item ${active ? "active" : ""}`}
               onClick={() => onView(item.id)}
+              aria-description={(badges?.[item.id] ?? 0) > 0 ? t(`badge.${item.id === "tidy" ? "tidy" : "collections"}`, { n: badges?.[item.id] ?? 0 }) : undefined}
               onMouseEnter={() => setHover(item.id)}
               onMouseLeave={() => setHover(null)}
             >
@@ -91,7 +92,8 @@ export function Sidebar({
               {item.hint && (hover === item.id || active) ? (
                 <span className="nav-hint">{item.hint}</span>
               ) : (badges?.[item.id] ?? 0) > 0 ? (
-                <span className="nav-badge" aria-label={t(`badge.${item.id === "tidy" ? "tidy" : "collections"}`, { n: badges?.[item.id] ?? 0 })}>{badges?.[item.id]}</span>
+                // Not part of the name: "Collections" stays "Collections"; the count is its description.
+                <span className="nav-badge" aria-hidden="true">{badges?.[item.id]}</span>
               ) : null}
             </button>
             </Fragment>
