@@ -1,5 +1,7 @@
 import { MotionConfig, motion } from "framer-motion";
 import "../styles/room.css";
+import "../styles/front-page.css";
+import { Bookcase, Composition, Frontispiece, YearInPages } from "../components/FrontPage";
 import { OnThisDay } from "../components/OnThisDay";
 import { BRAND, GREETING } from "../brand";
 import { CountUp } from "../components/Bits";
@@ -8,21 +10,10 @@ import { Icon } from "../components/Icons";
 import { KindIcon } from "../components/KindIcon";
 import { imageSrc, isDesktop } from "../lib/bridge";
 import { bytes, homeShort, relative } from "../lib/format";
-import { cameraDate, dailyMemory, initials, modifiedNewest, shelfShare } from "../lib/story";
+import { cameraDate, dailyMemory, modifiedNewest } from "../lib/story";
 import { listStagger, rowIn } from "../lib/motion";
-import {
-  ENGINE_LABEL,
-  KIND_NAME,
-  parseMeta,
-  type Card,
-  type LibraryState,
-  type Shelf,
-} from "../lib/types";
-import { locale, t, tn } from "../lib/i18n";
-import { clothFor } from "../lib/binding";
-import type { CSSProperties } from "react";
-
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+import { KIND_NAME, parseMeta, type Card, type LibraryState } from "../lib/types";
+import { locale, t } from "../lib/i18n";
 
 const dayLabel = (ts: number): string => {
   const d = new Date(ts * 1000);
@@ -44,10 +35,8 @@ export function LibraryView({
   loading,
   activeShelf,
   shelfRecent,
-  indexingShelf,
   onOpenCard,
   onAddShelf,
-  onIndexShelf,
   onClearShelf,
   onFilter,
 }: {
@@ -70,7 +59,6 @@ export function LibraryView({
   const recent = modifiedNewest(source.filter((c) => activeShelf === null || c.shelf_id === activeShelf));
   const lead = dailyMemory(recent, now);
   const timeline = recent.filter((c) => c.id !== lead?.id).slice(0, 8);
-  const totalFiles = (state?.shelves ?? []).reduce((sum, s) => sum + s.cards, 0);
 
   const groups: { label: string; items: Card[] }[] = [];
   for (const c of timeline) {
@@ -158,7 +146,7 @@ export function LibraryView({
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           style={{ originX: 0 }}
         />
-        <motion.div
+        {shelf && <motion.div
           className="masthead-meta"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -169,8 +157,20 @@ export function LibraryView({
           <span>{t("lib.meta.disk", { size: bytes(stats?.bytes ?? 0) })}</span>
           <span className="rule-dot" />
           <span>{t("lib.meta.indexed", { when: latest })}</span>
-        </motion.div>
+        </motion.div>}
       </header>
+
+      {!shelf && stats && stats.cards > 0 && (
+        <Frontispiece
+          ledger={[
+            { label: t("lib.ledger.files"), value: <CountUp value={stats.cards} /> },
+            { label: t("lib.ledger.passages"), value: <CountUp value={stats.chunks} /> },
+            { label: t("lib.ledger.visual"), value: <CountUp value={stats.visual} /> },
+            { label: t("lib.ledger.disk"), value: bytes(stats.bytes) },
+            { label: t("front.indexed"), value: latest },
+          ]}
+        />
+      )}
 
       {loading ? (
         <LeadSkeleton />
@@ -192,32 +192,14 @@ export function LibraryView({
       {!shelf && <OnThisDay revision={state} onOpenCard={onOpenCard} />}
 
       {(state?.shelves.length ?? 0) > 0 && (
-        <section className="chapters-section">
-          <div className="story-label">
-            <span>{t("lib.chapters")}</span>
-            <span className="story-label-note">
-              {shelf ? t("lib.otherShelves") : t("lib.yourFolders")}
-            </span>
-            <button className="story-label-action" onClick={onAddShelf}>
-              <Icon name="plus" size={12} /> {t("lib.newChapter")}
-            </button>
-          </div>
-          <div className="chapters">
-            {(state?.shelves ?? []).map((s, i) => (
-              <ChapterCard
-                key={s.id}
-                shelf={s}
-                index={i}
-                totalFiles={totalFiles}
-                active={s.id === activeShelf}
-                indexing={s.id === indexingShelf}
-                thumbs={allRecent.filter((c) => c.shelf_id === s.id).slice(0, 3)}
-                onFilter={() => onFilter(s.id)}
-                onIndex={() => onIndexShelf(s.id)}
-              />
-            ))}
-          </div>
-        </section>
+        <Bookcase shelves={state?.shelves ?? []} active={activeShelf} onShelf={onFilter} />
+      )}
+
+      {stats && stats.cards > 0 && (
+        <div className="front-pair">
+          <YearInPages shelfId={activeShelf} />
+          {!shelf && <Composition byKind={stats.by_kind} />}
+        </div>
       )}
 
       {timeline.length > 0 && (
@@ -269,31 +251,6 @@ export function LibraryView({
         </section>
       )}
 
-      {stats && (
-        <footer className="ledger">
-          {[
-            { label: t("lib.ledger.files"), value: <CountUp value={stats.cards} /> },
-            { label: t("lib.ledger.passages"), value: <CountUp value={stats.chunks} /> },
-            { label: t("lib.ledger.disk"), value: bytes(stats.bytes) },
-            {
-              label: t("lib.ledger.ocr"),
-              value: stats.ocr_engine ? ENGINE_LABEL[stats.ocr_engine] ?? stats.ocr_engine : t("lib.ledger.notInstalled"),
-            },
-            { label: t("lib.ledger.visual"), value: <CountUp value={stats.visual} /> },
-          ].map((item, i) => (
-            <motion.div
-              className="ledger-item"
-              key={item.label}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 + i * 0.05 }}
-            >
-              <span className={`ledger-value ${i === 3 ? "ledger-text" : ""}`}>{item.value}</span>
-              <span className="ledger-label">{item.label}</span>
-            </motion.div>
-          ))}
-        </footer>
-      )}
     </div>
     </MotionConfig>
   );
@@ -367,87 +324,6 @@ function LeadStory({ card, onOpen }: { card: Card; onOpen: () => void }) {
         </div>
       </div>
     </motion.section>
-  );
-}
-
-function ChapterCard({
-  shelf,
-  index,
-  totalFiles,
-  active,
-  indexing,
-  thumbs,
-  onFilter,
-  onIndex,
-}: {
-  shelf: Shelf;
-  index: number;
-  totalFiles: number;
-  active: boolean;
-  indexing: boolean;
-  thumbs: Card[];
-  onFilter: () => void;
-  onIndex: () => void;
-}) {
-  const main = thumbs[0] ?? null;
-  return (
-    <motion.div
-      className={`chapter ${active ? "active" : ""}`}
-      style={{ "--cloth": clothFor(shelf.id) } as CSSProperties}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.08 + index * 0.05, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -3 }}
-    >
-      <button className="chapter-open" onClick={onFilter} aria-pressed={active} aria-label={t("lib.openNamed", { name: shelf.name })} />
-      <div className="chapter-mosaic" aria-hidden="true">
-        <span className="mosaic-back b1" />
-        <span className="mosaic-back b2" />
-        {main ? (
-          main.kind === "image" ? (
-            <img className="mosaic-main" src={imageSrc(main.path)} alt="" draggable={false} />
-          ) : (
-            <span className="mosaic-main mosaic-paper">
-              <KindIcon kind={main.kind} path={main.path} size={20} />
-              <em>{initials(main.title)}</em>
-            </span>
-          )
-        ) : (
-          <span className="mosaic-main mosaic-paper">
-            <Icon name="folder" size={20} />
-          </span>
-        )}
-      </div>
-      <div className="chapter-top">
-        <span className="chapter-num">{ROMAN[index] ?? index + 1}</span>
-        {indexing ? <span className="dot pulse bronze" /> : null}
-        <button
-          className="chapter-index"
-          onClick={(e) => {
-            e.stopPropagation();
-            onIndex();
-          }}
-          disabled={indexing}
-          title={indexing ? t("lib.readingShelf") : t("lib.indexShelf")}
-          aria-label={t("lib.indexNamed", { name: shelf.name })}
-        >
-          <Icon name="refresh" size={13} />
-        </button>
-      </div>
-      <span className="chapter-name">{shelf.name}</span>
-      <span className="chapter-path mono">{homeShort(shelf.path)}</span>
-      <span className="chapter-meter" role="meter" aria-label={t("lib.shareLabel", { name: shelf.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shelfShare(shelf.cards, totalFiles)} aria-valuetext={t("lib.shareValue", { n: shelf.cards, total: totalFiles })}>
-        <motion.span
-          initial={{ width: 0 }}
-          animate={{ width: `${shelfShare(shelf.cards, totalFiles)}%` }}
-          transition={{ duration: 0.8, delay: 0.2 + index * 0.05, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </span>
-      <span className="chapter-bottom">
-        <span>{tn("count.files", shelf.cards)}</span>
-        <span>{shelf.indexed_at ? relative(shelf.indexed_at) : t("lib.notIndexed")}</span>
-      </span>
-    </motion.div>
   );
 }
 

@@ -726,6 +726,15 @@ const en = {
   "about.colophon": "Set in EB Garamond and Inter. Kept on this computer, made to be kept.",
   "lib.pageNote": "A page from your library",
   "storage.noteOne": "{passages} passages · {shelves} shelf",
+  "front.plateAlt": "An engraved library interior: walls of books, busts and globes above the shelves, a reading desk with an open book.",
+  "front.plateCaption": "Daniel Marot, Interior of a Library, etching, 1703. The Metropolitan Museum of Art, public domain.",
+  "front.ledger": "The ledger",
+  "front.indexed": "Last read",
+  "front.bookcase": "The bookcase",
+  "front.bookcaseNote": "One volume for each file, up to {n} a shelf",
+  "front.year": "Your year in pages",
+  "front.yearNote": "{n} files made or changed in twelve months",
+  "front.holds": "What it holds",
 } as const;
 
 export type MessageKey = keyof typeof en;

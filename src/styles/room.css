@@ -34,7 +34,7 @@
 .story .chapter-name { overflow-wrap: anywhere; }
 .story .timeline-row { min-height: 62px; }
 .story .timeline-row:focus-visible { background: rgba(var(--hi), .7); }
-.story .timeline-row:focus-visible svg:last-child { opacity: 1; }
+.story .timeline-row:focus-visible > svg:last-child { opacity: 1; }
 .story .timeline-title { font-size: 18px; }
 .story .ledger-label { font-size: 10px; letter-spacing: .08em; }
 .inspector-body, .lead-excerpt { user-select: text; }

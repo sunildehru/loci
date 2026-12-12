@@ -722,4 +722,13 @@ export const es: Partial<Record<MessageKey, string>> = {
   "about.colophon": "Compuesto en EB Garamond e Inter. Guardado en este equipo, hecho para conservarse.",
   "lib.pageNote": "Una página de tu biblioteca",
   "storage.noteOne": "{passages} pasajes · {shelves} estante",
+  "front.plateAlt": "Grabado del interior de una biblioteca: paredes de libros, bustos y globos sobre los estantes, un atril con un libro abierto.",
+  "front.plateCaption": "Daniel Marot, Interior de una biblioteca, aguafuerte, 1703. The Metropolitan Museum of Art, dominio público.",
+  "front.ledger": "El registro",
+  "front.indexed": "Última lectura",
+  "front.bookcase": "La estantería",
+  "front.bookcaseNote": "Un volumen por archivo, hasta {n} por estante",
+  "front.year": "Tu año en páginas",
+  "front.yearNote": "{n} archivos creados o cambiados en doce meses",
+  "front.holds": "Lo que guarda",
 };

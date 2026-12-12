@@ -1,0 +1,298 @@
+/* ============================================================
+   The front page (docs/DESIGN.md): a frontispiece printed in the
+   theme's ink, a ruled ledger with leaders, the bookcase, the year
+   in pages and what the library holds.
+   ============================================================ */
+
+.front-top {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(240px, 4fr);
+  gap: 40px;
+  align-items: end;
+  margin: 8px 0 46px;
+}
+
+/* The plate: solid ink shown through the etching's lines. */
+.plate {
+  margin: 0;
+}
+.plate-ink {
+  aspect-ratio: 1400 / 931;
+  width: 100%;
+  background: var(--ink);
+  -webkit-mask: var(--plate) center / contain no-repeat;
+  mask: var(--plate) center / contain no-repeat;
+  mask-mode: luminance;
+  -webkit-mask-source-type: luminance;
+  opacity: 0.88;
+}
+:root[data-theme="night"] .plate-ink {
+  background: #d9bf93;
+  opacity: 0.6;
+}
+.plate figcaption {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* The ledger: label, dotted leader, figure. */
+.front-ledger {
+  margin: 0;
+  padding-bottom: 30px;
+}
+.front-ledger > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.front-ledger dt {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.front-ledger > div::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  border-bottom: 1.5px dotted var(--line-strong);
+  transform: translateY(-4px);
+}
+.front-ledger dd {
+  order: 2;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.front-ledger dd.text {
+  font-size: 18px;
+}
+
+/* Section heads: a serif title on a rule, a note at the right. */
+.front-section {
+  margin-bottom: 46px;
+}
+.front-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 10px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--ink);
+}
+.front-head h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+}
+.front-head span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ---------- The bookcase ---------- */
+.bookcase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 26px 34px;
+}
+.bay {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 120px;
+  padding: 0;
+}
+.bay-books {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 120px;
+  padding: 0 6px;
+}
+.book {
+  position: relative;
+  display: block;
+  border-radius: 1.5px 1.5px 0 0;
+  transform-origin: 50% 100%;
+  box-shadow: inset -1.5px 0 0 rgba(0, 0, 0, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+.book.banded {
+  background-image:
+    linear-gradient(180deg, transparent 12%, rgba(232, 202, 140, 0.85) 12%, rgba(232, 202, 140, 0.85) 15%, transparent 15%,
+      transparent 84%, rgba(232, 202, 140, 0.85) 84%, rgba(232, 202, 140, 0.85) 87%, transparent 87%) !important;
+  background-blend-mode: normal;
+}
+/* The last volume leans, as in the mark. */
+.book.leaning {
+  transform: rotate(9deg) translateX(3px);
+  transform-origin: 0% 100%;
+}
+.bay-board {
+  display: block;
+  height: 5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 78%, var(--bronze));
+  box-shadow: 0 3px 6px -3px rgba(0, 0, 0, 0.45);
+}
+.bay-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.bay-label em {
+  font-family: var(--font-serif);
+  font-style: normal;
+  font-size: 14px;
+  color: var(--bronze-deep);
+}
+.bay-label strong {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 17px;
+  color: var(--ink);
+}
+.bay:hover .bay-label strong,
+.bay.on .bay-label strong {
+  text-decoration: underline;
+  text-decoration-color: var(--bronze);
+  text-underline-offset: 4px;
+}
+.bay:hover .book:not(.leaning) {
+  transform: translateY(-2px);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Year in pages and what it holds ---------- */
+.front-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(220px, 4fr);
+  gap: 40px;
+}
+.year-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.year-base {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.year-bar {
+  fill: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+.year-bar.current {
+  fill: var(--bronze-deep);
+}
+.year-photos {
+  fill: var(--bronze);
+  opacity: 0.85;
+}
+.year-label {
+  font: 500 10.5px var(--font-sans);
+  fill: var(--ink-3);
+  text-anchor: middle;
+}
+.year-label.current {
+  fill: var(--bronze-deep);
+  font-weight: 600;
+}
+.year-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.year-legend .k {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-left: 8px;
+}
+.year-legend .k:first-child {
+  margin-left: 0;
+}
+.year-legend .k.files { background: color-mix(in srgb, var(--ink) 72%, transparent); }
+.year-legend .k.photos { background: var(--bronze); }
+
+.holds-bar {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+.holds-bar span {
+  flex: 0 1 0;
+  min-width: 2px;
+  border-radius: 1px;
+}
+.holds-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.holds-list li {
+  display: grid;
+  grid-template-columns: 10px 1fr auto 44px;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.holds-list i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.holds-list .share {
+  text-align: right;
+  color: var(--ink-3);
+}
+
+@media (max-width: 980px) {
+  .front-top,
+  .front-pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bay:hover .book { transform: none; }
+}
+
+/* The bookcase follows On this day, which brings no space of its own. */
+.bookcase-section {
+  margin-top: 44px;
+}
+
+/* Print corners on the remaining story surfaces (docs/DESIGN.md: panels at most 10 px). */
+.story .lead-frame {
+  border-radius: 8px;
+}
+.story .lead-caption {
+  border-radius: 5px;
+}

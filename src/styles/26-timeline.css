@@ -121,12 +121,12 @@
   color: var(--ink-4);
 }
 
-.timeline-row svg:last-child {
+.timeline-row > svg:last-child {
   color: var(--ink-4);
   opacity: 0;
   transition: opacity 0.2s;
 }
 
-.timeline-row:hover svg:last-child {
+.timeline-row:hover > svg:last-child {
   opacity: 1;
 }
