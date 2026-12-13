@@ -109,13 +109,15 @@ The current tokens live in `src/styles.css`; use them rather than historical pal
 | Oxblood | `#7A2E2E` | Errors and destructive actions |
 | Moss | `#5B7A5E` | Positive status |
 
-Check text and focus contrast directly on translucent glass surfaces. Bronze is primarily an accent; do not assume every tint is safe for
+Check text and focus contrast on the real surface. Bronze is primarily an accent; do not assume every tint is safe for
 small text. Color must not be the only indication of selection, recognition or errors.
 
 ## Typography and logo
 
-**EB Garamond** supplies headlines, featured titles and display numerals. **Inter Variable / Inter**
-handles body text, controls and metadata. Use system monospace for paths, code and times. Display
+**EB Garamond** supplies headlines, featured titles, quotations and display numerals. **IBM Plex
+Sans** handles body text, controls and metadata, and **IBM Plex Mono** call numbers, paths, codes
+and figures that line up. (Inter was retired in 0.4: as the default face of generated interfaces
+it made the app look like one.) Display
 serifs should feel editorial, not ornamental; long paths need truncation with a way to inspect or
 copy the original.
 
@@ -128,16 +130,13 @@ equal to one volume's width; the arch must stay legible at 16 px, where the band
 The mark is `src/components/Logo.tsx`; the 1024 px icon master is rendered from it, and
 `pnpm tauri icon` generates `src-tauri/icons/` and `public/favicon.png` from that master.
 
-## Light-glass surfaces
+## Paper and ink
 
-Light glass means **translucent parchment**, not a glossy dark dashboard. The shared tokens use
-white-to-warm-white gradients, a lit top edge, a quiet bronze-gray border, soft shadow and a
-`blur(20px) saturate(1.35)` backdrop. Strong surfaces use greater opacity for readable controls.
-Retain paper-like cards and hairlines; use glass to establish hierarchy around navigation, panels
-and overlays rather than burying every surface under blur.
-
-Radius tokens range from 5 to 14 px. Maintain whitespace, restrained depth and a stable reading
-surface behind animations. Check how glass degrades when backdrop filtering is unavailable.
+Surfaces are **flat paper**: hairline rules, a faint paper grain by day, one warm lamp at night, and
+no backdrop blur anywhere. Structure comes from rules, margins and type; a card is used only for
+something that is a card. Radius tokens run from 3 to 10 px. Pictures are real engravings from
+museum open-access collections, printed in the theme's ink. The full system, its ban list and the
+image credits are in [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Motion
 

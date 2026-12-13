@@ -46,6 +46,17 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - **Local logs** (seven days, never search text) and a redacted **diagnostics** report.
 - **Accessibility**: a visible focus ring on every control, a skip link, `prefers-contrast` and
   forced-colours support.
+- **A design revamp** held to a written system ([docs/DESIGN.md](docs/DESIGN.md)) after research
+  into what makes generated interfaces look alike: paper and ink instead of glass and blur, IBM
+  Plex Sans and Mono instead of Inter, print corners, rules over cards. The Library home is a
+  **front page**: an engraved frontispiece (Daniel Marot, 1703; The Met, CC0) beside the greeting,
+  **This week** (files changed per day, from a new day-bucket query) and **Findable by** (coverage
+  of words, meaning and look), figures with a line each, a next-step notice when there is real
+  work, the **bookcase** (shelves drawn as volumes), the **year in pages** and what the library
+  holds. **Settings** is laid out as a book with contents and numbered sections, and gains an
+  **Appearance** choice. Ask carries Rembrandt's *A Scholar in His Study* (c. 1652; The Met,
+  CC0). Sidebar counts beside Tidy and Collections; Settings is drawn as sliders, no longer a gear
+  that read as the theme's sun.
 - **A library you can see**: shelves bound in their own cloth (sidebar spines, chapter edges),
   results as ruled catalogue cards with call numbers, a **folio** reading mode with marginalia,
   book typography (hanging quotes, footnote citations, old-style figures, running-head labels),

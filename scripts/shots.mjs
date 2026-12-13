@@ -17,7 +17,7 @@ const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, scale: "css
 try {
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".chapter").first().waitFor({ state: "visible" });
+  await page.locator(".bay").first().waitFor({ state: "visible" });
   await wait(1400);
   await shot("01-library");
 
@@ -55,17 +55,15 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".palette").waitFor({ state: "hidden" });
 
-  await page.locator("aside.sidebar").getByRole("button", { name: "Library", exact: true }).click();
-  await wait(700);
-  await page.locator(".chapter").first().hover();
-  await page.locator(".chapter-index").first().click();
+  // A scan started from Settings, which lists each shelf with its Index button.
+  await page.locator("aside.sidebar").getByRole("button", { name: "Settings", exact: true }).click();
+  await wait(800);
+  await page.locator(".settings-shelf").first().getByRole("button", { name: "Index", exact: true }).click();
   await page.locator(".run-banner").waitFor({ state: "visible" });
   await shot("06-indexing");
   await page.locator(".run-banner").waitFor({ state: "hidden" });
   await page.locator(".toast").waitFor({ state: "hidden" });
-
-  await page.locator("aside.sidebar").getByRole("button", { name: "Settings", exact: true }).click();
-  await wait(800);
+  await wait(400);
   await shot("07-settings");
 
   await page.locator("aside.sidebar").getByRole("button", { name: "Workflows", exact: true }).click();
