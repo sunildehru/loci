@@ -10,7 +10,7 @@ const url = process.env.BASE || 'http://localhost:4173/';
 const nav = async name => { await page.locator('.sidebar').getByRole('button', {name,exact:true}).first().click(); };
 const run = () => page.locator('.wf-editor button[type=submit]');
 const outcome = () => page.locator('.wf-outcome');
-const ready = async () => { await page.locator('.lead, .empty').first().waitFor(); };
+const ready = async () => { await page.locator('.wall-card:not(.skeleton), .empty').first().waitFor(); };
 try {
   await page.goto(url); await ready();
   assert(await page.getByText('Sample library', {exact:true}).first().isVisible(), 'browser must disclose mock data');

@@ -1,0 +1,103 @@
+// The library wall: everything you keep, each shown as what it is.
+import { motion } from "framer-motion";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { clothFor } from "../lib/binding";
+import { imageSrc, recentCards } from "../lib/bridge";
+import { relative } from "../lib/format";
+import { t, type MessageKey } from "../lib/i18n";
+import { KIND_NAME, type Card, type Shelf } from "../lib/types";
+import { faceFor } from "../lib/wall";
+import "../styles/wall.css";
+
+export type WallTab = "everything" | "recent" | "photos" | "documents" | "rediscover";
+export const WALL_TABS: [WallTab, MessageKey][] = [
+  ["everything", "wall.everything"],
+  ["recent", "wall.recent"],
+  ["photos", "wall.photos"],
+  ["documents", "wall.documents"],
+  ["rediscover", "wall.rediscover"],
+];
+
+const WEEK = 7 * 86400;
+const DOC_KINDS = new Set(["doc", "pdf", "slide", "sheet"]);
+
+/** Which cards a tab shows, in what order. Rediscover: older things, shuffled by the day so it changes daily. */
+export function cardsForTab(cards: Card[], tab: WallTab, now = Date.now() / 1000): Card[] {
+  switch (tab) {
+    case "recent": return cards.filter(c => c.modified >= now - WEEK);
+    case "photos": return cards.filter(c => c.kind === "image");
+    case "documents": return cards.filter(c => DOC_KINDS.has(c.kind));
+    case "rediscover": {
+      const day = Math.floor(now / 86400);
+      const old = cards.filter(c => c.modified < now - 30 * 86400);
+      return [...old].sort((a, b) => ((a.id * 2654435761 + day) % 997) - ((b.id * 2654435761 + day) % 997));
+    }
+    default: return cards;
+  }
+}
+
+function WallCard({ card, shelf, index, onOpen }: { card: Card; shelf?: Shelf; index: number; onOpen: () => void }) {
+  const face = faceFor(card);
+  const source = `${shelf?.name ?? ""}${shelf ? " · " : ""}${relative(card.modified)}`;
+  return (
+    <motion.button
+      className={`wall-card face-${face.kind} kind-${card.kind}`}
+      style={{ "--cloth": shelf ? clothFor(shelf.id) : "var(--line)" } as CSSProperties}
+      onClick={onOpen}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(index, 18) * 0.025, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      aria-label={`${card.title}, ${KIND_NAME[card.kind]}`}
+    >
+      {face.kind === "photo" && <img src={imageSrc(card.path)} alt="" loading="lazy" draggable={false} />}
+      {face.kind === "quote" && <blockquote>{face.text}</blockquote>}
+      {face.kind === "code" && <pre>{face.lines.join("\n")}</pre>}
+      {face.kind === "table" && (
+        <table>
+          <tbody>{face.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+        </table>
+      )}
+      {face.kind === "doc" && (
+        <span className="wall-doc">
+          <span className="wall-k">{KIND_NAME[card.kind]}{card.ext ? ` · ${face.label}` : ""}</span>
+          <span className="wall-h">{card.title}</span>
+          {face.lead && <span className="wall-lead">{face.lead}</span>}
+        </span>
+      )}
+      <span className="wall-cap">
+        {face.kind !== "doc" && <b>{card.title}</b>}
+        <span>{source}</span>
+      </span>
+    </motion.button>
+  );
+}
+
+export function LibraryWall({ shelves, activeShelf, revision, tab, onOpen }: {
+  shelves: Shelf[];
+  activeShelf: number | null;
+  /** Anything that changes when the library does; the wall reloads on it. */
+  revision: unknown;
+  tab: WallTab;
+  onOpen: (c: Card) => void;
+}) {
+  const [cards, setCards] = useState<Card[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    recentCards(60, activeShelf).then(c => { if (live) setCards(c); }).catch(() => { if (live) setCards([]); });
+    return () => { live = false; };
+  }, [activeShelf, revision]);
+  const byShelf = useMemo(() => new Map(shelves.map(s => [s.id, s])), [shelves]);
+  const shown = useMemo(() => cardsForTab(cards ?? [], tab), [cards, tab]);
+
+  if (cards === null) {
+    return <div className="wall">{Array.from({ length: 10 }, (_, i) => <span key={i} className="wall-card skeleton" style={{ height: 120 + (i % 3) * 60 }} />)}</div>;
+  }
+  if (shown.length === 0) {
+    return <p className="wall-empty">{t(tab === "rediscover" ? "wall.nothingOld" : "wall.nothingHere")}</p>;
+  }
+  return (
+    <div className="wall" key={tab}>
+      {shown.map((c, i) => <WallCard key={c.id} card={c} shelf={byShelf.get(c.shelf_id)} index={i} onOpen={() => onOpen(c)} />)}
+    </div>
+  );
+}

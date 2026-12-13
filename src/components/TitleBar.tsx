@@ -1,6 +1,5 @@
 import { MotionConfig, motion } from "framer-motion";
 import type React from "react";
-import { BRAND } from "../brand";
 import { isDesktop, platform, win } from "../lib/bridge";
 import { Icon } from "./Icons";
 import { Kbd } from "./Bits";
@@ -52,8 +51,6 @@ export function TitleBar({ crumb, indexing, onPalette, themePref, theme, onTheme
       <header onMouseDown={onBarMouseDown} className={`titlebar ${isDesktop ? mac ? "native-mac" : "native-other" : "browser-titlebar"}`} data-tauri-drag-region>
         {isDesktop && mac ? controls : !isDesktop ? <span className="sample-badge" title={t("win.sampleHint")}>{t("wf.sample")}</span> : <span />}
         <div className="titlebar-center" data-tauri-drag-region>
-          <span className="titlebar-app">{BRAND.name}</span>
-          <span className="titlebar-sep">/</span>
           <span className="titlebar-crumb">{crumb}</span>
         </div>
         <div className="titlebar-right">

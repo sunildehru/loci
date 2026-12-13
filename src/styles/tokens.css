@@ -60,7 +60,7 @@
   --glass-blur: none;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --titlebar: 44px;
+  --titlebar: 40px;
   --sidebar: 252px;
   --inspector: 440px;
 }

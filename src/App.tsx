@@ -22,7 +22,7 @@ import { useSearch } from "./state/useSearch";
 import { useToasts } from "./state/useToasts";
 import { AskView } from "./views/AskView";
 import { CollectionsView } from "./views/CollectionsView";
-import { LibraryView } from "./views/LibraryView";
+import { HomeView } from "./views/HomeView";
 import { SearchView } from "./views/SearchView";
 import { TidyView } from "./views/TidyView";
 import { TimelineView } from "./views/TimelineView";
@@ -229,18 +229,14 @@ export default function App() {
             <AnimatePresence mode="popLayout" initial={false} custom={turn}>
               {(view === "library" || view === "search" || view === "ask" || view === "timeline" || view === "collections" || view === "tidy") && <motion.div key={view} className="view-wrap" custom={turn} variants={viewVariants} initial="initial" animate="animate" exit="exit">
                 {view === "library" && (
-                  <LibraryView
+                  <HomeView
                     state={state}
-                    loading={!state && !loadFailed}
-                    shelfRecent={library.shelfRecent}
                     activeShelf={shelfFilter}
-                    indexingShelf={indexingShelf}
                     onOpenCard={c => inspector.openById(c.id, c)}
+                    onSearch={q => { search.setQuery(q); go("search"); }}
+                    onAsk={q => { go("ask"); setAskRequest(r => ({ question: q, nonce: (r?.nonce ?? 0) + 1 })); }}
+                    onSettings={() => go("settings")}
                     onAddShelf={() => setDialogOpen(true)}
-                    onIndexShelf={indexing.start}
-                    onClearShelf={() => setShelfFilter(null)}
-                    onFilter={setShelfFilter}
-                    onGo={go}
                   />
                 )}
                 {view === "search" && (

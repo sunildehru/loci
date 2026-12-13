@@ -140,3 +140,35 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* The title bar: the view's name, search, theme and window controls; nothing else. */
+.titlebar {
+  height: 40px;
+  border-bottom: 1px solid var(--line) !important;
+  background: var(--paper) !important;
+}
+.titlebar-crumb {
+  font: 600 13px var(--font-sans);
+  color: var(--ink);
+}
+.titlebar .tb-button {
+  min-width: 220px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-3);
+  font: 13px var(--font-sans);
+}
+.titlebar .tb-button .kbd,
+.titlebar .tb-button kbd {
+  margin-left: auto;
+}
+.sample-badge {
+  border-radius: 6px !important;
+  font: 600 11px var(--font-sans) !important;
+  letter-spacing: 0 !important;
+  color: var(--bronze-deep) !important;
+  background: var(--bronze-soft) !important;
+  border: none !important;
+}

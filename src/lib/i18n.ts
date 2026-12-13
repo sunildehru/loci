@@ -770,6 +770,28 @@ const en = {
   "ask.plateAlt": "An etching of a scholar in his study rising from his desk toward a disc of light at the window.",
   "ask.plateCaption": "Rembrandt, A Scholar in His Study, etching, c. 1652. The Met, public domain.",
   "palette.group.best": "Best match",
+  "wall.everything": "Everything",
+  "wall.recent": "Recent",
+  "wall.photos": "Photos",
+  "wall.documents": "Documents",
+  "wall.rediscover": "Rediscover",
+  "wall.nothingHere": "Nothing here yet.",
+  "wall.nothingOld": "Nothing older than a month yet. Things you haven't opened in a while will show up here.",
+  "home.find": "Search your library…",
+  "home.findIn": "Search {shelf}…",
+  "home.enterSearch": "↵ Search",
+  "home.enterAsk": "↵ Ask",
+  "home.tabs": "Show",
+  "home.status": "{files} things on {shelves} shelves",
+  "home.statusOne": "{files} things on {shelves} shelf",
+  "home.read": "Read {when}",
+  "home.fix": "Fix",
+  "count.unlookedPhotos.one": "{n} photo not searchable by look",
+  "count.unlookedPhotos.many": "{n} photos not searchable by look",
+  "count.unmeantPassages.one": "{n} passage not searchable by meaning",
+  "count.unmeantPassages.many": "{n} passages not searchable by meaning",
+  "home.meaningOff": "Search by meaning is off",
+  "home.findLabel": "Find or ask",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -862,7 +884,7 @@ export function t(key: MessageKey, vars: Record<string, string | number> = {}): 
   return template.replace(/\{(\w+)\}/g, (_, name: string) => (name in vars ? String(vars[name]) : `{${name}}`));
 }
 
-type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near" | "count.matches" | "count.morePassages";
+type Counted = "count.files" | "count.photos" | "count.geotagged" | "count.near" | "count.matches" | "count.morePassages" | "count.unlookedPhotos" | "count.unmeantPassages";
 
 /** A count with its noun: "1 file", "3 files". Each catalog spells both forms. */
 export function tn(base: Counted, n: number, vars: Record<string, string | number> = {}): string {

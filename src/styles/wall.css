@@ -1,0 +1,165 @@
+/* The library wall: masonry columns of things shown as themselves. */
+.wall {
+  columns: 5 220px;
+  column-gap: 16px;
+}
+.wall-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 0;
+  break-inside: avoid;
+  text-align: left;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+.wall-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+.wall-card:focus-visible {
+  outline: 2px solid var(--bronze);
+  outline-offset: 2px;
+}
+.wall-card.skeleton {
+  cursor: default;
+}
+
+/* Photos: the photo. */
+.face-photo img {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  min-height: 120px;
+  object-fit: cover;
+  background: var(--parchment-2);
+}
+
+/* A passage: typeset in the library's serif, with its opening mark. */
+.face-quote blockquote {
+  margin: 0;
+  padding: 20px 18px 2px;
+  font: 400 18.5px/1.38 var(--font-serif);
+  color: var(--ink);
+}
+.face-quote blockquote::before {
+  content: "\201C";
+  display: block;
+  height: 18px;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--bronze);
+}
+
+/* Code: real code, on a dark slate in both themes. */
+.face-code {
+  background: #1e1f22;
+}
+.face-code pre {
+  margin: 0;
+  padding: 16px 16px 4px;
+  font: 12.5px/1.6 var(--font-mono);
+  color: #d4d4d4;
+  white-space: pre;
+  overflow: hidden;
+}
+.face-code .wall-cap,
+.face-code .wall-cap b {
+  color: #9aa0a8;
+}
+.face-code .wall-cap b {
+  color: #e6e6e6;
+}
+
+/* A spreadsheet: a small table. */
+.face-table table {
+  width: calc(100% - 32px);
+  margin: 16px 16px 2px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.face-table td {
+  padding: 5px 4px 5px 0;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.face-table tr:first-child td {
+  border-top: none;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+/* Other documents: kind, title in the serif, first line. */
+.wall-doc {
+  display: grid;
+  gap: 6px;
+  padding: 16px 16px 2px;
+}
+.kind-pdf .wall-doc {
+  border-top: 3px solid #c0392b;
+}
+.wall-k {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+.wall-h {
+  font: 500 19px/1.18 var(--font-serif);
+  color: var(--ink);
+}
+.wall-lead {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Caption: title and where it lives, with the shelf's colour. */
+.wall-cap {
+  display: grid;
+  gap: 1px;
+  padding: 10px 16px 12px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.wall-cap b {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wall-cap span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--cloth);
+  vertical-align: 1px;
+}
+.wall-empty {
+  padding: 60px 0;
+  text-align: center;
+  color: var(--ink-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-card,
+  .wall-card:hover {
+    transform: none;
+    transition: none;
+  }
+}
