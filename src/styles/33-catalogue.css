@@ -52,3 +52,15 @@ code {
   border: 1px solid var(--line-strong);
   box-shadow: 0 30px 70px -30px rgba(20, 16, 10, 0.55), 0 2px 6px rgba(20, 16, 10, 0.12);
 }
+
+/* No backdrop blur anywhere (docs/DESIGN.md). Surfaces that relied on it
+   for legibility are given solid fills. */
+*,
+*::before,
+*::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.lead-caption {
+  background: var(--card) !important;
+}
