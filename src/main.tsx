@@ -17,8 +17,12 @@ import { apply, readPref, resolve } from "./lib/theme";
 import { hydrateLibraryStorage } from "./lib/libraryStorage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { locale } from "./lib/i18n";
+import { installRubberBand } from "./lib/rubberBand";
 
 document.documentElement.lang = locale();
+
+// The page area stretches past its ends; the window itself stays still.
+installRubberBand();
 
 // A desktop app, not a web page: no browser context menu (Reload, Print,
 // Save as...) except the edit menu in text fields, and in the built app no

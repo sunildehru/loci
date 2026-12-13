@@ -65,8 +65,9 @@ code {
   background: var(--card) !important;
 }
 
-/* A desktop app does not rubber-band: scrolling past the end of a panel
-   stops there instead of bouncing the whole window, chrome included. */
+/* The window never bounces (Chromium's elastic overscroll moved the title
+   bar and sidebar with it); the page area has its own rubber band, in
+   lib/rubberBand.ts. */
 html,
 body,
 #root,
