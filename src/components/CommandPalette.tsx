@@ -12,7 +12,7 @@ import { t, useLocale } from "../lib/i18n";
 
 type Action = {
   id: string;
-  group: "phrase" | "goto" | "shelves" | "files";
+  group: "best" | "phrase" | "goto" | "shelves" | "files";
   label: string;
   sub?: string;
   icon?: IconName;
@@ -120,7 +120,9 @@ export function CommandPalette({
     ];
     const offered = question ? phrase.reverse() : phrase;
     const named = matches.filter(a => a.group !== "files" && a.label.toLowerCase().includes(q));
-    if (named.length && !question) return [...named, ...offered, ...matches.filter(a => !named.includes(a))];
+    // Name matches lead under their own heading, so their usual group's heading
+    // does not appear twice (once above, once below the phrase actions).
+    if (named.length && !question) return [...named.map(a => ({ ...a, group: "best" as const })), ...offered, ...matches.filter(a => !named.includes(a))];
     return [...offered, ...matches];
   }, [lang, query, shelves, recent, onView, onShelf, onAddShelf, onOpenCard, onSearch, onAsk, onTheme, onWelcome]);
 

@@ -2,8 +2,8 @@
 .palette-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(var(--ink-rgb), 0.24);
-  backdrop-filter: blur(5px);
+  /* A plain dim behind the palette; no blur (docs/DESIGN.md). */
+  background: rgba(20, 16, 10, 0.32);
   display: flex;
   justify-content: center;
   align-items: flex-start;
