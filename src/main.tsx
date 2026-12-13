@@ -1,12 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-// Interface: IBM Plex Sans and Mono. Display and reading: EB Garamond (see docs/DESIGN.md).
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/400-italic.css";
-import "@fontsource/ibm-plex-sans/500.css";
-import "@fontsource/ibm-plex-sans/600.css";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
+// Interface: the system face (Segoe UI Variable, SF). Reading and search: EB Garamond.
 import "@fontsource/eb-garamond/400.css";
 import "@fontsource/eb-garamond/400-italic.css";
 import "@fontsource/eb-garamond/500.css";

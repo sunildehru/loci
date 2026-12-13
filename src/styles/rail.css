@@ -1,0 +1,142 @@
+/* The rail (docs/DESIGN.md): navigation in 64 px; the library gets the window. */
+.sidebar.rail {
+  width: var(--rail);
+  padding: 12px 0;
+  align-items: center;
+  gap: 4px;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+}
+.rail-logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: radial-gradient(120% 120% at 50% 0%, #2c251c, #15120e 70%);
+  color: #e0a36a;
+  --logo-gilt: #f6e2b8;
+}
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rail-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  color: var(--ink-3);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.rail-btn svg {
+  position: relative;
+  z-index: 1;
+}
+.rail-btn:hover {
+  color: var(--ink);
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.rail-btn.on {
+  color: var(--bronze);
+}
+.rail-on {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--bronze-soft);
+}
+.rail-badge {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 2;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--bronze);
+  color: #fff;
+  font: 600 9.5px/15px var(--font-sans);
+  text-align: center;
+}
+
+/* Shelves: a column of colour dots, names on hover. */
+.rail-shelves {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  width: 36px;
+}
+.rail-shelf {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--ink-4);
+}
+.rail-shelf i {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--c);
+  transition: transform 0.15s ease;
+}
+.rail-shelf:hover {
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.rail-shelf:hover i {
+  transform: scale(1.15);
+}
+.rail-shelf.on {
+  background: var(--bronze-soft);
+}
+.rail-shelf.on i {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--c);
+}
+.rail-shelf.add:hover {
+  color: var(--ink);
+}
+.rail-space {
+  flex: 1;
+}
+
+/* Instant labels beside the rail (no native tooltip delay). */
+.rail [data-tip] {
+  position: relative;
+}
+.rail [data-tip]:hover::after,
+.rail [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 60;
+  white-space: pre;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 12.5px var(--font-sans);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

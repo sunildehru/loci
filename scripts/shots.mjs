@@ -97,7 +97,7 @@ try {
   await wait(800);
   await shot("12-collections");
 
-  await go("Tidy");
+  await go("Duplicates");
   await page.locator(".tidy-group").first().waitFor({ state: "visible" });
   await wait(800);
   await shot("13-tidy");

@@ -7,7 +7,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "nav.ask": "Preguntar",
   "nav.timeline": "Cronología",
   "nav.collections": "Colecciones",
-  "nav.tidy": "Ordenar",
+  "nav.tidy": "Duplicados",
   "nav.workflows": "Flujos",
   "nav.settings": "Ajustes",
   "nav.group.read": "Leer",

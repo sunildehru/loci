@@ -67,7 +67,7 @@ try {
   await page.getByRole('tab',{name:'Places'}).click(); await page.locator('.pin').first().waitFor();
   await nav('Collections'); await page.locator('.col-card').nth(1).waitFor(); await page.locator('.col-card').first().click();
   await page.locator('.col-member').first().waitFor();
-  await nav('Tidy'); await page.locator('.tidy-group').first().waitFor();
+  await nav('Duplicates'); await page.locator('.tidy-group').first().waitFor();
   assert.equal(await page.locator('.tidy-group').count(),1,'one look-alike set in the sample');
   const before = await page.evaluate(()=>document.documentElement.dataset.theme);
   await page.locator('.tb-icon').click(); assert.notEqual(await page.evaluate(()=>document.documentElement.dataset.theme), before, 'theme toggles');
@@ -80,7 +80,7 @@ try {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no document-level horizontal overflow');
     await nav('Workflows'); await page.locator('.wf-editor').waitFor();
     assert(await page.locator('.wf-editor').evaluate(el=>el.getBoundingClientRect().right <= innerWidth+1),'workflow is usable at '+width);
-    for (const [view, sel] of [['Ask','.ask-field'],['Timeline','.river-wrap'],['Collections','.col-grid'],['Tidy','.tidy-ledger']]) {
+    for (const [view, sel] of [['Ask','.ask-field'],['Timeline','.river-wrap'],['Collections','.col-grid'],['Duplicates','.tidy-ledger']]) {
       await nav(view); await page.locator(sel).waitFor();
       assert(await page.locator(sel).evaluate(el=>el.getBoundingClientRect().right <= innerWidth+1), `${view} fits at ${width}`);
     }

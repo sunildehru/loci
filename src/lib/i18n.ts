@@ -11,7 +11,7 @@ const en = {
   "nav.ask": "Ask",
   "nav.timeline": "Timeline",
   "nav.collections": "Collections",
-  "nav.tidy": "Tidy",
+  "nav.tidy": "Duplicates",
   "nav.workflows": "Workflows",
   "nav.settings": "Settings",
   "nav.group.read": "Read",

@@ -1,29 +1,41 @@
-import { MotionConfig, motion } from "framer-motion";
+// The rail: the app's whole navigation in a 64 px column, so the library
+// itself gets the window. Labels appear beside each icon on hover or focus.
+import { motion } from "framer-motion";
+import { Bookmark, CalendarDays, Copy, LayoutGrid, MessageSquareQuote, Plus, Search, SlidersHorizontal, Workflow, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { BRAND } from "../brand";
-import { platform, watchedShelves } from "../lib/bridge";
-import { Fragment, useEffect, useState } from "react";
-import { bytes } from "../lib/format";
-import type { Shelf, Stats } from "../lib/types";
-import { Icon, type IconName } from "./Icons";
-import { Logo } from "./Logo";
-import { t, type MessageKey } from "../lib/i18n";
 import { clothFor } from "../lib/binding";
-import { Spine } from "./Spine";
-import { PrivacySeal } from "./PrivacySeal";
-import type { CSSProperties } from "react";
+import { platform, watchedShelves } from "../lib/bridge";
+import { t, tn } from "../lib/i18n";
+import type { Shelf, Stats } from "../lib/types";
+import { Logo } from "./Logo";
+import "../styles/rail.css";
 
 export type View = "library" | "search" | "ask" | "timeline" | "collections" | "tidy" | "workflows" | "settings";
 
-// Keys, not strings: translated at render so a language change applies.
-const nav: { id: View; icon: IconName; hint: string; group: MessageKey }[] = [
-  { id: "library", icon: "library", hint: "", group: "nav.group.read" },
-  { id: "search", icon: "search", hint: platform() === "mac" ? "⌘F" : "Ctrl F", group: "nav.group.read" },
-  { id: "ask", icon: "ask", hint: platform() === "mac" ? "⌘J" : "Ctrl J", group: "nav.group.read" },
-  { id: "timeline", icon: "calendar", hint: "", group: "nav.group.browse" },
-  { id: "collections", icon: "bookmark", hint: "", group: "nav.group.browse" },
-  { id: "workflows", icon: "layers", hint: "", group: "nav.group.keep" },
-  { id: "tidy", icon: "copies", hint: "", group: "nav.group.keep" },
+const mod = () => (platform() === "mac" ? "⌘" : "Ctrl ");
+const NAV: { id: View; icon: LucideIcon; keys?: () => string }[] = [
+  { id: "library", icon: LayoutGrid },
+  { id: "search", icon: Search, keys: () => `${mod()}F` },
+  { id: "ask", icon: MessageSquareQuote, keys: () => `${mod()}J` },
+  { id: "timeline", icon: CalendarDays },
+  { id: "collections", icon: Bookmark },
+  { id: "tidy", icon: Copy },
+  { id: "workflows", icon: Workflow },
 ];
+
+function RailButton({ label, keys, active, badge, onClick, children }: {
+  label: string; keys?: string; active?: boolean; badge?: number; onClick: () => void; children: React.ReactNode;
+}) {
+  return (
+    <button className={`rail-btn${active ? " on" : ""}`} onClick={onClick} aria-label={label}
+      aria-current={active ? "page" : undefined} data-tip={keys ? `${label}  ${keys}` : label}>
+      {active && <motion.span layoutId="rail-on" className="rail-on" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
+      {children}
+      {(badge ?? 0) > 0 && <span className="rail-badge" aria-hidden="true">{badge}</span>}
+    </button>
+  );
+}
 
 export function Sidebar({
   view,
@@ -35,8 +47,6 @@ export function Sidebar({
   onAddShelf,
   badges,
 }: {
-  /** Small counts beside a destination: copy sets in Tidy, collections. */
-  badges?: Partial<Record<View, number>>;
   view: View;
   shelves: Shelf[];
   stats: Stats | null;
@@ -44,9 +54,9 @@ export function Sidebar({
   onView: (v: View) => void;
   onShelf: (id: number | null) => void;
   onAddShelf: () => void;
+  /** Small counts beside a destination: duplicate sets, collections. */
+  badges?: Partial<Record<View, number>>;
 }) {
-  const total = stats?.cards ?? 0;
-  const [hover, setHover] = useState<string | null>(null);
   const [watched, setWatched] = useState<number[]>([]);
   useEffect(() => {
     let live = true;
@@ -55,114 +65,41 @@ export function Sidebar({
   }, [shelves]);
 
   return (
-    <MotionConfig reducedMotion="user">
-    <aside className="sidebar">
-      <div className="sidebar-brand">
-        <span className="brand-mark"><Logo size={26} /></span>
-        <div className="brand-text">
-          <span className="brand-name">{BRAND.name}</span>
-          <span className="brand-tag">{BRAND.tagline}</span>
-        </div>
-      </div>
+    <aside className="sidebar rail" aria-label={BRAND.name}>
+      <button className="rail-logo" onClick={() => onView("library")} aria-label={BRAND.name} data-tip={BRAND.name}>
+        <Logo size={24} />
+      </button>
 
-      <nav className="nav" aria-label="Main">
-        {nav.map((item, i) => {
-          const active = view === item.id;
-          const first = i === 0 || nav[i - 1].group !== item.group;
-          return (
-            <Fragment key={item.id}>
-            {first && i > 0 && <span className="nav-group" aria-hidden="true">{t(item.group)}</span>}
-            <button
-              aria-current={active ? "page" : undefined}
-              className={`nav-item ${active ? "active" : ""}`}
-              onClick={() => onView(item.id)}
-              aria-description={(badges?.[item.id] ?? 0) > 0 ? t(`badge.${item.id === "tidy" ? "tidy" : "collections"}`, { n: badges?.[item.id] ?? 0 }) : undefined}
-              onMouseEnter={() => setHover(item.id)}
-              onMouseLeave={() => setHover(null)}
-            >
-              {active && (
-                <motion.span
-                  layoutId="nav-active"
-                  className="nav-active"
-                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                />
-              )}
-              <Icon name={item.icon} size={17} />
-              <span className="nav-label">{t(`nav.${item.id}`)}</span>
-              {item.hint && (hover === item.id || active) ? (
-                <span className="nav-hint">{item.hint}</span>
-              ) : (badges?.[item.id] ?? 0) > 0 ? (
-                // Not part of the name: "Collections" stays "Collections"; the count is its description.
-                <span className="nav-badge" aria-hidden="true">{badges?.[item.id]}</span>
-              ) : null}
-            </button>
-            </Fragment>
-          );
-        })}
+      <nav className="rail-nav">
+        {NAV.map(item => (
+          <RailButton key={item.id} label={t(`nav.${item.id}`)} keys={item.keys?.()} active={view === item.id}
+            badge={badges?.[item.id]} onClick={() => onView(item.id)}>
+            <item.icon size={19} strokeWidth={1.8} />
+          </RailButton>
+        ))}
       </nav>
 
-      <div className="sidebar-section">
-        <div className="section-head">
-          <span>{t("shelves.title")}</span>
-          <button className="icon-btn" onClick={onAddShelf} title={t("shelves.add")} aria-label={t("shelves.add")}>
-            <Icon name="plus" size={15} />
+      <div className="rail-shelves" role="group" aria-label={t("shelves.title")}>
+        {shelves.map(s => (
+          <button key={s.id} className={`rail-shelf${activeShelf === s.id ? " on" : ""}`}
+            style={{ "--c": clothFor(s.id) } as CSSProperties}
+            onClick={() => onShelf(activeShelf === s.id ? null : s.id)}
+            aria-pressed={activeShelf === s.id}
+            aria-label={`${s.name}, ${tn("count.files", s.cards)}`}
+            data-tip={`${s.name} · ${tn("count.files", s.cards)}${watched.includes(s.id) ? ` · ${t("side.watching")}` : ""}`}>
+            <i />
           </button>
-        </div>
-        <div className="shelves">
-          <button
-            className={`shelf-row ${activeShelf === null ? "active" : ""}`}
-            onClick={() => onShelf(null)}
-          >
-            <span className="spines" aria-hidden="true">
-              {(shelves.length ? shelves.slice(0, 3) : [{ id: 0 }, { id: 1 }, { id: 2 }]).map(s => (
-                <i key={s.id} style={{ "--cloth": clothFor(s.id) } as CSSProperties} />
-              ))}
-            </span>
-            <span className="shelf-name">{t("shelves.everything")}</span>
-            <span className="shelf-count">{stats?.cards ?? 0}</span>
-          </button>
-          {shelves.map((s) => (
-            <button
-              key={s.id}
-              className={`shelf-row ${activeShelf === s.id ? "active" : ""}`}
-              onClick={() => onShelf(s.id)}
-              title={s.path}
-            >
-              <Spine shelfId={s.id} share={total ? s.cards / total : 0} />
-              <span className="shelf-name">{s.name}</span>
-              {watched.includes(s.id) && <span className="watch-dot" title={t("side.watching")} aria-label={t("side.watching")} />}
-              <span className="shelf-count">{s.cards}</span>
-            </button>
-          ))}
-          {shelves.length === 0 && (
-            <p className="shelf-empty">{t("shelves.empty", { app: BRAND.name })}</p>
-          )}
-        </div>
-      </div>
-
-      <div className="sidebar-foot">
-        <div className="storage">
-          <div className="storage-line">
-            <span>{t("storage.here")}</span>
-            <span className="storage-value">{stats ? bytes(stats.bytes) : "—"}</span>
-          </div>
-          <span className="storage-note">
-            {t(stats?.shelves === 1 ? "storage.noteOne" : "storage.note", { passages: stats?.chunks.toLocaleString() ?? 0, shelves: stats?.shelves ?? 0 })}
-          </span>
-          <PrivacySeal onSettings={() => onView("settings")} />
-        </div>
-        <button
-          className={`nav-item small ${view === "settings" ? "active" : ""}`}
-          onClick={() => onView("settings")}
-        >
-          {view === "settings" && (
-            <motion.span layoutId="nav-active" className="nav-active" transition={{ type: "spring", stiffness: 500, damping: 40 }} />
-          )}
-          <Icon name="settings" size={16} />
-          <span className="nav-label">{t("nav.settings")}</span>
+        ))}
+        <button className="rail-shelf add" onClick={onAddShelf} aria-label={t("shelves.add")} data-tip={t("shelves.add")}>
+          <Plus size={14} strokeWidth={2} />
         </button>
       </div>
+
+      <span className="rail-space" />
+      {stats && <span className="sr-only">{t("storage.note", { passages: stats.chunks, shelves: stats.shelves })}</span>}
+      <RailButton label={t("nav.settings")} active={view === "settings"} onClick={() => onView("settings")}>
+        <SlidersHorizontal size={19} strokeWidth={1.8} />
+      </RailButton>
     </aside>
-    </MotionConfig>
   );
 }
