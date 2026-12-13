@@ -1,4 +1,5 @@
 import { MotionConfig, motion } from "framer-motion";
+import type React from "react";
 import { BRAND } from "../brand";
 import { isDesktop, platform, win } from "../lib/bridge";
 import { Icon } from "./Icons";
@@ -36,9 +37,19 @@ export function TitleBar({ crumb, indexing, onPalette, themePref, theme, onTheme
       </>}
     </div>
   );
+  // Tauri only honours data-tauri-drag-region on the exact element pressed, and the
+  // bar is nearly all children, so it starts the drag itself: a press anywhere
+  // that is not a control moves the window; a double-click maximises.
+  const onBarMouseDown = (e: React.MouseEvent) => {
+    if (!isDesktop || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button, a, input, select, textarea, [role='button'], [role='switch']")) return;
+    e.preventDefault();
+    if (e.detail === 2) void win.toggleMaximize();
+    else void win.startDragging();
+  };
   return (
     <MotionConfig reducedMotion="user">
-      <header className={`titlebar ${isDesktop ? mac ? "native-mac" : "native-other" : "browser-titlebar"}`} data-tauri-drag-region>
+      <header onMouseDown={onBarMouseDown} className={`titlebar ${isDesktop ? mac ? "native-mac" : "native-other" : "browser-titlebar"}`} data-tauri-drag-region>
         {isDesktop && mac ? controls : !isDesktop ? <span className="sample-badge" title={t("win.sampleHint")}>{t("wf.sample")}</span> : <span />}
         <div className="titlebar-center" data-tauri-drag-region>
           <span className="titlebar-app">{BRAND.name}</span>

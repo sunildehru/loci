@@ -20,6 +20,22 @@ import { locale } from "./lib/i18n";
 
 document.documentElement.lang = locale();
 
+// A desktop app, not a web page: no browser context menu (Reload, Print,
+// Save as...) except the edit menu in text fields, and in the built app no
+// browser shortcuts that reload or print the window.
+const editable = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || !!el.closest("input, textarea, [contenteditable='true']"));
+window.addEventListener("contextmenu", e => {
+  if (!editable(e.target)) e.preventDefault();
+});
+if (!import.meta.env.DEV) {
+  window.addEventListener("keydown", e => {
+    const key = e.key.toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if (key === "f5" || (mod && (key === "r" || key === "p")) || (mod && e.shiftKey && key === "i")) e.preventDefault();
+  });
+}
+
 // Apply the theme before the first frame so night mode never flashes white.
 apply(resolve(readPref(), typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches));
 

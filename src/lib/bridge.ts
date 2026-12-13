@@ -181,6 +181,7 @@ export function imageSrc(path: string): string {
 }
 
 export const win = {
+  startDragging: () => isDesktop && getCurrentWindow().startDragging(),
   minimize: () => isDesktop && getCurrentWindow().minimize(),
   toggleMaximize: () => isDesktop && getCurrentWindow().toggleMaximize(),
   close: () => isDesktop && getCurrentWindow().close(),
