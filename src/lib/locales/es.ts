@@ -763,4 +763,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "about.title": "Acerca de",
   "badge.tidy": "{n} grupos de copias por revisar",
   "badge.collections": "{n} colecciones",
+  "ask.plateAlt": "Aguafuerte de un erudito en su estudio que se levanta de la mesa hacia un disco de luz en la ventana.",
+  "ask.plateCaption": "Rembrandt, Un erudito en su estudio, aguafuerte, h. 1652. The Met, dominio público.",
 };

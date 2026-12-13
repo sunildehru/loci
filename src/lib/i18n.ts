@@ -767,6 +767,8 @@ const en = {
   "about.title": "About",
   "badge.tidy": "{n} sets of copies to review",
   "badge.collections": "{n} collections",
+  "ask.plateAlt": "An etching of a scholar in his study rising from his desk toward a disc of light at the window.",
+  "ask.plateCaption": "Rembrandt, A Scholar in His Study, etching, c. 1652. The Met, public domain.",
 } as const;
 
 export type MessageKey = keyof typeof en;

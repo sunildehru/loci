@@ -16,20 +16,31 @@ import { KIND_LABEL, type Kind, type ModelStatus, type Shelf, type Stats } from 
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
-/** The engraved plate, printed in the theme's ink, with its caption. */
-export function Plate() {
+/**
+ * An engraved plate, printed in the theme's ink, with its caption. The image is
+ * a greyscale ink mask (see docs/DESIGN.md); defaults to the library interior.
+ */
+export function Plate({ src = plate, ratio = 1400 / 931, alt = t("front.plateAlt"), caption = t("front.plateCaption"), className = "" }: {
+  src?: string;
+  ratio?: number;
+  alt?: string;
+  caption?: string;
+  className?: string;
+}) {
   return (
-    <figure className="plate">
+    <figure className={`plate ${className}`}>
+      <div className="plate-paper">
       <motion.div
         className="plate-ink"
-        style={{ "--plate": `url(${plate})` } as CSSProperties}
+        style={{ "--plate": `url(${src})`, aspectRatio: ratio } as CSSProperties}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
         role="img"
-        aria-label={t("front.plateAlt")}
+        aria-label={alt}
       />
-      <figcaption>{t("front.plateCaption")}</figcaption>
+      </div>
+      <figcaption>{caption}</figcaption>
     </figure>
   );
 }

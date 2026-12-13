@@ -63,6 +63,9 @@ Engravings come from museum open-access collections under CC0 and are credited w
 - *Interior of a Library*, Daniel Marot the Elder, etching, published 1703 or 1712. The
   Metropolitan Museum of Art, Harris Brisbane Dick Fund, 1930. CC0.
   https://www.metmuseum.org/art/collection/search/426446
+- *A Scholar in His Study ("Faust")*, Rembrandt van Rijn, etching, drypoint and burin, c. 1652.
+  The Metropolitan Museum of Art, Gift of Henry Walters, 1917. CC0. Shown on Ask.
+  https://www.metmuseum.org/art/collection/search/373045
 
 They are prepared as printing plates: the ink lines are stored as a greyscale mask and printed in
 the theme's ink, so the same plate reads as black ink by day and lamplit ink at night.
