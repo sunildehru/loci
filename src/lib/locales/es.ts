@@ -788,4 +788,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "count.unmeantPassages.many": "{n} pasajes sin búsqueda por significado",
   "home.meaningOff": "Búsqueda por significado desactivada",
   "home.findLabel": "Buscar o preguntar",
+  "search.lede": "Encuentra un pasaje, un nombre de archivo o una foto que recuerdes.",
+  "search.inside": "Dentro de {shelf}.",
+  "preview.label": "Vista previa",
+  "preview.inspect": "Detalles",
 };

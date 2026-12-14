@@ -792,6 +792,10 @@ const en = {
   "count.unmeantPassages.many": "{n} passages not searchable by meaning",
   "home.meaningOff": "Search by meaning is off",
   "home.findLabel": "Find or ask",
+  "search.lede": "Find a passage, a filename, or a photograph you remember.",
+  "search.inside": "Inside {shelf}.",
+  "preview.label": "Preview",
+  "preview.inspect": "Details",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -257,6 +257,7 @@ export default function App() {
                     onKind={search.setKind}
                     stats={state?.stats ?? null}
                     activeShelfName={activeShelf?.name ?? null}
+                    notify={notify}
                     selected={selected}
                     onSelect={search.setSelected}
                     onOpen={inspector.openHit}

@@ -15,6 +15,9 @@ import { t, tn, type MessageKey } from "../lib/i18n";
 import { callNumber, clothFor } from "../lib/binding";
 import type { CSSProperties } from "react";
 import { CHANNEL_LABEL, describe, removeChip } from "../lib/queryChips";
+import { SearchPreview } from "../components/SearchPreview";
+import type { Notify } from "../state/useToasts";
+import "../styles/search-preview.css";
 
 // Hints are catalog keys, read while rendering.
 const SYNTAX: [string, MessageKey][] = [
@@ -45,6 +48,7 @@ export function SearchView({
   onSelect,
   onOpen,
   result,
+  notify,
 }: {
   query: string;
   focusRequest: number;
@@ -66,7 +70,11 @@ export function SearchView({
   onSelect: (cardId: number) => void;
   onOpen: (hit: Hit) => void;
   result?: SearchResult | null;
+  /** For the preview's confirmations (path copied). */
+  notify?: Notify;
 }) {
+  const selectedHit = hits.find(h => h.card_id === selected) ?? null;
+  const terms = result?.query ? [...result.query.terms, ...result.query.phrases] : [];
   const input = useRef<HTMLInputElement>(null);
   const [showSyntax, setShowSyntax] = useState(false);
   const chips = result && query.trim() ? describe(result.query) : [];
@@ -87,11 +95,11 @@ export function SearchView({
     <div className="view search-view">
       <header className="search-head">
         <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-          Search
+          {t("nav.search")}
         </motion.h1>
         <motion.p className="lede" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
-          Find a passage, a filename, or a photograph you remember.
-          {activeShelfName ? ` Inside ${activeShelfName}.` : ""}
+          {t("search.lede")}
+          {activeShelfName ? ` ${t("search.inside", { shelf: activeShelfName })}` : ""}
         </motion.p>
       </header>
 
@@ -106,7 +114,7 @@ export function SearchView({
           ref={input}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
-          placeholder="A phrase, a filename, a half-memory…"
+          placeholder={t("wf.queryPlaceholder")}
           maxLength={1000}
           spellCheck={false}
           aria-label={t("palette.search")}
@@ -258,7 +266,8 @@ export function SearchView({
           )}
 
           {!searching && hits.length > 0 && (
-            <motion.div key="list" className="result-list" initial="initial" animate="animate" variants={listStagger}>
+            <div key="list" className="results-split">
+            <motion.div className="result-list" initial="initial" animate="animate" variants={listStagger}>
               {hits.map((h) => (
                 <ResultRow
                   key={h.card_id}
@@ -270,6 +279,10 @@ export function SearchView({
                 />
               ))}
             </motion.div>
+            {selectedHit && notify && (
+              <SearchPreview hit={selectedHit} terms={terms} notify={notify} onInspect={() => onOpen(selectedHit)} />
+            )}
+            </div>
           )}
         </AnimatePresence>
       </div>
@@ -296,11 +309,8 @@ function ResultRow({
       className={`result ${selected ? "selected" : ""}`}
       style={{ "--cloth": clothFor(hit.shelf_id) } as CSSProperties}
       variants={rowIn}
-      onClick={() => {
-        onSelect();
-        onOpen();
-      }}
-      onMouseEnter={onSelect}
+      onClick={onSelect}
+      onDoubleClick={onOpen}
     >
       {selected && (
         <motion.span

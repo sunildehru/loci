@@ -87,12 +87,13 @@ def main():
                 break
             time.sleep(0.1)
         report["checks"]["desktop_body"] = js("return document.body.innerText.slice(0,4000)")
-        clicked = js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Workflows'); if(b){b.click();return true}return false")
+        clicked = js("const b=document.querySelector('button[aria-label=Workflows]'); if(b){b.click();return true}return false")
         assert clicked, "Workflows navigation button missing"
         time.sleep(0.5)
         report["checks"]["workflow_tab_body"] = js("return document.body.innerText.slice(0,5000)")
         assert "workflow" in report["checks"]["workflow_tab_body"].lower()
-        assert "Mnemoteca" in report["checks"]["desktop_body"]
+        report["checks"]["desktop_title"] = js("return document.title")
+        assert report["checks"]["desktop_title"] == "Mnemoteca", report["checks"]["desktop_title"]
         initial = invoke("model_status")
         assert not initial["paddle"] and not initial["visual"], initial
         report["checks"]["initial_model_status"] = initial
@@ -173,7 +174,7 @@ def main():
         report["checks"]["final_library"] = invoke("library_state")
         js("window.location.reload();return true")
         time.sleep(1)
-        js("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Workflows').click();return true")
+        js("document.querySelector('button[aria-label=Workflows]').click();return true")
         time.sleep(0.3)
         js("[...document.querySelectorAll('.wf-recipe')].find(b=>b.textContent.includes('Find')).click();return true")
         time.sleep(0.2)
