@@ -109,3 +109,112 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
 }
+
+/* ---------- Headings and labels: system display for structure, serif for content ---------- */
+.page-head h1,
+.search-head h1,
+.ask-head h1,
+.settings h1,
+.view h1 {
+  font-family: var(--font-display) !important;
+  font-weight: 700 !important;
+  font-size: 30px !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.15 !important;
+  color: var(--ink);
+}
+.ask-head h1 em {
+  font-style: normal !important;
+  color: var(--bronze) !important;
+}
+.view .lede {
+  font: 14px/1.5 var(--font-sans);
+  color: var(--ink-3);
+  max-width: 62ch;
+}
+/* Page-head eyebrows said what the title already says. */
+.page-head .eyebrow,
+.ask-head > .eyebrow,
+.settings > .page-head .eyebrow {
+  display: none;
+}
+/* The remaining small labels are quiet sentence case, not spaced capitals. */
+.eyebrow,
+.story-label,
+.inspector-label,
+.panel-note,
+.settings-contents .eyebrow {
+  font-family: var(--font-sans) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ink-3) !important;
+}
+.eyebrow::first-letter,
+.panel-note::first-letter,
+.inspector-label span::first-letter {
+  text-transform: uppercase;
+}
+
+/* Ask: the question and its answers; no picture beside them. */
+.ask-plate {
+  display: none !important;
+}
+.ask-head {
+  min-height: 0 !important;
+  padding-right: 0 !important;
+}
+.ask-answer {
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  border: none;
+}
+.ask-quotes blockquote {
+  font-size: 24px;
+}
+
+/* ---------- Settings: grouped sections, like System Settings ---------- */
+.settings .set-section {
+  padding: 20px 24px 22px;
+  margin-bottom: 18px;
+  border: none !important;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.settings .set-section .panel-head h2 {
+  font-family: var(--font-display) !important;
+  font-weight: 650;
+  font-size: 18px !important;
+  letter-spacing: -0.01em;
+}
+.settings .set-section > .panel:first-child .panel-head h2::before {
+  content: none !important;
+}
+.settings-contents ol {
+  border-left: none;
+}
+.settings-contents a {
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.settings-contents a.on {
+  background: var(--bronze-soft);
+  color: var(--bronze-deep);
+}
+.settings-contents a.on::before,
+.toc-n {
+  display: none !important;
+}
+.settings .set-section .kv dt,
+.settings .set-section .kv dd {
+  border-bottom-color: var(--line-soft);
+}
+.settings .set-section .panel h2,
+.settings .set-section h2 {
+  font-family: var(--font-display) !important;
+  font-weight: 650 !important;
+  font-size: 18px !important;
+  letter-spacing: -0.01em !important;
+}
