@@ -74,6 +74,12 @@ body,
 .app {
   overscroll-behavior: none;
 }
-* {
+/* Only real scroll areas contain their overscroll. (On every element it
+   also caught clipped boxes such as the wall's cards, which then swallowed
+   the wheel instead of passing it to the page.) */
+.view-wrap,
+.inspector-scroll,
+.palette-list,
+.preview-body {
   overscroll-behavior: contain;
 }

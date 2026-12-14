@@ -181,27 +181,8 @@ p {
   letter-spacing: -0.01em;
 }
 
-/* Scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #d8cfbd transparent;
-}
-
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: #d8cfbd;
-  border-radius: 10px;
-  border: 3px solid transparent;
-  background-clip: content-box;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* Scrollbars: styled in 40-quiet.css. (scrollbar-color here made Chromium
+   ignore those styles, and its fixed beige thumb was invisible at night.) */
 
 @media (prefers-reduced-motion: reduce) {
   *,
