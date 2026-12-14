@@ -106,6 +106,6 @@ the last run (Settings → Shelves shows file counts and timestamps).
 
 ## Licence
 
-Mnemoteca is licensed under the Apache License, Version 2.0. Unless you say otherwise, anything you
+Loci is licensed under the Apache License, Version 2.0. Unless you say otherwise, anything you
 submit for inclusion is offered under the same licence (section 5 of the licence), with no extra
 terms or conditions.

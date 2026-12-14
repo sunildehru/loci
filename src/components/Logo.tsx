@@ -26,7 +26,7 @@ export function Logo({ size = 30 }: { size?: number }) {
 export function Wordmark() {
   return (
     <div className="wordmark">
-      <span className="wordmark-name">Mnemoteca</span>
+      <span className="wordmark-name">Loci</span>
       <span className="wordmark-sub">A library for your memory</span>
     </div>
   );

@@ -93,7 +93,7 @@ def main():
         report["checks"]["workflow_tab_body"] = js("return document.body.innerText.slice(0,5000)")
         assert "workflow" in report["checks"]["workflow_tab_body"].lower()
         report["checks"]["desktop_title"] = js("return document.title")
-        assert report["checks"]["desktop_title"] == "Mnemoteca", report["checks"]["desktop_title"]
+        assert report["checks"]["desktop_title"] == "Loci", report["checks"]["desktop_title"]
         initial = invoke("model_status")
         assert not initial["paddle"] and not initial["visual"], initial
         report["checks"]["initial_model_status"] = initial

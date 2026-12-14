@@ -1,17 +1,18 @@
-# Mnemoteca
+# Loci
 
 [![CI](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml/badge.svg)](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-15181d.svg)](LICENSE)
 
 **A library for your memory.**
 
-Mnemoteca turns the folders you choose into a private, searchable library: documents, code,
+Loci turns the folders you choose into a private, searchable library: documents, code,
 photos, email, notebooks, slides and spreadsheets. Find things by the words in them, by what they
 mean, or by what a photo shows; ask a question and get sentences quoted from your own files, with
 their sources. No account, no sync, no telemetry. Indexing, search and answers run on your
 computer; optional model downloads are the one explicit network exception.
 
-> *mnēmē* (memory) + *thēkē* (repository) — the same suffix as *bibliothēkē*, “library”.
+> *loci*, Latin for “places”: in the memory palace, the art of memory keeps what it recalls in
+> places. Loci was called Mnemoteca until 0.4; the repository, crates and data folder keep that name.
 
 ![The library, by day](docs/screenshots/01-library.png)
 
@@ -245,5 +246,5 @@ Licensed under the [Apache License, Version 2.0](LICENSE); see also [NOTICE](NOT
 to 0.3 were released under the MIT licence. Third-party notices for everything the app bundles are
 in [`public/licenses`](public/licenses).
 
-"Mnemoteca" and the Mnemoteca mark identify this project; the licence does not grant permission to use them
+"Loci" and the Loci mark identify this project; the licence does not grant permission to use them
 for other products (Apache-2.0, section 6).

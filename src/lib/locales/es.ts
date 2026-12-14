@@ -633,7 +633,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "dialog.chooseFolder": "Elegir una carpeta",
   "dialog.backup": "Hacer una copia de la biblioteca",
   "dialog.restore": "Restaurar una copia de la biblioteca",
-  "dialog.libraryFile": "Biblioteca de Mnemoteca",
+  "dialog.libraryFile": "Biblioteca de Loci",
   "count.files.one": "{n} archivo",
   "count.files.many": "{n} archivos",
   "count.photos.one": "{n} fotografía",

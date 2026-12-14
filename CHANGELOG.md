@@ -8,6 +8,13 @@ All notable changes to Mnemoteca are recorded here. The format follows
 
 ### Added
 
+- **Loci.** The app is renamed (from Mnemoteca) and redesigned as **the quiet library** after a
+  second round of research ([docs/DESIGN.md](docs/DESIGN.md)): Home is the library itself, a
+  wall of your files each shown as what it is, behind one field that searches or asks; Search
+  has a live preview with keyboard actions; a 64 px rail replaces the sidebar; the system
+  interface face with EB Garamond for reading; light and dark as twins; Lucide icons. The data
+  folder keeps its old identifier, so existing libraries open unchanged.
+
 - **Ask** (`Ctrl/⌘+J`): answers as sentences quoted verbatim from your files, scored by
   IDF-weighted coverage of the question, meaning similarity and source rank, each with a
   numbered source. "Not found in your library" when nothing answers. Optional summaries from a

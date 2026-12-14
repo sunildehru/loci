@@ -754,7 +754,7 @@ pub fn run() {
             let logs_dir = dir.join("logs");
             std::fs::create_dir_all(&logs_dir)?;
             let log_guard = init_logging(&logs_dir);
-            tracing::info!(version = env!("CARGO_PKG_VERSION"), "Mnemoteca starting");
+            tracing::info!(version = env!("CARGO_PKG_VERSION"), "Loci starting");
             // Surface persistence failures instead of silently losing a library
             // in an in-memory fallback that looks like a successful startup.
             privacy::apply_staged_restore(&dir.join("library.db"))?;
@@ -842,7 +842,7 @@ pub fn run() {
             watch::watched_shelves
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Mnemoteca");
+        .expect("error while running Loci");
 }
 
 #[cfg(test)]

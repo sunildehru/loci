@@ -1,77 +1,59 @@
-# Mnemoteca design
+# Loci design
 
-Mnemoteca looks like what it is: a private library, catalogued and printed for one reader. The
-interface takes its decisions from printed matter, the catalogue, the folio, the index card, the
-engraved frontispiece, rather than from the default look of web dashboards. This file is the
-reference every screen is held to.
+Loci is a tool you open to find something. Every screen is held to one question: does this
+help someone find, recall or trust what they kept? The library is the interface; the chrome
+recedes.
+
+The direction came from looking at the tools people praise for feeling good to use: mymind (the
+things you keep, shown as themselves, on a calm wall), Raycast (keyboard first, a list with a live
+preview, confirmations that never interrupt) and Apple's own apps (restraint, light and dark as
+equals). It replaced a print-inspired design (paper, engravings, serif everywhere) that looked
+distinctive in screenshots but added friction to daily use.
 
 ## Principles
 
-1. **Paper and ink, not glass.** Surfaces are flat paper. Structure comes from hairline rules,
-   margins and type, the way a page is built. No frosted glass, no blur behind panels.
-2. **One hue.** Bronze is the only accent, with oxblood kept for stamps and destructive actions.
-   Everything else is the warm neutral ramp of paper and ink. Shelves carry their bookcloth
-   colours because they identify something real.
-3. **Type does the work.** A deliberate pairing and a real scale: display sizes are much larger
-   than body text, labels much smaller and spaced. Hierarchy comes from size, weight and space
-   before boxes and borders.
-4. **Real things, not decoration.** Images are actual historical engravings of libraries; charts
-   draw the reader's own library; ornaments (fleuron, rules, stamps) come from bookmaking. A
-   gradient appears only where it means light: the night lamp.
-5. **Rules over cards.** Lists are ruled, like a ledger or an index. A card is used only for a
-   thing that is a card (a catalogue card, a library card).
-6. **Asymmetry with a grid.** Pages sit on a twelve-column measure with a wide main column and a
-   narrow margin column for notes and figures, not rows of equal tiles.
-7. **Calm, then quick.** Nothing moves without a reason; when something moves, it is short and
-   eased like paper. Reduced motion is always honoured.
+1. **Content first.** Show the files themselves: a photo as the photo, a passage as a quotation,
+   code as code, a spreadsheet as a table. Figures about the library come second.
+2. **One field.** Searching and asking start from a single field; a question is recognised and
+   sent to Ask. The field says what Enter will do before you press it.
+3. **Chrome recedes.** A 64 px rail for navigation, a 40 px title bar with only the view's name,
+   search, theme and window controls.
+4. **Colour means something.** One terracotta accent, taken from the arch mark, for selection and
+   for the one thing that needs you. Shelf colours identify shelves. Everything else is neutral.
+5. **Two voices of type.** The system's interface face (Segoe UI Variable, SF) for structure:
+   titles, labels, controls. EB Garamond for what you read and type: search fields, quotations,
+   passages, previews.
+6. **Light and dark are twins,** built from the same tokens, neither an afterthought.
+7. **Keyboard everywhere,** with the keys shown where the action is (preview actions, rail
+   labels, palette).
+8. **Motion explains.** Cards rise in as a page opens, a selection glides, the page area
+   rubber-bands at its ends; the window itself never moves. Reduced motion is honoured.
+9. **It behaves like a desktop app:** no browser context menu, the title bar drags the window,
+   no browser reload or print keys.
 
 ## Not allowed
 
-These are review failures, not style preferences:
+- Decoration that carries no information: ornaments, engravings, textures, decorative gradients.
+- Glass, blur or translucency on content surfaces.
+- Purple or blue-to-violet gradients, gradient text, glows.
+- Rows of identical feature cards, or dashboards of numbers where the content could be shown.
+- One icon standing for two things; generic icons where Lucide has the specific one.
+- Spaced-capital eyebrow labels that repeat the title.
+- Hard-coded interface text: every string comes from the catalog.
 
-- Purple, indigo or blue-to-violet gradients; gradient text; neon glows.
-- Glassmorphism or backdrop blur on content surfaces.
-- Rows of identical feature cards; oversized rounded containers (radius above 10 px on a panel).
-- A sans-serif used for everything; Inter as the interface face.
-- Emoji as icons; generic icons where a specific one exists; one icon standing for two things
-  (the old settings gear read as the theme's sun).
-- Decorative blobs, aurora backgrounds, "glow" behind headings.
-- Vague copy ("Supercharge your workflow"). Copy states what this library does for this reader.
+## Tokens
 
-## Type
+Light: canvas `#F6F5F2`, card `#FFFFFF`, ink `#1D1C1A`, secondary `#4F4C46` / `#76726B`, line
+`#E5E2DB`, accent `#B8562B`. Dark: canvas `#171615`, card `#22211F`, ink `#EFECE6`, accent
+`#E0794A`. Radii 4 / 6 / 8 / 12 px. Shadows are soft and short. The tokens live in
+`src/styles/40-quiet.css`; the accent keeps its older `--bronze` names so every view follows it.
 
-| Role | Face | Notes |
-|---|---|---|
-| Display and reading | **EB Garamond** (OFL) | Mastheads, titles, quotations, folio text; old-style figures in running text. |
-| Interface | **IBM Plex Sans** (OFL) | Controls, labels, metadata. Chosen for its archival, technical character and clear small sizes. |
-| Figures and codes | **IBM Plex Mono** (OFL) | Call numbers, paths, counts in ledgers. |
+## Icons
 
-Scale (px): 11 label · 13 UI · 15 body · 19 lead · 28 section · 44 title · 72 masthead. Labels are
-11 px, uppercase, tracked 0.14 em. Reading measure is 60 to 70 characters.
+[Lucide](https://lucide.dev) (ISC licence), 1.8 px strokes at 19 px in the rail.
 
-## Colour
+## Identity
 
-Paper `#F6F1E7`, card `#FDFAF3`, rule `#E3DACA`, ink `#1C1A17`, ink-2 `#3D3830`, ink-3 `#6E665A`,
-bronze `#A9824B`, deep bronze `#866237`, oxblood `#9B3D30`. Night inverts the ramp to warm ink-dark
-paper lit by one lamp; bronze lightens to `#D2A96E`. Text contrast is checked on the real
-surface, never on a translucent one.
-
-## Imagery
-
-Engravings come from museum open-access collections under CC0 and are credited where shown:
-
-- *Interior of a Library*, Daniel Marot the Elder, etching, published 1703 or 1712. The
-  Metropolitan Museum of Art, Harris Brisbane Dick Fund, 1930. CC0.
-  https://www.metmuseum.org/art/collection/search/426446
-- *A Scholar in His Study ("Faust")*, Rembrandt van Rijn, etching, drypoint and burin, c. 1652.
-  The Metropolitan Museum of Art, Gift of Henry Walters, 1917. CC0. Shown on Ask.
-  https://www.metmuseum.org/art/collection/search/373045
-
-They are prepared as printing plates: the ink lines are stored as a greyscale mask and printed in
-the theme's ink, so the same plate reads as black ink by day and lamplit ink at night.
-
-## Motion
-
-Durations 150 to 450 ms, ease-out `cubic-bezier(.22,1,.36,1)`. Page turns between views,
-highlights drawn like a pen stroke, stamps that land once. No hover bounces, no infinite loops
-except a live indexing indicator.
+The arch mark (an alcove of the memory palace, see BRAND.md), the terracotta accent, the
+shelves' colours, the serif voice of search and quotation, and Ask's promise made visible: every
+answer is a sentence quoted from your own files, with its source.

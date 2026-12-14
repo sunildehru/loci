@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mnemoteca",
+  "productName": "Loci",
   "version": "0.4.0",
   "identifier": "com.mnemoteca.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Mnemoteca",
+        "title": "Loci",
         "width": 1320,
         "height": 860,
         "minWidth": 980,
@@ -45,6 +45,6 @@
       "icons/icon.ico"
     ],
     "shortDescription": "A library for your memory",
-    "longDescription": "Mnemoteca indexes everything you have read, saved, written and coded into a private, offline library that you can search by meaning."
+    "longDescription": "Loci makes everything you have read, saved, written and photographed findable again: a private library on your own computer that you can search by words, by meaning and by what a photo shows."
   }
 }

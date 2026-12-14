@@ -637,7 +637,7 @@ const en = {
   "dialog.chooseFolder": "Choose a folder",
   "dialog.backup": "Back up the library",
   "dialog.restore": "Restore a library backup",
-  "dialog.libraryFile": "Mnemoteca library",
+  "dialog.libraryFile": "Loci library",
   "count.files.one": "{n} file",
   "count.files.many": "{n} files",
   "count.photos.one": "{n} photograph",

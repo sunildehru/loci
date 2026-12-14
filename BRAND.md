@@ -1,6 +1,7 @@
-# Mnemoteca — brand guide, 0.4
+# Loci — brand guide, 0.4
 
-> *mnēmē* (memory) + *thēkē* (repository). The suffix is the one in *bibliothēkē* — a library.
+> *loci*: the places of the memory palace. Formerly Mnemoteca; the identifier
+> `com.mnemoteca.desktop` is kept so existing libraries are found.
 
 **Tagline:** A library for your memory.
 

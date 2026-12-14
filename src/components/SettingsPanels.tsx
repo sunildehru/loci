@@ -145,7 +145,7 @@ export function LibraryDataPanel({ notify }: { notify: Notify }) {
   useEffect(() => { diagnostics().then(setDiag).catch(() => {}); }, []);
 
   const report = diag ? [
-    `Mnemoteca ${diag.version} on ${diag.os}/${diag.arch}`,
+    `${BRAND.name} ${diag.version} on ${diag.os}/${diag.arch}`,
     `schema ${diag.schema} · ${diag.shelves} shelves · ${diag.cards} cards · ${diag.chunks} passages · ${diag.embedded_images} photos embedded`,
     `OCR: ${diag.ocr_engines.join(", ") || "none"} · visual model: ${diag.visual_model ? "loaded" : "not loaded"} · index threads: ${diag.index_threads}`,
   ].join("\n") : "";

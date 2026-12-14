@@ -51,7 +51,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     }
 
     // English until the interface sends its own words (set_tray_labels).
-    let open = MenuItem::with_id(handle, "open", "Open Mnemoteca", true, None::<&str>)?;
+    let open = MenuItem::with_id(handle, "open", "Open Loci", true, None::<&str>)?;
     let search = MenuItem::with_id(handle, "search", "Quick search…", true, None::<&str>)?;
     let quit = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
     app.manage(TrayItems {
@@ -69,7 +69,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         ],
     )?;
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("Mnemoteca")
+        .tooltip("Loci")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => {
@@ -133,8 +133,8 @@ mod tests {
     #[test]
     fn labels_are_one_short_line() {
         assert_eq!(
-            clean_label("  Abrir Mnemoteca "),
-            Some("Abrir Mnemoteca".into())
+            clean_label("  Abrir Loci "),
+            Some("Abrir Loci".into())
         );
         assert_eq!(clean_label(""), None);
         assert_eq!(clean_label("   "), None);
