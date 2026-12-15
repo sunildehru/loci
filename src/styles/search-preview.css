@@ -164,3 +164,21 @@
   text-transform: none;
   color: var(--ink-3);
 }
+
+/* A PDF's first page, on the same soft desk as on the wall. */
+.pdf-first {
+  padding: 18px 22px 0;
+  background: var(--parchment-1);
+}
+.pdf-first img {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 2px 2px 0 0;
+  box-shadow: 0 1px 2px rgba(30, 25, 15, 0.1), 0 8px 20px -10px rgba(30, 25, 15, 0.25);
+}
+.inspector-pdf {
+  margin: -18px -18px 16px;
+}

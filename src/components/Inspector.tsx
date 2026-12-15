@@ -7,6 +7,7 @@ import { inspector } from "../lib/motion";
 import { ENGINE_LABEL, KIND_NAME, parseMeta, type Card, type CardDetail } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 import { Curation } from "./Curation";
+import { PdfFirstPage } from "./PdfFirstPage";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
 import { t, tn } from "../lib/i18n";
@@ -116,6 +117,7 @@ export function Inspector({
 
           <div className="inspector-scroll">
             <div className="inspector-page">
+            {card.kind === "pdf" && <PdfFirstPage key={card.path} path={card.path} className="inspector-pdf" />}
             {card.kind === "image" && (
               <motion.div
                 className="inspector-photo"

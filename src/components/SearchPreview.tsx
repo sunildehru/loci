@@ -3,6 +3,7 @@
 import { ExternalLink, FolderOpen, Link2, PanelRightOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getCard, imageSrc, openCard, revealCard } from "../lib/bridge";
+import { PdfFirstPage } from "./PdfFirstPage";
 import { bytes, homeShort, relative } from "../lib/format";
 import { highlight } from "../lib/highlight";
 import { t } from "../lib/i18n";
@@ -39,6 +40,8 @@ export function SearchPreview({ hit, terms, onInspect, notify }: {
     <aside className="preview" aria-label={t("preview.label")}>
       {hit.kind === "image" ? (
         <div className="preview-photo"><img src={imageSrc(hit.path)} alt={hit.title} draggable={false} /></div>
+      ) : hit.kind === "pdf" ? (
+        <PdfFirstPage key={hit.path} path={hit.path} className="preview-pdf" />
       ) : null}
       <div className="preview-body">
         <p className="preview-kind">{KIND_NAME[hit.kind]} · {hit.shelf_name}</p>
