@@ -10,6 +10,7 @@ import App from "./App";
 import { apply, readPref, resolve } from "./lib/theme";
 import { hydrateLibraryStorage } from "./lib/libraryStorage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Launch } from "./components/Launch";
 import { locale } from "./lib/i18n";
 import { installRubberBand } from "./lib/rubberBand";
 
@@ -43,6 +44,7 @@ void hydrateLibraryStorage().catch(() => {}).finally(() => ReactDOM.createRoot(d
   <React.StrictMode>
     <ErrorBoundary>
       <App />
+      <Launch />
     </ErrorBoundary>
   </React.StrictMode>,
 ));

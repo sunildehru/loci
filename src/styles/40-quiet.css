@@ -296,3 +296,24 @@ body {
   font-family: var(--font-display) !important;
   font-weight: 650 !important;
 }
+
+/* ---------- The launch moment ---------- */
+.launch {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(70% 60% at 50% 45%, #2a231b, #131110 70%);
+}
+.launch-mark {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  color: #e0a36a;
+}
+.launch-name {
+  font: 400 30px var(--font-serif);
+  letter-spacing: 0.02em;
+  color: #efe6d6;
+}
