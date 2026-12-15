@@ -1,7 +1,7 @@
 // The rail: the app's whole navigation in a 64 px column, so the library
 // itself gets the window. Labels appear beside each icon on hover or focus.
 import { motion } from "framer-motion";
-import { Bookmark, CalendarDays, Copy, LayoutGrid, MessageSquareQuote, PanelLeftClose, PanelLeftOpen, Plus, Search, SlidersHorizontal, Workflow, type LucideIcon } from "lucide-react";
+import { Bookmark, CalendarDays, Copy, LayoutGrid, MessageSquareQuote, Plus, Search, SlidersHorizontal, Workflow, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { BRAND } from "../brand";
 import { clothFor } from "../lib/binding";
@@ -86,7 +86,9 @@ export function Sidebar({
 
   return (
     <aside className={`sidebar rail${wide ? " wide" : ""}`} aria-label={BRAND.name}>
-      <button className="rail-logo" onClick={() => onView("library")} aria-label={BRAND.name} data-tip={wide ? undefined : BRAND.name}>
+      <button className="rail-logo" onClick={toggle} aria-expanded={wide}
+        aria-label={wide ? t("rail.collapse") : t("rail.expand")}
+        data-tip={wide ? undefined : `${t("rail.expand")}  ${mod()}\\`} title={wide ? `${t("rail.collapse")} (${mod()}\\)` : undefined}>
         <Logo size={24} />
       </button>
       {wide && <span className="rail-brand">{BRAND.name}</span>}
@@ -124,9 +126,6 @@ export function Sidebar({
       {stats && <span className="sr-only">{t("storage.note", { passages: stats.chunks, shelves: stats.shelves })}</span>}
       <RailButton label={t("nav.settings")} active={view === "settings"} wide={wide} onClick={() => onView("settings")}>
         <SlidersHorizontal size={19} strokeWidth={1.8} />
-      </RailButton>
-      <RailButton label={wide ? t("rail.collapse") : t("rail.expand")} keys={`${mod()}\\`} wide={wide} onClick={toggle}>
-        {wide ? <PanelLeftClose size={18} strokeWidth={1.8} /> : <PanelLeftOpen size={18} strokeWidth={1.8} />}
       </RailButton>
     </aside>
   );

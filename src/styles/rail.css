@@ -246,3 +246,15 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar.rail { transition: none; }
 }
+
+/* The mark is the toggle: it leans in a little when it will open the rail. */
+.rail-logo {
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease;
+}
+.rail-logo:hover {
+  transform: scale(1.06);
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+}
+.rail-logo:active {
+  transform: scale(0.96);
+}
