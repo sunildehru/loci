@@ -797,6 +797,8 @@ const en = {
   "preview.label": "Preview",
   "preview.inspect": "Details",
   "wall.moreColumns": "+{n} more columns",
+  "rail.expand": "Show names",
+  "rail.collapse": "Hide names",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -793,4 +793,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "preview.label": "Vista previa",
   "preview.inspect": "Detalles",
   "wall.moreColumns": "+{n} columnas más",
+  "rail.expand": "Mostrar nombres",
+  "rail.collapse": "Ocultar nombres",
 };

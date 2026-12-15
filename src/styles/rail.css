@@ -172,3 +172,77 @@
   background: var(--bronze-soft) !important;
   border: none !important;
 }
+
+/* ---------- The rail opened into a sidebar ---------- */
+.sidebar.rail {
+  transition: width 0.22s var(--ease-out);
+}
+.sidebar.rail.wide {
+  width: 224px;
+  align-items: stretch;
+  padding: 12px 10px;
+}
+.rail.wide .rail-logo {
+  margin-left: 2px;
+}
+.rail-brand {
+  position: absolute;
+  top: 22px;
+  left: 62px;
+  font: 650 16px var(--font-display);
+  color: var(--ink);
+}
+.rail.wide .rail-nav,
+.rail.wide .rail-shelves {
+  align-items: stretch;
+  width: auto;
+}
+.rail.wide .rail-btn,
+.rail.wide .rail-shelf {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: auto;
+  padding: 0 11px;
+}
+.rail.wide .rail-btn {
+  height: 36px;
+}
+.rail.wide .rail-shelf {
+  height: 30px;
+  padding: 0 14px;
+}
+.rail-label {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  overflow: hidden;
+  font: 500 13.5px var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+.rail-btn.on .rail-label {
+  color: var(--bronze-deep);
+  font-weight: 600;
+}
+.rail-keys,
+.rail-count {
+  position: relative;
+  z-index: 1;
+  font: 11.5px var(--font-sans);
+  color: var(--ink-4);
+}
+.rail.wide .rail-badge {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+.rail.wide .rail-shelves {
+  margin-top: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.rail { transition: none; }
+}
