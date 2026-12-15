@@ -132,10 +132,7 @@ mod tests {
 
     #[test]
     fn labels_are_one_short_line() {
-        assert_eq!(
-            clean_label("  Abrir Loci "),
-            Some("Abrir Loci".into())
-        );
+        assert_eq!(clean_label("  Abrir Loci "), Some("Abrir Loci".into()));
         assert_eq!(clean_label(""), None);
         assert_eq!(clean_label("   "), None);
         assert_eq!(clean_label("Salir\nahora"), None);
