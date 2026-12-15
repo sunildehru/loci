@@ -796,6 +796,7 @@ const en = {
   "search.inside": "Inside {shelf}.",
   "preview.label": "Preview",
   "preview.inspect": "Details",
+  "wall.moreColumns": "+{n} more columns",
 } as const;
 
 export type MessageKey = keyof typeof en;

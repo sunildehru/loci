@@ -1,12 +1,13 @@
 // The library wall: everything you keep, each shown as what it is.
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clothFor } from "../lib/binding";
-import { imageSrc, recentCards } from "../lib/bridge";
+import { imageSrc, pdfSrc, recentCards } from "../lib/bridge";
+import { pdfThumb } from "../lib/pdfThumb";
 import { relative } from "../lib/format";
 import { t, type MessageKey } from "../lib/i18n";
 import { KIND_NAME, type Card, type Shelf } from "../lib/types";
-import { faceFor } from "../lib/wall";
+import { displayTitle, faceFor, kindLabel } from "../lib/wall";
 import "../styles/wall.css";
 
 export type WallTab = "everything" | "recent" | "photos" | "documents" | "rediscover";
@@ -36,8 +37,45 @@ export function cardsForTab(cards: Card[], tab: WallTab, now = Date.now() / 1000
   }
 }
 
+/** A PDF's first page, drawn once it scrolls near the view; the printed page until then or if it cannot be drawn. */
+function PdfPage({ card, lead }: { card: Card; lead: string }) {
+  const [thumb, setThumb] = useState<string | null | undefined>(undefined);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let live = true;
+    const io = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      io.disconnect();
+      pdfThumb(pdfSrc(card.path)).then(t => { if (live) setThumb(t); });
+    }, { rootMargin: "400px" });
+    io.observe(el);
+    return () => { live = false; io.disconnect(); };
+  }, [card.path]);
+  return (
+    <span className="wall-pdf" ref={box}>
+      {thumb ? <img src={thumb} alt="" draggable={false} /> : <PrintedPage title={displayTitle(card)} lead={lead} pdf />}
+      <span className="wall-badge">PDF</span>
+    </span>
+  );
+}
+
+/** A miniature printed page: what a document looks like before you open it. */
+function PrintedPage({ title, lead, pdf }: { title: string; lead: string; pdf?: boolean }) {
+  return (
+    <span className={`wall-sheet${pdf ? " is-pdf" : ""}`}>
+      <span className="wall-paper">
+        <span className="wall-paper-title">{title}</span>
+        {lead ? <span className="wall-paper-text">{lead}</span> : <span className="wall-paper-lines" aria-hidden="true"><i /><i /><i /><i /></span>}
+      </span>
+    </span>
+  );
+}
+
 function WallCard({ card, shelf, index, onOpen }: { card: Card; shelf?: Shelf; index: number; onOpen: () => void }) {
   const face = faceFor(card);
+  const title = displayTitle(card);
   const source = `${shelf?.name ?? ""}${shelf ? " · " : ""}${relative(card.modified)}`;
   return (
     <motion.button
@@ -47,26 +85,24 @@ function WallCard({ card, shelf, index, onOpen }: { card: Card; shelf?: Shelf; i
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 18) * 0.025, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      aria-label={`${card.title}, ${KIND_NAME[card.kind]}`}
+      aria-label={`${title}, ${KIND_NAME[card.kind]}`}
     >
       {face.kind === "photo" && <img src={imageSrc(card.path)} alt="" loading="lazy" draggable={false} />}
+      {face.kind === "pdf" && <PdfPage card={card} lead={face.lead} />}
       {face.kind === "quote" && <blockquote>{face.text}</blockquote>}
       {face.kind === "code" && <pre>{face.lines.join("\n")}</pre>}
       {face.kind === "table" && (
-        <table>
-          <tbody>{face.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
-        </table>
-      )}
-      {face.kind === "doc" && (
-        <span className="wall-doc">
-          <span className="wall-k">{KIND_NAME[card.kind]}{card.ext ? ` · ${face.label}` : ""}</span>
-          <span className="wall-h">{card.title}</span>
-          {face.lead && <span className="wall-lead">{face.lead}</span>}
+        <span className="wall-table">
+          <table>
+            <tbody>{face.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+          </table>
+          {face.columns > 3 && <span className="wall-more">{t("wall.moreColumns", { n: face.columns - 3 })}</span>}
         </span>
       )}
+      {face.kind === "page" && <PrintedPage title={title} lead={face.lead} />}
       <span className="wall-cap">
-        {face.kind !== "doc" && <b>{card.title}</b>}
-        <span>{source}</span>
+        <b>{title}</b>
+        <span>{kindLabel(KIND_NAME[card.kind], card.ext)} · {source}</span>
       </span>
     </motion.button>
   );

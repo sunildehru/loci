@@ -875,3 +875,8 @@ export function onThisDay(limit = 12, today = new Date()): Card[] {
     .slice(0, limit)
     .map(({ c }) => detail(c.id)!.card);
 }
+
+/** The preview has one sample PDF; every sample PDF card shows its first page. */
+export function pdfFor(_path: string): string {
+  return "/demo/sample.pdf";
+}

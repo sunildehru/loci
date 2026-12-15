@@ -95,36 +95,6 @@
   font-weight: 600;
 }
 
-/* Other documents: kind, title in the serif, first line. */
-.wall-doc {
-  display: grid;
-  gap: 6px;
-  padding: 16px 16px 2px;
-}
-.kind-pdf .wall-doc {
-  border-top: 3px solid #c0392b;
-}
-.wall-k {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-4);
-}
-.wall-h {
-  font: 500 19px/1.18 var(--font-serif);
-  color: var(--ink);
-}
-.wall-lead {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 /* Caption: title and where it lives, with the shelf's colour. */
 .wall-cap {
   display: grid;
@@ -141,7 +111,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wall-cap span::before {
+.wall-cap > span::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -162,4 +132,122 @@
     transform: none;
     transition: none;
   }
+}
+
+/* ---------- Documents as pages ---------- */
+/* The printed page: a sheet of paper on a soft desk, title and opening text. */
+.wall-sheet {
+  display: block;
+  padding: 16px 18px 0;
+  background: var(--parchment-1);
+}
+.wall-paper {
+  display: grid;
+  gap: 8px;
+  min-height: 150px;
+  max-height: 240px;
+  overflow: hidden;
+  padding: 18px 18px 16px;
+  border-radius: 3px 3px 0 0;
+  background: #fffefb;
+  box-shadow: 0 1px 2px rgba(30, 25, 15, 0.08), 0 6px 16px -8px rgba(30, 25, 15, 0.18);
+  color: #2a2722;
+  /* The page runs off the bottom of the card, like a sheet in a tray. */
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent);
+  mask-image: linear-gradient(180deg, #000 78%, transparent);
+}
+:root[data-theme="night"] .wall-paper {
+  background: #ece8e0;
+}
+.wall-paper-title {
+  font: 600 15px/1.25 var(--font-serif);
+  color: #1d1c1a;
+}
+.wall-paper-text {
+  font: 400 11.5px/1.55 var(--font-serif);
+  color: #4f4c46;
+}
+.wall-paper-lines {
+  display: grid;
+  gap: 7px;
+  padding-top: 4px;
+}
+.wall-paper-lines i {
+  height: 4px;
+  border-radius: 2px;
+  background: #e4e0d8;
+}
+.wall-paper-lines i:nth-child(2) { width: 92%; }
+.wall-paper-lines i:nth-child(3) { width: 96%; }
+.wall-paper-lines i:nth-child(4) { width: 64%; }
+/* Slides are wide pages. */
+.kind-slide .wall-paper {
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  border-radius: 3px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.kind-slide .wall-sheet {
+  padding-bottom: 16px;
+}
+
+/* PDFs: the real first page, on the same desk, with a PDF badge. */
+.wall-pdf {
+  position: relative;
+  display: block;
+  background: var(--parchment-1);
+}
+.wall-pdf img {
+  display: block;
+  width: calc(100% - 36px);
+  margin: 16px 18px 0;
+  max-height: 300px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 2px 2px 0 0;
+  box-shadow: 0 1px 2px rgba(30, 25, 15, 0.1), 0 6px 16px -8px rgba(30, 25, 15, 0.22);
+}
+.wall-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #c0392b;
+  color: #fff;
+  font: 700 10px/1.5 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+
+/* Spreadsheets: a small table with a header row. */
+.wall-table {
+  display: block;
+  padding: 14px 16px 2px;
+}
+.face-table table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+.face-table td {
+  padding: 5px 6px;
+  border: 1px solid var(--line-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.face-table tr:first-child td {
+  background: var(--parchment-1);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.wall-more {
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--ink-4);
 }

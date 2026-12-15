@@ -792,4 +792,5 @@ export const es: Partial<Record<MessageKey, string>> = {
   "search.inside": "Dentro de {shelf}.",
   "preview.label": "Vista previa",
   "preview.inspect": "Detalles",
+  "wall.moreColumns": "+{n} columnas más",
 };

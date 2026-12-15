@@ -175,6 +175,12 @@ export async function pickFolder(): Promise<string | null> {
   return typeof result === "string" ? result : null;
 }
 
+/** A URL pdf.js can fetch a shelf's PDF from (the asset protocol on desktop). */
+export function pdfSrc(path: string): string {
+  if (!isDesktop) return mock.pdfFor(path);
+  return convertFileSrc(path);
+}
+
 export function imageSrc(path: string): string {
   if (!isDesktop) return mock.imageFor(path);
   return convertFileSrc(path);
