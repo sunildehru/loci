@@ -70,7 +70,7 @@ export function HomeView({ state, activeShelf, onOpenCard, onPeek, onSearch, onA
     <div className="view home">
       <header className="home-head">
         <form className="home-find" role="search" onClick={() => field.current?.focus()} onSubmit={e => { e.preventDefault(); submit(); }}>
-          <Search className="home-find-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
+          <Search className="home-find-icon" strokeWidth={1.6} aria-hidden="true" />
           <input ref={field} value={query} onChange={e => setQuery(e.target.value)} placeholder={shelf ? t("home.findIn", { shelf: shelf.name }) : t("home.find")}
             aria-label={t("home.findLabel")} autoComplete="off" spellCheck={false} />
           {query.trim() ? (
