@@ -41,16 +41,6 @@
 .welcome-body {
   min-height: 330px;
 }
-.welcome-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  margin-bottom: 18px;
-  border-radius: 8px;
-  background: var(--card);
-  box-shadow: var(--shadow-md);
-}
 .welcome h2 {
   margin: 0;
   font-family: var(--font-serif);

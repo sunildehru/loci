@@ -1,4 +1,4 @@
-//! Mnemoteca core: a local-first library index.
+//! Loci core: a local-first library index.
 //!
 //! Text is chunked, stored in SQLite, indexed with FTS5 for lexical retrieval,
 //! and re-ranked with a deterministic hashed-embedding sketch so that near-miss

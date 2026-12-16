@@ -44,10 +44,8 @@
 }
 
 /* Serif text uses old-style figures, as a book would; tables and counts keep lining ones. */
-.lead-excerpt,
-.inspector.folio .inspector-body,
-.otd-title,
-.timeline-title {
+
+.inspector.folio .inspector-body{
   font-variant-numeric: oldstyle-nums proportional-nums;
 }
 /* Labels set like a book's running heads: serif capitals, small and

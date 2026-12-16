@@ -140,7 +140,6 @@ body {
 }
 /* The remaining small labels are quiet sentence case, not spaced capitals. */
 .eyebrow,
-.story-label,
 .inspector-label,
 .panel-note,
 .settings-contents .eyebrow {
@@ -158,9 +157,6 @@ body {
 }
 
 /* Ask: the question and its answers; no picture beside them. */
-.ask-plate {
-  display: none !important;
-}
 .ask-head {
   min-height: 0 !important;
   padding-right: 0 !important;

@@ -1,6 +1,6 @@
 //! Tiered text recognition.
 //!
-//! Mnemoteca prefers the best engine the machine can offer, in this order:
+//! Loci prefers the best engine the machine can offer, in this order:
 //!
 //! 1. the operating system's own OCR — Apple Vision on macOS, the Windows
 //!    Media OCR engine on Windows. Both are free, fast and already installed.

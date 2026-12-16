@@ -12,14 +12,25 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+// Screenshots show the app in use, not the first-run welcome.
+await page.addInitScript(() => localStorage.setItem("mnemoteca.welcome.v1", "done"));
 const wait = (ms) => page.waitForTimeout(ms);
 const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, scale: "css" });
 try {
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".bay").first().waitFor({ state: "visible" });
+  await page.locator(".wall-card:not(.skeleton)").first().waitFor({ state: "visible" });
   await wait(1400);
   await shot("01-library");
+
+  // Quick Look on a PDF from the wall.
+  await page.locator(".wall-card.kind-pdf").first().focus();
+  await page.keyboard.press("Space");
+  await page.locator(".ql .pdf-first img").waitFor({ state: "visible" });
+  await wait(700);
+  await shot("16-quick-look");
+  await page.keyboard.press("Escape");
+  await page.locator(".ql").waitFor({ state: "hidden" });
 
   // A phrase matching a photograph by appearance rather than filename text.
   await page.keyboard.press("Control+f");
@@ -104,18 +115,18 @@ try {
 
   await page.evaluate(() => localStorage.setItem("mnemoteca.theme", "night"));
   await page.reload({ waitUntil: "networkidle" });
-  await page.locator(".lead").waitFor({ state: "visible" });
+  await page.locator(".wall-card:not(.skeleton)").first().waitFor({ state: "visible" });
   await wait(1400);
   await shot("14-night");
 
   // The same library in Spanish, by day.
   await page.evaluate(() => { localStorage.setItem("mnemoteca.theme", "light"); localStorage.setItem("mnemoteca.locale", "es"); });
   await page.reload({ waitUntil: "networkidle" });
-  await page.locator(".lead").waitFor({ state: "visible" });
+  await page.locator(".wall-card:not(.skeleton)").first().waitFor({ state: "visible" });
   await wait(1400);
   await shot("15-spanish");
   await page.evaluate(() => { localStorage.removeItem("mnemoteca.locale"); localStorage.removeItem("mnemoteca.theme"); });
 } finally {
   await browser.close();
 }
-console.log(`Fifteen browser-mock screenshots saved to ${OUT}`);
+console.log(`Sixteen browser-mock screenshots saved to ${OUT}`);

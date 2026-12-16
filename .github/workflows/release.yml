@@ -71,7 +71,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Mnemoteca ${{ github.ref_name }}
+          releaseName: Loci ${{ github.ref_name }}
           releaseBody: ${{ needs.notes.outputs.body }}
           releaseDraft: true
           prerelease: false

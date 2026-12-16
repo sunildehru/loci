@@ -28,10 +28,6 @@
   color: var(--ink-4);
 }
 
-.timeline-group + .timeline-group {
-  margin-top: 10px;
-}
-
 /* Search recipes stay with the query rather than behind preferences. */
 .search-tools {display:flex;align-items:center;gap:10px;margin:13px 0 2px;}
 .scope-tool,.save-query {display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-size:12px;}

@@ -110,8 +110,8 @@ const seeds: Seed[] = [
   },
   {
     shelf: 3,
-    title: "Mnemoteca — demo day deck",
-    path: "/Users/sunildehru/work/mnemoteca/deck/demo-day.pptx",
+    title: "Loci — demo day deck",
+    path: "/Users/sunildehru/work/loci/deck/demo-day.pptx",
     ext: "pptx",
     kind: "slide",
     meta: '{"pages":12}',
@@ -129,7 +129,7 @@ const seeds: Seed[] = [
     meta: '{"author":"Sunil Dehru"}',
     size: 34_000,
     excerpt:
-      "Ink and parchment. Garamond for display, Inter for the interface. The logo is a shelf of books with one leaning — the memory that doesn't fit the grid.",
+      "Quiet, like a library. The system face for the interface, Garamond for reading. The mark is an arch over three volumes, one leaning — the memory that doesn't fit the grid.",
     age: 4 * D,
   },
 
@@ -258,14 +258,14 @@ const seeds: Seed[] = [
   },
   {
     shelf: 3,
-    title: "Mnemoteca brand guide",
-    path: "/Users/sunildehru/work/mnemoteca/BRAND.md",
+    title: "Loci brand guide",
+    path: "/Users/sunildehru/work/loci/BRAND.md",
     ext: "md",
     kind: "doc",
     meta: "{}",
     size: 7_900,
     excerpt:
-      "Quiet confidence. The product should feel like a reading room, not a dashboard. Bronze is the accent; oxblood marks errors and destructive actions.",
+      "Quiet confidence. The product should feel like a reading room, not a dashboard. Terracotta is the one accent; everything else is ink on paper.",
     age: 16 * D,
   },
   {

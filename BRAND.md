@@ -9,9 +9,9 @@
 
 ## Positioning and claims
 
-Mnemoteca is a private, local-first library for files you choose to index. It is a librarian’s index,
-not a chatbot: read documents, rediscover photographs and return to the source. The 0.3 story is
-**a personal reading room with local recognition**, not “everything understood automatically”.
+Loci is a private, local-first library for files you choose to index. It is a librarian’s index,
+not a chatbot: find documents, rediscover photographs and return to the source. The 0.4 story is
+**a quiet library you can see and ask**, not “everything understood automatically”.
 
 Say “index files in your connected folders” rather than “reads every file on your machine”. A card
 can be searchable by filename without readable content. Explain skipped files, unsupported formats
@@ -43,9 +43,13 @@ normal connection metadata, and opening a source launches an external applicatio
 
 | Context | Form |
 |---|---|
-| Product, window and docs | **Mnemoteca** |
-| Repository and package identifiers | `mnemoteca` |
-| Avoid | Mnemoteca™, MNEMOTECA, “the Mnemoteca app” |
+| Product, window and docs | **Loci** |
+| Repository | `loci` (github.com/sunildehru/loci) |
+| Crate, CLI and data-folder identifiers | `mnemoteca` (kept so existing libraries and scripts keep working) |
+| Avoid | LOCI, Loci™, “the Loci app”, “Loci AI” |
+
+The code is Apache-2.0; the licence does not cover the name or the mark (section 6), so forks
+and other products should not present themselves as Loci.
 
 The command line is `mnemoteca` (lowercase, as typed). Call it "the command line" or "the CLI";
 its MCP mode is "the MCP server".
@@ -53,10 +57,10 @@ its MCP mode is "the MCP server".
 | Term | Meaning |
 |---|---|
 | **Shelf** | A connected source folder. Watched for changes while the app is open, unless its rules say otherwise. |
-| **Chapter** | The story UI’s visual presentation of a shelf, not another storage entity. |
 | **Card** | One indexed file; its content may be extracted or filename-only. |
 | **Passage** | A searchable chunk, including fallback filename/metadata text. |
-| **Memory of the day** | Deterministic day-based lead selected from recent cards. |
+| **Wall** | Home: recent files shown as what they are, under the find-or-ask field. |
+| **Quick Look** | A large preview over the page (`Space`), without opening the inspector. |
 | **Workflow** | A fixed local recipe you run on demand, with operation-backed step states. |
 | **Saved search** | A locally retained phrase with its shelf scope and file type. |
 | **Visual index** | Stored CLIP image embeddings, not OCR text. |
@@ -65,20 +69,16 @@ its MCP mode is "the MCP server".
 | **Collection** | Cards gathered by hand, or a *smart* collection kept filled by a saved search. |
 | **Tidy** | Identical files and look-alike photos, shown side by side. It never deletes. |
 | **Rules** | A shelf's choices: what to leave out, whether to watch, what photo metadata to keep. |
-| **Night reading room** | The dark theme. "Daylight" for the light one. |
+| **Dark** / **Light** | The two themes, designed as twins. "System" follows the OS. |
 
-## Story UI
+## The library wall
 
-The library is an editorial reading room rather than a metrics dashboard. A dated masthead and
-large greeting introduce a lead file; shelf chapters and a restrained timeline invite browsing;
-a ledger keeps counts available without dominating the page. Photographs can lead with real imagery
-and EXIF, while document leads use excerpts and typography. Do not imply that excerpts are generated
-summaries. The recent timeline reflects file modification timestamps, not proven acquisition time.
-The featured lead deterministically prefers annotated/excerpt-bearing photographs in the current
-recent-card set for the local calendar day, falling back to the newest modified file when there are
-no photos. It is not an exhaustive whole-library selection or background daily job. The current
-browser greeting name is a fixed sample string; the native greeting has no sample name. Neither
-is an account or identity feature.
+Home is the library itself, not a dashboard about it. Each file appears as what it is: a photo as
+the photo, a PDF as its real first page, a document by a line worth quoting or as a printed page,
+code as code, a spreadsheet as its first rows. Quoted lines are the file's own words, never
+generated summaries. Tabs (everything, recent, photos, documents, rediscover) filter the same
+wall; times are file modification times, not proven acquisition times. One field above it
+searches, or asks when what you type reads like a question.
 
 Workflows are on-demand recipes, not schedules, bots or a general-purpose automation editor.
 Show pending/running/completed/failed/cancelled/skipped steps according to actual operations, not
@@ -93,71 +93,67 @@ presented as verified capture provenance.
 
 ## Color
 
-The current tokens live in `src/styles.css`; use them rather than historical palette values.
+The tokens live in `src/styles/40-quiet.css` (the accent keeps its historical `--bronze` names).
+Light and dark are twins: the same roles, tuned separately.
 
-| Token | Hex | Use |
-|---|---|---|
-| Ink | `#15181D` | Primary text and buttons |
-| Secondary ink | `#3A3F47` | Supporting text |
-| Muted ink | `#6A6F78` | Metadata |
-| Canvas | `#F4F1E9` | Warm parchment background |
-| Paper | `#FBF9F4` | Working surface |
-| Card | `#FFFDF8` | Card backgrounds |
-| Line | `#E7E1D4` | Hairline separators |
-| Bronze | `#A9824B` | Accents and selection |
-| Deep bronze | `#866237` | Stronger accent text |
-| Bronze soft | `#F1E7D4` | Selected/highlight surfaces |
-| Oxblood | `#7A2E2E` | Errors and destructive actions |
-| Moss | `#5B7A5E` | Positive status |
+| Role | Light | Dark | Use |
+|---|---|---|---|
+| Ink | `#1D1C1A` | `#EFECE6` | Primary text |
+| Secondary ink | `#4F4C46` | `#C8C4BC` | Supporting text |
+| Muted ink | `#76726B` | `#98948C` | Metadata |
+| Canvas | `#F6F5F2` | `#171615` | The page |
+| Card | `#FFFFFF` | `#22211F` | Files on the wall, panels |
+| Line | `#E5E2DB` | `#2E2C29` | Hairlines |
+| Accent (terracotta) | `#B8562B` | `#E0794A` | The one accent: selection, focus, the active place |
+| Error | `#B3261E` | `#F2867A` | Errors and destructive actions |
+| Positive | `#2F8A5B` | `#5FC48F` | Done, healthy |
 
-Check text and focus contrast on the real surface. Bronze is primarily an accent; do not assume every tint is safe for
-small text. Color must not be the only indication of selection, recognition or errors.
+There is one accent and it means "here" or "this one". Check text and focus contrast on the real
+surface; color is never the only sign of selection, recognition or errors.
 
 ## Typography and logo
 
-**EB Garamond** supplies headlines, featured titles, quotations and display numerals. **IBM Plex
-Sans** handles body text, controls and metadata, and **IBM Plex Mono** call numbers, paths, codes
-and figures that line up. (Inter was retired in 0.4: as the default face of generated interfaces
-it made the app look like one.) Display
-serifs should feel editorial, not ornamental; long paths need truncation with a way to inspect or
-copy the original.
+The interface uses the **system face** (Segoe UI Variable on Windows, SF Pro on macOS), so Loci
+feels native. **EB Garamond** (bundled, OFL) is the reading voice: the find field, quoted lines,
+documents and answers. **Cascadia Code** / SF Mono set paths and code. Inter and IBM Plex were
+retired in 0.4. Long paths are truncated with a way to inspect or copy the original.
 
-The logo is an alcove of the memory palace: a keystoned arch over a softly lit niche, two gilt-banded
-volumes standing in it and a third leaning against the arch, the memory that refuses the grid, all on
-a shelf line. The art of memory placed what it kept in the niches of an imagined building; the mark
-is one such niche. It is drawn in gold on a lamp-lit ink rounded square (the night room's palette), in
-the app icon and in the sidebar alike, so it does not invert with the theme. Preserve clear space
-equal to one volume's width; the arch must stay legible at 16 px, where the bands drop out.
-The mark is `src/components/Logo.tsx`; the 1024 px icon master is rendered from it, and
-`pnpm tauri icon` generates `src-tauri/icons/` and `public/favicon.png` from that master.
+The mark is a *locus*: a keystoned arch over three volumes, the third leaning against the arch,
+the memory that refuses the grid, all on a shelf line. It is drawn in warm gold on an ink rounded
+square, in the app icon and the rail alike, so it does not invert with the theme. Keep clear space
+equal to one volume's width; the arch must stay legible at 16 px, where the bands drop out. The
+mark is `src/components/Logo.tsx` (the launch animation draws the same paths in
+`src/components/Launch.tsx`). The platform icons in `src-tauri/icons/` come from
+`pnpm tauri icon <master.png>`, with a master rendered from that SVG on its tile; `public/favicon.png`
+is the same mark.
 
-## Paper and ink
+## Surfaces
 
-Surfaces are **flat paper**: hairline rules, a faint paper grain by day, one warm lamp at night, and
-no backdrop blur anywhere. Structure comes from rules, margins and type; a card is used only for
-something that is a card. Radius tokens run from 3 to 10 px. Pictures are real engravings from
-museum open-access collections, printed in the theme's ink. The full system, its ban list and the
-image credits are in [`docs/DESIGN.md`](docs/DESIGN.md).
+Flat and quiet: a plain canvas, white cards with a soft shadow for things that are things (files,
+panels, dialogs), hairlines for everything else, and no backdrop blur. Content provides the
+color: photos, pages, the accent. The full system and its ban list are in
+[`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Motion
 
-Motion explains cause and effect rather than decorating the archive. Shared presets in
-`src/lib/motion.ts` include a 320 ms view entrance, 35 ms list stagger, spring inspector
-(stiffness 380, damping 34, mass 0.9), and a soft-spring palette entering from scale 0.97.
-Story sections use restrained rises/fades; count-ups and progress show changing state.
+Motion says where something came from or went, then gets out of the way. Shared presets are in
+`src/lib/motion.ts`: views settle in over 300 ms (a few pixels along the direction of travel) and
+the old one fades in 120 ms; the inspector arrives on a spring (stiffness 380, damping 34); the
+palette and Quick Look scale in from about 0.95. Wall cards rise in a short stagger; photos lean in
+slightly under the pointer. Overscrolling stretches only the page you are on. The launch animation
+lasts under a second and any key or click skips it.
 
-Respect `prefers-reduced-motion`: Framer Motion is wrapped in `MotionConfig reducedMotion="user"`
-and CSS includes a reduced-motion override. Confirm the result manually; do not promise every
-transition is literally instantaneous. Animation must never be the sole evidence that indexing,
-a download or model inference actually completed.
+Respect `prefers-reduced-motion`: Framer Motion is wrapped in `MotionConfig reducedMotion="user"`,
+CSS has a reduced-motion override, and the launch animation does not play. Animation is never the
+only evidence that indexing, a download or model inference actually completed.
 
 ## Review assets
 
-The browser capture set is `docs/screenshots/01-library.png`, `02-search.png`, `03-inspector.png`,
-`04-document.png`, `05-palette.png`, `06-indexing.png`, `07-settings.png` and the workflows review
-`08-workflows.png` (visual layout board in `docs/brand-board.png`). Keep the sequence aligned with `scripts/shots.mjs`. `docs/demo.mp4` is a browser
-sample interaction recording. Use sanitized data in captures; real paths and EXIF/GPS can disclose
-private information. Native behavior requires the separate QA pass in `docs/TESTING.md`.
+The browser capture set is `docs/screenshots/01-library.png` to `16-quick-look.png`, produced by
+`scripts/shots.mjs`; keep the two in step. The one-page summary of the mark, colours, type and both
+themes is `docs/brand-board.png`. Use sanitized data in captures; real paths and EXIF/GPS
+can disclose private information. Native behavior requires the separate QA pass in
+`docs/TESTING.md`.
 
 ## 0.4 voice notes
 
@@ -165,5 +161,5 @@ private information. Native behavior requires the separate QA pass in `docs/TEST
   an assistant persona. A local summary is labelled with the model's name and "on this computer".
 - Meaning search is "finds passages by meaning", not "understands your files".
 - Deleting language is exact: *forget* removes a card from the library; files are never deleted by
-  Mnemoteca. Tidy shows copies; it does not clean up.
-- Night is a reading room by lamplight: warm walnut and bronze, never pure black or blue-grey.
+  Loci. Tidy shows copies; it does not clean up.
+- Dark is warm charcoal with the same terracotta, never pure black or blue-grey.

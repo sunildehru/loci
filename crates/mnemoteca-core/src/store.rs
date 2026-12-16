@@ -163,7 +163,7 @@ impl Store {
             .query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if current > SCHEMA_VERSION {
             return Err(Error::Open(format!(
-                "this library was created by a newer Mnemoteca (schema {current},                  this build understands {SCHEMA_VERSION})"
+                "this library was created by a newer version of Loci (schema {current}; this build understands {SCHEMA_VERSION})"
             )));
         }
         for (i, step) in MIGRATIONS.iter().enumerate() {
@@ -431,7 +431,7 @@ impl Store {
         Ok(())
     }
 
-    /// Check that `path` is a Mnemoteca library this build can open, without
+    /// Check that `path` is a Loci library this build can open, without
     /// modifying it. Used before restoring a backup.
     pub fn inspect_backup(path: &Path) -> Result<(i64, i64)> {
         let conn = Connection::open_with_flags(
@@ -442,12 +442,12 @@ impl Store {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version > SCHEMA_VERSION {
             return Err(Error::Invalid(
-                "that backup was made by a newer Mnemoteca".into(),
+                "that backup was made by a newer version of Loci".into(),
             ));
         }
         let cards: i64 = conn
             .query_row("SELECT COUNT(*) FROM cards", [], |r| r.get(0))
-            .map_err(|_| Error::Invalid("that file is not a Mnemoteca library".into()))?;
+            .map_err(|_| Error::Invalid("that file is not a Loci library".into()))?;
         let ok: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
         if ok != "ok" {
             return Err(Error::Invalid(format!("that backup is damaged: {ok}")));

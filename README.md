@@ -1,7 +1,16 @@
 # Loci
 
-[![CI](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml/badge.svg)](https://github.com/sunildehru/mnemoteca/actions/workflows/ci.yml)
+[![CI](https://github.com/sunildehru/loci/actions/workflows/ci.yml/badge.svg)](https://github.com/sunildehru/loci/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sunildehru/loci?include_prereleases&color=b8562b)](https://github.com/sunildehru/loci/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-15181d.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-15181d.svg)](#installing)
+
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app)
+[![Rust](https://img.shields.io/badge/Rust-1.100-b7410e.svg?logo=rust&logoColor=white)](rust-toolchain.toml)
+[![React 18](https://img.shields.io/badge/React-18-61dafb.svg?logo=react&logoColor=black)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg?logo=typescript&logoColor=white)](tsconfig.json)
+[![Local-first](https://img.shields.io/badge/local--first-no%20account%20%C2%B7%20no%20telemetry-2f8a5b.svg)](#privacy-and-local-data)
+[![Languages](https://img.shields.io/badge/languages-English%20%7C%20Espa%C3%B1ol-15181d.svg)](#the-interface)
 
 **A library for your memory.**
 
@@ -12,12 +21,15 @@ their sources. No account, no sync, no telemetry. Indexing, search and answers r
 computer; optional model downloads are the one explicit network exception.
 
 > *loci*, Latin for “places”: in the memory palace, the art of memory keeps what it recalls in
-> places. Loci was called Mnemoteca until 0.4; the repository, crates and data folder keep that name.
+> places. Loci was called Mnemoteca until 0.4; the crates, the command line and the data folder keep that name.
 
 ![The library, by day](docs/screenshots/01-library.png)
 
 ## What is new in 0.4
 
+- **A library you can see**: Home is a wall of your files, each shown as what it is: a photo, a
+  PDF's first page, a line worth quoting, code, the first rows of a table. One field above it
+  searches, or asks when you type a question. Press `Space` on any file for a **Quick Look**.
 - **Ask** (`Ctrl/⌘+J`): answers quoted verbatim from your files, each with a numbered source.
   Optionally, a model running *on this computer* can add a short cited summary.
 - **Meaning search**: an optional 34 MB model (bge-small) finds passages that share no words with
@@ -26,20 +38,24 @@ computer; optional model downloads are the one explicit network exception.
   `tag:receipts`, `after:2024-03`, `year:2023`, `size:>5mb`, `has:gps`. Filters show as chips you
   can remove; misspellings get a *did you mean*.
 - **Timeline and Places**: your files month by month, and geotagged photos on an offline map.
-- **On this day**: what you made or photographed on today's date in earlier years.
+- **Rediscover**: files you have not opened in a long while, one tab away on the wall.
 - **Tags, margin notes and collections** (manual or *smart*, kept filled by a search), all searchable.
 - **Tidy**: identical files and look-alike photos, side by side. Nothing is deleted from the app.
 - **Live watching**, per-shelf **exclusions** and `.gitignore`, and per-shelf **photo privacy**.
 - **Scanned PDFs** are read page by page; **email**, **Jupyter notebooks**, legacy **.xls/.ods**
   and the **text inside ZIP archives** are indexed.
 - **In English or Spanish**, following your system or a choice in Settings.
-- A **night reading room** theme, a first-run welcome, a global quick-search shortcut
+- **Dark and light** themes, a first-run welcome, a global quick-search shortcut
   (`Ctrl/⌘+Shift+Space`) and a tray icon.
 - A **command line** and a read-only **MCP server** (`mnemoteca mcp`) for AI assistants.
 - Under the hood: search no longer waits for indexing, indexing runs in parallel, the schema is
   versioned, logs are local, and the interface is built from generated, type-checked bindings.
 
 The full list is in the [changelog](CHANGELOG.md).
+
+| Quick Look | Search with a live preview |
+|---|---|
+| ![Quick Look on a PDF](docs/screenshots/16-quick-look.png) | ![Search with a preview](docs/screenshots/03-inspector.png) |
 
 | Ask | Search, understood |
 |---|---|
@@ -49,9 +65,9 @@ The full list is in the [changelog](CHANGELOG.md).
 |---|---|
 | ![Timeline](docs/screenshots/10-timeline.png) | ![Places](docs/screenshots/11-places.png) |
 
-| Inspector with tags, margin and related | Night reading room |
+| A document, open in the inspector | Dark |
 |---|---|
-| ![Inspector](docs/screenshots/03-inspector.png) | ![Night](docs/screenshots/14-night.png) |
+| ![A document in the inspector](docs/screenshots/04-document.png) | ![Dark](docs/screenshots/14-night.png) |
 
 | Settings, with the language choice | En español |
 |---|---|
@@ -152,14 +168,15 @@ model is reached on this computer only. There is no cloud search and no telemetr
 
 ## The interface
 
-The library reads like a journal: a dated masthead, a *memory of the day* (an original photo with
-annotations, never a "(1)" copy), *on this day* from earlier years, shelf chapters, a recent-files
-timeline and a ledger. Search, Ask, Timeline, Collections, Tidy and Workflows are one click or
-keystroke away; the inspector slides in with the file, its EXIF, tags, a ruled margin for notes,
-collections, related cards and *forget*. Warm parchment by day, walnut and lamplight by night (or
-following the system), EB Garamond for the voice and Inter for the work. Every control has a
-visible keyboard focus, the OS high-contrast and reduced-motion settings are respected, and the
-command palette (`Ctrl/⌘+K`) reaches everything, including *Search for…* and *Ask: …* any phrase.
+Home is the library itself: a wall of your files, each shown as what it is, under one field that
+searches or asks (`/` focuses it; you can also just start typing). `Space` on a file gives a Quick
+Look; `Enter` opens the inspector with the file, its EXIF, tags, a margin for notes, collections,
+related cards and *forget*. Search shows a live preview beside the results, with each action's
+keys. Ask, Timeline, Collections, Tidy and Workflows are one click or keystroke away on the rail,
+which the Loci mark widens into a sidebar with names. Light and dark are twins (or follow the
+system); the system face for the interface, EB Garamond for reading. Every control has a visible
+keyboard focus, the OS high-contrast and reduced-motion settings are respected, and the command
+palette (`Ctrl/⌘+K`) reaches everything, including *Search for…* and *Ask: …* any phrase.
 
 ## Command line and MCP
 
@@ -193,6 +210,23 @@ assistants you are comfortable sharing those files with.
 
 Indexing walks once, extracts/recognises/embeds on a worker pool, and writes on one thread; reads
 use separate WAL connections, so search stays instant mid-scan.
+
+## Installing
+
+Download the installer for your system from the [releases page](https://github.com/sunildehru/loci/releases): `.exe` or `.msi` for Windows,
+`.dmg` for macOS, `.deb` or AppImage for Linux. Check it against `SHA256SUMS.txt` from the same
+release.
+
+The installers are not code-signed yet, so the first launch asks for a confirmation:
+
+- **Windows**: SmartScreen says "Windows protected your PC". Choose *More info*, then *Run
+  anyway*.
+- **macOS**: the app is reported as from an unidentified developer. Open *System Settings →
+  Privacy & Security* and choose *Open Anyway* (or Control-click the app and choose *Open*).
+- **Linux**: no prompt; make the AppImage executable (`chmod +x`) or install the `.deb`.
+
+Updates are manual for now: install the new version over the old one. Your library stays where it
+is.
 
 ## Running it
 

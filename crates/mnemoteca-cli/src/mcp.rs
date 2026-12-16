@@ -42,7 +42,7 @@ pub fn handle(store: &Store, model: Option<&TextEmbedder>, line: &str) -> Option
             "protocolVersion": PROTOCOL,
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "mnemoteca", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "Read-only search over the user's local Mnemoteca library. \
+            "instructions": "Read-only search over the user's local Loci library. \
                 Supports the app's query language (\"phrase\", -word, kind:pdf, after:2024-03, tag:x)."
         })),
         "ping" => Ok(json!({})),

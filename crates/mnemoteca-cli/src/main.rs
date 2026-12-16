@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-mnemoteca - read-only access to your Mnemoteca library
+mnemoteca - read-only access to your Loci library
 
 USAGE:
     mnemoteca search <query> [--limit N] [--json]

@@ -1,6 +1,6 @@
 //! Optional model downloads.
 //!
-//! Mnemoteca ships no models in the installer. The heavy, optional parts — the
+//! Loci ships no models in the installer. The heavy, optional parts — the
 //! OCR recognizer and the visual encoder — are fetched on request into the
 //! app's data directory, verified against a pinned SHA-256, and reused from
 //! then on. Every URL is public and every file is checked before use, so a

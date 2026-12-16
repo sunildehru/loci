@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Mnemoteca are recorded here. The format follows
+All notable changes to Loci (called Mnemoteca until 0.4) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
@@ -27,7 +27,7 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - **Rank fusion**: words, sketch, meaning and look channels combined by reciprocal rank instead of
   added scores; CLIP results need a real similarity; every hit lists its channels.
 - **Timeline** (months, empty ones kept) and **Places** (offline map of geotagged photos).
-- **On this day**: files from today's date in earlier years on the library front page.
+- **Rediscover**: a tab on the library wall for files you have not touched in a long while.
 - **Tags, margin notes and collections** (manual, or smart = a saved query), all searchable and
   stored in the library database.
 - **Tidy**: byte-identical files (SHA-256) and look-alike photos (64-bit dHash, banded).
@@ -45,33 +45,35 @@ All notable changes to Mnemoteca are recorded here. The format follows
 - **Configurable Tesseract languages**, validated before they reach the command line.
 - **Secure deletion** (`secure_delete` + compaction), **forget a file** (optionally excluding it),
   **backup** and **staged restore** that keeps the replaced library.
-- **Night reading room** theme with a system/night/day toggle; first-run **welcome**; grouped
-  sidebar; command palette that can *Search for* or *Ask* any phrase; **global quick-search**
+- **Dark and light** themes as twins, with a system/dark/light toggle; first-run **welcome**; command palette that can *Search for* or *Ask* any phrase; **global quick-search**
   shortcut (`Ctrl/⌘+Shift+Space`) and a **tray** icon.
 - **Command line and MCP server** (`crates/mnemoteca-cli`): `search`, `ask`, `card`, `shelves`,
   `stats`, and four read-only MCP tools over stdio.
 - **Local logs** (seven days, never search text) and a redacted **diagnostics** report.
 - **Accessibility**: a visible focus ring on every control, a skip link, `prefers-contrast` and
   forced-colours support.
-- **A design revamp** held to a written system ([docs/DESIGN.md](docs/DESIGN.md)) after research
-  into what makes generated interfaces look alike: paper and ink instead of glass and blur, IBM
-  Plex Sans and Mono instead of Inter, print corners, rules over cards. The Library home is a
-  **front page**: an engraved frontispiece (Daniel Marot, 1703; The Met, CC0) beside the greeting,
-  **This week** (files changed per day, from a new day-bucket query) and **Findable by** (coverage
-  of words, meaning and look), figures with a line each, a next-step notice when there is real
-  work, the **bookcase** (shelves drawn as volumes), the **year in pages** and what the library
-  holds. **Settings** is laid out as a book with contents and numbered sections, and gains an
-  **Appearance** choice. Ask carries Rembrandt's *A Scholar in His Study* (c. 1652; The Met,
-  CC0). Sidebar counts beside Tidy and Collections; Settings is drawn as sliders, no longer a gear
-  that read as the theme's sun.
-- **A library you can see**: shelves bound in their own cloth (sidebar spines, chapter edges),
-  results as ruled catalogue cards with call numbers, a **folio** reading mode with marginalia,
-  book typography (hanging quotes, footnote citations, old-style figures, running-head labels),
-  **lamplight** at night, highlights drawn in like a pen, a privacy **seal**, a stamped "not in
-  the catalogue" card, line drawings for empty moments, page turns between views, and a welcome
-  that opens on a stamped library card.
-- **A new mark**: an alcove of the memory palace, keystoned and lit, with the leaning volume kept;
-  new app icons and favicon.
+- **The library wall** on Home: every file shown as what it is: photos as photos, a PDF's real
+  first page (pdf.js, drawn off-screen two at a time and cached), a quotable line set in
+  Garamond, code as code, a spreadsheet as its first rows, other documents as a printed page.
+  Tabs for everything, recent, photos, documents and rediscover. The field above it searches,
+  or asks when what you type reads like a question; `/` focuses it and typing anywhere on the
+  page goes into it.
+- **Quick Look**: `Space` on a card (or `Ctrl/⌘+Y` on a search result) opens a large preview
+  over the page; `Space` or `Esc` closes it and `Enter` goes on to the details.
+- **Search with a live preview**: results on the left, the selected file on the right with its
+  matching words marked and its actions listed with their keys.
+- **The rail**: navigation in a 64 px column with Lucide icons, labels on hover and badges on
+  Tidy and Collections; the Loci mark (or `Ctrl/⌘+\`) widens it into a sidebar with names,
+  and the choice is remembered.
+- **A new mark and a launch moment**: an arch over three volumes, one leaning, with new app
+  icons; on opening, the mark draws itself and the library fades up behind it (under a
+  second; skipped by any key, and under reduced motion).
+- **Motion with a purpose**: views settle in rather than turn like pages, photos lean in under
+  the pointer, notices are small pills, and scrolling past the end stretches only the page
+  you are on, never the window chrome. Everything still follows `prefers-reduced-motion`.
+- **Feels like an app, not a page**: the browser's context menu, reload, print and inspector
+  shortcuts are off in release builds (text fields keep their menu), and the title bar drags
+  the window and maximises on double-click.
 - **Spanish**, and a **language setting** (follow the system, or pick one). Every interface
   string, notice, plural and date comes from a typed catalog; a test holds each translation to
   the full key set and to English's placeholders.
@@ -88,6 +90,8 @@ All notable changes to Mnemoteca are recorded here. The format follows
 
 ### Changed
 
+- **Licence: Apache-2.0** (was MIT), for its explicit patent grant and its clarity about the
+  project's name and mark. 0.3 and earlier remain available under MIT.
 - Search never waits for indexing: one writer and a pool of WAL reader connections.
 - Indexing extracts, recognises and embeds on a worker pool (cores − 1, max 8); text formats first.
 - Schema migrations are numbered (`PRAGMA user_version`); newer libraries are refused, not

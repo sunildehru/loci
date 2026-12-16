@@ -44,6 +44,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/sunildehru/loci",
+    "publisher": "Sunil Dehru",
+    "copyright": "© 2026 Sunil Dehru",
     "shortDescription": "A library for your memory",
     "longDescription": "Loci makes everything you have read, saved, written and photographed findable again: a private library on your own computer that you can search by words, by meaning and by what a photo shows."
   }

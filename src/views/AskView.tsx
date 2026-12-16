@@ -8,9 +8,6 @@ import { listStagger, rowIn } from "../lib/motion";
 import type { Kind } from "../lib/types";
 import "../styles/ask.css";
 import { t } from "../lib/i18n";
-import scholar from "../assets/plates/rembrandt-scholar.jpg";
-import { Plate } from "../components/FrontPage";
-import "../styles/front-page.css";
 
 const EXAMPLES = isDesktop
   ? ["When is the rent due?", "What did the roof quote come to?", "Which camera did I use in Lisbon?"]
@@ -80,7 +77,6 @@ export function AskView({ focusRequest, shelfId, shelfName, onOpenCard, onSearch
   return (
     <div className="view ask-view">
       <header className="ask-head">
-        <Plate src={scholar} ratio={760 / 1009} className="ask-plate" alt={t("ask.plateAlt")} caption={t("ask.plateCaption")} />
         <motion.p className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{t("ask.eyebrow")}</motion.p>
         <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
           {t("ask.title.before")}<em>{t("ask.title.em")}</em>?

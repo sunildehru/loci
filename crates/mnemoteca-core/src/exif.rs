@@ -1,7 +1,7 @@
 //! EXIF metadata: camera, lens, exposure, capture date and GPS.
 //!
 //! Photos carry a surprising amount of memory in their headers — when and
-//! where a picture was taken, with what lens, at what exposure. Mnemoteca
+//! where a picture was taken, with what lens, at what exposure. Loci
 //! keeps all of it so a photo stays findable even when OCR finds no text.
 
 use serde::{Deserialize, Serialize};

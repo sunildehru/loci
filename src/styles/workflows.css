@@ -45,8 +45,6 @@
 .wf-model-status { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 11px; }
 .wf-model-status > svg { color: var(--bronze-deep); }
 .wf-model-status > span { flex: 1; min-width: 150px; }
-.wf-consent { display: flex; align-items: flex-start; gap: 9px; padding-top: 13px; margin-top: 11px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-2); cursor: pointer; }
-.wf-consent input { accent-color: var(--bronze-deep); width: 15px; height: 15px; margin: 1px 0 0; flex-shrink: 0; }
 .wf-flow-area { padding: 22px 26px; border-top: 1px solid var(--line-soft); background: radial-gradient(circle, rgba(169,130,75,.13) 1px, transparent 1px) 0 0 / 16px 16px, rgba(var(--canvas-rgb), .4); }
 .wf-flow { padding: 0; margin: 19px 0 20px; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 .wf-flow-step { position: relative; min-width: 0; }

@@ -157,7 +157,23 @@
   mask-image: linear-gradient(180deg, #000 78%, transparent);
 }
 :root[data-theme="night"] .wall-paper {
+  position: relative;
   background: #ece8e0;
+  /* Fading the light sheet into the dark desk left a grey smudge; at night
+     the sheet runs to the edge and only its text fades, on the paper. */
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-theme="night"] .wall-paper::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(180deg, rgba(236, 232, 224, 0), #ece8e0 85%);
+  pointer-events: none;
+}
+:root[data-theme="night"] .kind-slide .wall-paper::after {
+  content: none;
 }
 .wall-paper-title {
   font: 600 15px/1.25 var(--font-serif);

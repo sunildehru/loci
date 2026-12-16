@@ -3,19 +3,8 @@
   padding-bottom: 40px;
 }
 
-.settings-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 14px;
-}
-
 .settings .panel {
   margin-top: 14px;
-}
-
-.settings-grid .panel {
-  margin-top: 0;
 }
 
 .badge {

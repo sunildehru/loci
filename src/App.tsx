@@ -209,7 +209,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="app">
-        <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
+        <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("skip")}</a>
         <TitleBar crumb={crumbFor(view)} indexing={indexingShelf !== null} onPalette={() => setPaletteOpen(true)}
           themePref={themeState.pref} theme={themeState.theme} onTheme={themeState.toggle} />
 

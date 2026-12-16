@@ -382,36 +382,3 @@
 @media (max-width: 720px) {
   .ask-asked { max-width: none; margin-top: 34px; }
 }
-
-/* Rembrandt's scholar, turning to the light, sits in the head's margin. */
-.ask-head {
-  position: relative;
-  padding-right: 170px;
-  /* Room for the plate and its caption, so neither reaches the field below. */
-  min-height: 232px;
-}
-.ask-plate {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 140px;
-}
-/* A dense, dark etching: at night it hangs as a print on a dark wall, dark
-   ink on its own paper, rather than being reprinted in light ink. */
-:root[data-theme="night"] .ask-plate .plate-paper {
-  padding: 6px;
-  background: #d9cfb8;
-  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8);
-  filter: brightness(0.88);
-}
-:root[data-theme="night"] .ask-plate .plate-ink {
-  background: #1d1812;
-  opacity: 0.95;
-}
-.ask-plate figcaption {
-  font-size: 10.5px;
-}
-@media (max-width: 860px) {
-  .ask-head { padding-right: 0; min-height: 0; }
-  .ask-plate { display: none; }
-}

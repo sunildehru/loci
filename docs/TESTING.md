@@ -1,6 +1,6 @@
 # Testing strategy — 0.4
 
-Test behavior at the cheapest layer that covers it. Mnemoteca’s browser demo, filesystem/SQLite
+Test behavior at the cheapest layer that covers it. Loci’s browser demo, filesystem/SQLite
 engine, and native desktop shell run in separate environments, so verify each layer directly.
 
 ## Automated checks
@@ -94,7 +94,7 @@ one a parser-style message holding file text).
 
 In Settings, choose *Español*: the sidebar, open view, dates, counts and toasts switch at once,
 the view you were on stays open, and the choice survives a restart. On desktop, the tray menu
-reads *Abrir Mnemoteca / Búsqueda rápida… / Salir*. Back to *Same as the system*.
+reads *Abrir Loci / Búsqueda rápida… / Salir*. Back to *Same as the system*.
 
 Search for two words that occur several times in one long file. The result says "N more
 passages"; opening it marks every occurrence, `↑`/`↓` beside the counter step through them and
@@ -256,11 +256,12 @@ pnpm preview --host 0.0.0.0  # keep running in a separate terminal
 BASE="http://localhost:4173/" OUT="$PWD/docs/screenshots" node scripts/shots.mjs
 ```
 
-The capture sequence uses `01-library.png`, `02-search.png`, `03-inspector.png`,
-`04-document.png`, `05-palette.png`, `06-indexing.png` and `07-settings.png`; the workflow review is
-`08-workflows.png`. Keep filenames aligned with `scripts/shots.mjs` as the sequence evolves.
-[`demo.mp4`](demo.mp4) is the published browser interaction recording; keep the recording script
-and encoding step aligned with current selectors when refreshing it. Screenshots and video are
+The capture sequence runs from `01-library.png` to `16-quick-look.png` (Quick Look on a PDF from
+the wall). Keep filenames aligned with `scripts/shots.mjs` as the sequence evolves.
+`scripts/demo.mjs` records the browser interaction video (wall → Quick Look → visual search →
+EXIF → keyboard → indexing → workflow) and needs `ffmpeg` on the `PATH` to encode it. The
+[`demo.mp4`](demo.mp4) in the repository predates the 0.4 redesign; re-record it with the script
+before publishing it as current. Screenshots and video are
 visual review assets, while automated assertions live in `pnpm test:ui` and `native-smoke.py`.
 Broader real-file, model-quality, and cross-platform end-to-end coverage remain future work.
 

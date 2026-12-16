@@ -15,20 +15,7 @@
   .stats {
     grid-template-columns: repeat(2, 1fr);
   }
-  .stat:nth-child(2) {
-    border-right: none;
-  }
-  .stat:nth-child(-n + 2) {
-    border-bottom: 1px solid var(--line);
-  }
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
   .view-wrap {
     padding: 28px 26px 48px;
-  }
-  .recent-kind,
-  .recent-size {
-    display: none;
   }
 }

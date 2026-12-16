@@ -61,9 +61,6 @@ code {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-.lead-caption {
-  background: var(--card) !important;
-}
 
 /* The window never bounces (Chromium's elastic overscroll moved the title
    bar and sidebar with it); the page area has its own rubber band, in

@@ -236,7 +236,7 @@ fn refuses_a_library_from_a_newer_build() {
     let error = Store::open(&db)
         .err()
         .expect("newer schema must be rejected");
-    assert!(error.to_string().contains("newer Mnemoteca"));
+    assert!(error.to_string().contains("newer version of Loci"));
 }
 
 #[test]

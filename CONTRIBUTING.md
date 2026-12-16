@@ -1,6 +1,6 @@
 # Contributing
 
-Mnemoteca is a local-first desktop app. Two rules shape every change:
+Loci (called Mnemoteca until 0.4; the crates and the command line keep that name) is a local-first desktop app. Two rules shape every change:
 
 1. **Nothing leaves the machine.** Indexing, search and answers run locally; optional model weights download only on explicit request, and the optional Ask model must be on loopback. No telemetry, no remote fonts or assets.
 2. **Every file is a card.** New formats must degrade gracefully — a file with no readable text is
@@ -98,6 +98,10 @@ File names, tags and the diagnostics report are never translated.
 Conventional prefixes (`core:`, `ui:`, `tauri:`, `fix:`, `docs:`, `test:`, `ci:`…) with short
 imperative subjects, and a body when the *why* is not obvious. One logical change per commit;
 release notes are generated from these (`cliff.toml`).
+
+Before a release, refresh the third-party notices the app ships with
+`python scripts/notices.py` (after `pnpm install` and a cargo fetch), and the screenshots with
+`node scripts/shots.mjs` against `pnpm preview`.
 
 ## Reporting bugs
 
