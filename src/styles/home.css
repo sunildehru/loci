@@ -4,37 +4,73 @@
 }
 .home-head {
   display: flex;
-  align-items: flex-end;
-  gap: 28px;
+  flex-direction: column;
+  gap: 18px;
   border-bottom: 1px solid var(--line);
 }
+/* The field looks like one: a soft well with a search glass, lifting a
+   little under the pointer and ringed in the accent while you type. */
 .home-find {
-  flex: 1;
   position: relative;
-  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  padding: 0 18px 0 22px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--line) inset;
+  cursor: text;
+  transition: box-shadow 0.2s var(--ease-out);
+}
+.home-find:hover {
+  box-shadow: var(--shadow-md), 0 0 0 1px var(--line) inset;
+}
+.home-find:focus-within {
+  box-shadow: var(--shadow-md), 0 0 0 1.5px var(--bronze) inset, 0 0 0 4px rgba(var(--bronze-rgb, 184, 86, 43), 0.14);
+}
+.home-find-icon {
+  flex: none;
+  color: var(--ink-3);
+  transition: color 0.2s;
+}
+.home-find:focus-within .home-find-icon {
+  color: var(--bronze);
 }
 .home-find input {
-  width: 100%;
-  padding: 4px 0 14px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
   border: none;
   background: none;
   outline: none;
-  font: italic 400 44px/1.1 var(--font-serif);
-  letter-spacing: -0.01em;
+  font: 400 25px/1 var(--font-serif);
   color: var(--ink);
 }
-.home-find input:not(:placeholder-shown) {
-  font-style: normal;
-}
 .home-find input::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .home-find-hint {
-  position: absolute;
-  right: 0;
-  bottom: 18px;
+  flex: none;
   font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bronze);
+}
+.home-find-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font: 500 13px var(--font-mono);
   color: var(--ink-3);
+  background: rgba(var(--ink-rgb), 0.05);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+.home-find:focus-within .home-find-key {
+  opacity: 0;
 }
 .home-tabs {
   display: flex;
@@ -97,6 +133,6 @@
     gap: 6px;
   }
   .home-find input {
-    font-size: 34px;
+    font-size: 21px;
   }
 }

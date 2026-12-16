@@ -1,5 +1,6 @@
 // Home: one field to find or ask, one line of status, and the library itself.
-import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { modelStatus } from "../lib/bridge";
 import { nextStep } from "../lib/dashboard";
 import { relative } from "../lib/format";
@@ -34,6 +35,22 @@ export function HomeView({ state, activeShelf, onOpenCard, onPeek, onSearch, onA
   const shelf = state?.shelves.find(s => s.id === activeShelf) ?? null;
   const step = stats ? nextStep(status, stats.by_kind.image ?? 0) : null;
 
+  // The field is the page's main action, so it answers from anywhere on it:
+  // "/" focuses it, and starting to type sends the letters there.
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !field.current) return;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.key === "/") { e.preventDefault(); field.current.focus(); }
+      else if (e.key.length === 1 && e.key !== " ") field.current.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const submit = () => {
     const q = query.trim();
     if (!q) return;
@@ -52,11 +69,14 @@ export function HomeView({ state, activeShelf, onOpenCard, onPeek, onSearch, onA
   return (
     <div className="view home">
       <header className="home-head">
-        <form className="home-find" role="search" onSubmit={e => { e.preventDefault(); submit(); }}>
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder={shelf ? t("home.findIn", { shelf: shelf.name }) : t("home.find")}
+        <form className="home-find" role="search" onClick={() => field.current?.focus()} onSubmit={e => { e.preventDefault(); submit(); }}>
+          <Search className="home-find-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
+          <input ref={field} value={query} onChange={e => setQuery(e.target.value)} placeholder={shelf ? t("home.findIn", { shelf: shelf.name }) : t("home.find")}
             aria-label={t("home.findLabel")} autoComplete="off" spellCheck={false} />
-          {query.trim() && (
+          {query.trim() ? (
             <span className="home-find-hint">{looksLikeQuestion(query) ? t("home.enterAsk") : t("home.enterSearch")}</span>
+          ) : (
+            <kbd className="home-find-key" title={t("home.slash")}>/</kbd>
           )}
         </form>
         <nav className="home-tabs" aria-label={t("home.tabs")}>
