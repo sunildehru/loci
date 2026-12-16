@@ -5,25 +5,15 @@ export const softSpring: Transition = { type: "spring", stiffness: 240, damping:
 export const ease: Transition = { duration: 0.28, ease: [0.22, 1, 0.36, 1] };
 
 /**
- * Views turn like pages. `custom` is the direction: 1 when moving down the
- * sidebar (forward), -1 when moving up. The new page swings in from a spine
- * on its leading edge; the old one lifts away the other way.
+ * Moving between views: the new one settles in from a few pixels along the
+ * direction of travel while the old one simply fades. `custom` is the
+ * direction: 1 moving down the rail, -1 moving up. Small on purpose: it
+ * says where you went without making you wait for it.
  */
 export const viewVariants: Variants = {
-  initial: (dir: number = 1) => ({
-    opacity: 0,
-    x: 26 * dir,
-    rotateY: -7 * dir,
-    transformOrigin: dir > 0 ? "0% 50%" : "100% 50%",
-  }),
-  animate: { opacity: 1, x: 0, rotateY: 0, transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } },
-  exit: (dir: number = 1) => ({
-    opacity: 0,
-    x: -14 * dir,
-    rotateY: 3 * dir,
-    transformOrigin: dir > 0 ? "100% 50%" : "0% 50%",
-    transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
-  }),
+  initial: (dir: number = 1) => ({ opacity: 0, y: 10 * dir }),
+  animate: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
+  exit: { opacity: 0, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } },
 };
 
 /** Sidebar order, which decides whether a view change turns forward or back. */
