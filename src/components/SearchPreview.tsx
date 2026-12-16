@@ -1,6 +1,6 @@
 // The preview beside search results: the selected file, its matching words
 // marked, and what you can do with it, each with its keys.
-import { ExternalLink, FolderOpen, Link2, PanelRightOpen } from "lucide-react";
+import { Eye, ExternalLink, FolderOpen, Link2, PanelRightOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getCard, imageSrc, openCard, revealCard } from "../lib/bridge";
 import { PdfFirstPage } from "./PdfFirstPage";
@@ -10,10 +10,11 @@ import { t } from "../lib/i18n";
 import { KIND_NAME, type CardDetail, type Hit } from "../lib/types";
 import type { Notify } from "../state/useToasts";
 
-export function SearchPreview({ hit, terms, onInspect, notify }: {
+export function SearchPreview({ hit, terms, onInspect, onPeek, notify }: {
   hit: Hit;
   terms: readonly string[];
   onInspect: () => void;
+  onPeek?: () => void;
   notify: Notify;
 }) {
   const [detail, setDetail] = useState<CardDetail | null>(null);
@@ -58,6 +59,7 @@ export function SearchPreview({ hit, terms, onInspect, notify }: {
       </div>
       <div className="preview-actions">
         <button onClick={onInspect}><PanelRightOpen size={15} /> {t("preview.inspect")}<kbd>↵</kbd></button>
+        {onPeek && <button onClick={onPeek}><Eye size={15} /> {t("ql.action")}<kbd>{mod}Y</kbd></button>}
         <button onClick={() => void openCard(hit.card_id)}><ExternalLink size={15} /> {t("insp.open")}<kbd>{mod}↵</kbd></button>
         <button onClick={() => void revealCard(hit.card_id)}><FolderOpen size={15} /> {t("tidy.show")}<kbd>{mod}⇧↵</kbd></button>
         <button onClick={copy}><Link2 size={15} /> {t("insp.copyPath")}<kbd>{mod}⇧C</kbd></button>

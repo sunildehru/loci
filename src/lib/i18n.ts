@@ -799,6 +799,8 @@ const en = {
   "wall.moreColumns": "+{n} more columns",
   "rail.expand": "Show names",
   "rail.collapse": "Hide names",
+  "ql.hint": "Space or Esc to close · Enter for details",
+  "ql.action": "Quick look",
 } as const;
 
 export type MessageKey = keyof typeof en;

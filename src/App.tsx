@@ -6,6 +6,7 @@ import { Inspector } from "./components/Inspector";
 import { ShelfDialog } from "./components/ShelfDialog";
 import { Sidebar, type View } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
+import { QuickLook, type Peek } from "./components/QuickLook";
 import { Welcome, WELCOMED_KEY } from "./components/Welcome";
 import { collections as listCollections, duplicates, forgetCard, onFileDrop, onQuickSearch, onWatchFinished, openCard as openCardFile, revealCard as revealCardFile, setTrayLabels } from "./lib/bridge";
 import { basename } from "./lib/format";
@@ -141,10 +142,13 @@ export default function App() {
   // A watched shelf refreshed in the background: show the new state.
   useEffect(() => onWatchFinished(() => void refresh()), [refresh]);
 
+  const [peek, setPeek] = useState<Peek | null>(null);
+  const closePeek = useCallback(() => setPeek(null), []);
+
   // Global keyboard: palette, search focus, navigation.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialogOpen || e.isComposing) return;
+      if (dialogOpen || peek || e.isComposing) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -165,6 +169,10 @@ export default function App() {
           const i = hits.findIndex(h => h.card_id === selected);
           const next = e.key === "ArrowDown" ? Math.min(hits.length - 1, i + 1) : Math.max(0, i - 1);
           search.setSelected(hits[next].card_id);
+        } else if (mod && e.key.toLowerCase() === "y" && selected) {
+          // Quick Look; Space stays a space in the search field.
+          e.preventDefault();
+          setPeek({ id: selected });
         } else if (e.key === "Enter" && selected) {
           e.preventDefault();
           const hit = hits.find(h => h.card_id === selected);
@@ -187,7 +195,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialogOpen, closeDetail, paletteOpen, openCard, query, searching, view, hits, selected, inspector, search, notify]);
+  }, [dialogOpen, peek, closeDetail, paletteOpen, openCard, query, searching, view, hits, selected, inspector, search, notify]);
 
   const go = (v: View) => {
     setView(v);
@@ -233,6 +241,7 @@ export default function App() {
                     state={state}
                     activeShelf={shelfFilter}
                     onOpenCard={c => inspector.openById(c.id, c)}
+                    onPeek={c => setPeek({ id: c.id, card: c })}
                     onSearch={q => { search.setQuery(q); go("search"); }}
                     onAsk={q => { go("ask"); setAskRequest(r => ({ question: q, nonce: (r?.nonce ?? 0) + 1 })); }}
                     onSettings={() => go("settings")}
@@ -261,6 +270,7 @@ export default function App() {
                     selected={selected}
                     onSelect={search.setSelected}
                     onOpen={inspector.openHit}
+                    onPeek={h => setPeek({ id: h.card_id })}
                     result={search.result}
                   />
                 )}
@@ -340,6 +350,7 @@ export default function App() {
           onAddShelf={() => setDialogOpen(true)} onSettings={() => go("settings")} />
 
         <ShelfDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={addShelf} />
+        <QuickLook peek={peek} onClose={closePeek} onInspect={c => inspector.openById(c.id, c)} />
         <Toast toast={toast} onDone={dismiss} />
       </div>
     </MotionConfig>

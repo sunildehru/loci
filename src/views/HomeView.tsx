@@ -16,10 +16,11 @@ export function looksLikeQuestion(text: string): boolean {
   return s.endsWith("?") || /^(who|what|when|where|why|how|which|is|are|did|does|do|can|qué|cuándo|dónde|quién|cómo|por qué|cuál)\b/.test(s);
 }
 
-export function HomeView({ state, activeShelf, onOpenCard, onSearch, onAsk, onSettings, onAddShelf }: {
+export function HomeView({ state, activeShelf, onOpenCard, onPeek, onSearch, onAsk, onSettings, onAddShelf }: {
   state: LibraryState | null;
   activeShelf: number | null;
   onOpenCard: (c: Card) => void;
+  onPeek?: (c: Card) => void;
   onSearch: (q: string) => void;
   onAsk: (q: string) => void;
   onSettings: () => void;
@@ -78,7 +79,7 @@ export function HomeView({ state, activeShelf, onOpenCard, onSearch, onAsk, onSe
         </p>
       )}
 
-      <LibraryWall shelves={state?.shelves ?? []} activeShelf={activeShelf} revision={state} tab={tab} onOpen={onOpenCard} />
+      <LibraryWall shelves={state?.shelves ?? []} activeShelf={activeShelf} revision={state} tab={tab} onOpen={onOpenCard} onPeek={onPeek} />
     </div>
   );
 }

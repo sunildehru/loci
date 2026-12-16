@@ -317,3 +317,128 @@ body {
   letter-spacing: 0.02em;
   color: #efe6d6;
 }
+
+/* ---------- Quick Look ---------- */
+.ql-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 40px;
+  background: rgba(20, 16, 12, 0.42);
+}
+.ql {
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 100%);
+  max-height: min(820px, 100%);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.ql-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 14px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.ql-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ql-head h2 {
+  font: 650 17px var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ql-head p {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ql-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font: 500 13px var(--font-sans);
+  color: var(--ink-2);
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.ql-btn:hover,
+.ql-x:hover {
+  background: rgba(var(--ink-rgb), 0.1);
+  color: var(--ink);
+}
+.ql-x {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--ink-3);
+}
+.ql-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ql-photo {
+  display: block;
+  width: 100%;
+  max-height: 680px;
+  object-fit: contain;
+  background: #111;
+}
+.ql-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.ql-pdf {
+  padding: 22px 0 22px 22px;
+}
+.ql-pdf img {
+  max-height: none;
+  border-radius: 2px;
+}
+.ql-text {
+  padding: 22px 26px;
+  font: 400 16px/1.62 var(--font-serif);
+  color: var(--ink-2);
+}
+.ql-text p + p {
+  margin-top: 0.85em;
+}
+.ql-reading {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 30px 30px 36px;
+  font-size: 18px;
+}
+.ql-code {
+  margin: 0;
+  padding: 22px 24px;
+  background: #1e1f22;
+  color: #d4d4d4;
+  font: 13px/1.6 var(--font-mono);
+  white-space: pre;
+}
+.ql-none {
+  color: var(--ink-4);
+}
+.ql-foot {
+  padding: 8px 22px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--ink-4);
+}

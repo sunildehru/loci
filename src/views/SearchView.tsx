@@ -47,6 +47,7 @@ export function SearchView({
   selected,
   onSelect,
   onOpen,
+  onPeek,
   result,
   notify,
 }: {
@@ -69,6 +70,7 @@ export function SearchView({
   selected: number | null;
   onSelect: (cardId: number) => void;
   onOpen: (hit: Hit) => void;
+  onPeek?: (hit: Hit) => void;
   result?: SearchResult | null;
   /** For the preview's confirmations (path copied). */
   notify?: Notify;
@@ -280,7 +282,7 @@ export function SearchView({
               ))}
             </motion.div>
             {selectedHit && notify && (
-              <SearchPreview hit={selectedHit} terms={terms} notify={notify} onInspect={() => onOpen(selectedHit)} />
+              <SearchPreview hit={selectedHit} terms={terms} notify={notify} onInspect={() => onOpen(selectedHit)} onPeek={onPeek && (() => onPeek(selectedHit))} />
             )}
             </div>
           )}

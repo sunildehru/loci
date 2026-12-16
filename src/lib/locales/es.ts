@@ -795,4 +795,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "wall.moreColumns": "+{n} columnas más",
   "rail.expand": "Mostrar nombres",
   "rail.collapse": "Ocultar nombres",
+  "ql.hint": "Espacio o Esc para cerrar · Intro para los detalles",
+  "ql.action": "Vista rápida",
 };
