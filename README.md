@@ -214,7 +214,7 @@ use separate WAL connections, so search stays instant mid-scan.
 ## Installing
 
 Download the installer for your system from the [releases page](https://github.com/sunildehru/loci/releases): `.exe` or `.msi` for Windows,
-`.dmg` for macOS, `.deb` or AppImage for Linux. Check it against `SHA256SUMS.txt` from the same
+`.dmg` for macOS 13.4 (Ventura) or later, `.deb` or AppImage for Linux. Check it against `SHA256SUMS.txt` from the same
 release.
 
 The installers are not code-signed yet, so the first launch asks for a confirmation:
