@@ -6,3 +6,13 @@
 [env]
 TS_RS_EXPORT_DIR = { value = "src/lib/generated", relative = true }
 TS_RS_LARGE_INT = "number"
+
+# ort's prebuilt ONNX Runtime for Apple Silicon is built with CoreML, whose
+# @available checks call ___isPlatformVersionAtLeast from clang's runtime.
+# rustc links without that runtime and fat LTO drops std's weak copy, so the
+# release build failed to link on macOS. Have clang link its runtime there.
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-arg=-fapple-link-rtlib"]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "link-arg=-fapple-link-rtlib"]

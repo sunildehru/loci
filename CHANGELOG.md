@@ -128,6 +128,7 @@ All notable changes to Loci (called Mnemoteca until 0.4) are recorded here. The 
 - Meaning search is English-first and similarity, not understanding.
 - macOS paths (Apple Vision, the tray, the global shortcut) compile in CI but were not run on a Mac
   for this release.
+- macOS needs 13.4 (Ventura) or later: the bundled ONNX Runtime is built for it.
 
 ## [0.3.0] — 2026-11-07
 
