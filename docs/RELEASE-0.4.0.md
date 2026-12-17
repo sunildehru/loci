@@ -49,7 +49,8 @@ after `Ctrl+F` lost characters, and ten engine tests could not run on Windows at
 
 The workflow signs and notarises macOS builds when `APPLE_CERTIFICATE`,
 `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and
-`APPLE_TEAM_ID` are set. Windows Authenticode signing and the in-app updater (which needs an update
+`APPLE_TEAM_ID` are set; without them the app is ad-hoc signed, so macOS asks for a confirmation
+on first launch instead of calling it damaged. Windows Authenticode signing and the in-app updater (which needs an update
 key pair) are not configured; until they are, Windows SmartScreen will warn on first launch and
 updates are manual.
 
