@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<
           display: "grid",
           placeItems: "center",
           background: "#f4f1e9",
-          fontFamily: "'Inter Variable', system-ui, sans-serif",
+          fontFamily: "var(--font-sans)",
           color: "#15181d",
           padding: 32,
         }}

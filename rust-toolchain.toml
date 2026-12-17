@@ -1,0 +1,6 @@
+# Pin the toolchain so a new stable release cannot fail CI with fresh lints
+# overnight. Bump deliberately, together with any clippy fixes it needs.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

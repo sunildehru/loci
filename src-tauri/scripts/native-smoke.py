@@ -87,12 +87,13 @@ def main():
                 break
             time.sleep(0.1)
         report["checks"]["desktop_body"] = js("return document.body.innerText.slice(0,4000)")
-        clicked = js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Workflows'); if(b){b.click();return true}return false")
+        clicked = js("const b=document.querySelector('button[aria-label=Workflows]'); if(b){b.click();return true}return false")
         assert clicked, "Workflows navigation button missing"
         time.sleep(0.5)
         report["checks"]["workflow_tab_body"] = js("return document.body.innerText.slice(0,5000)")
         assert "workflow" in report["checks"]["workflow_tab_body"].lower()
-        assert "Mnemoteca" in report["checks"]["desktop_body"]
+        report["checks"]["desktop_title"] = js("return document.title")
+        assert report["checks"]["desktop_title"] == "Loci", report["checks"]["desktop_title"]
         initial = invoke("model_status")
         assert not initial["paddle"] and not initial["visual"], initial
         report["checks"]["initial_model_status"] = initial
@@ -107,11 +108,11 @@ def main():
         invoke("index_shelf", {"id": other_id})
         recent = invoke("recent_cards", {"limit": 1, "shelfId": shelf["id"]})
         assert len(recent) == 1 and recent[0]["shelf_id"] == shelf["id"], recent
-        scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": "document"})
+        scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": "document"})["hits"]
         # The fixture's Markdown kind is sourced from the actual recent card.
         if not scoped:
             kind = invoke("recent_cards", {"limit": 1, "shelfId": other_id})[0]["kind"]
-            scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": kind})
+            scoped = invoke("search", {"query": "saffron lighthouse", "limit": 1, "shelfId": other_id, "kind": kind})["hits"]
         assert len(scoped) == 1 and scoped[0]["path"] == str(other / "scope.md"), scoped
         report["checks"]["scoped_search"] = scoped
         image_card = next(c for c in invoke("recent_cards", {"limit": 10, "shelfId": shelf["id"]}) if c["kind"] == "image")
@@ -173,7 +174,7 @@ def main():
         report["checks"]["final_library"] = invoke("library_state")
         js("window.location.reload();return true")
         time.sleep(1)
-        js("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Workflows').click();return true")
+        js("document.querySelector('button[aria-label=Workflows]').click();return true")
         time.sleep(0.3)
         js("[...document.querySelectorAll('.wf-recipe')].find(b=>b.textContent.includes('Find')).click();return true")
         time.sleep(0.2)

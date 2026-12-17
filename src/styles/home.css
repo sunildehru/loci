@@ -1,0 +1,163 @@
+/* Home: the search line set in the library's serif, tabs, one line of status. */
+.view.home {
+  max-width: 1320px;
+}
+.home-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+}
+/* The search line keeps the library's italic serif; small cues say it is a
+   field: a faint glass, a / key, a text cursor across it, and an accent rule
+   that draws along the bottom while you type. */
+.home-find {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 0 14px;
+  cursor: text;
+}
+.home-find::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--bronze);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease-out);
+}
+.home-find:focus-within::after {
+  transform: scaleX(1);
+}
+.home-find-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--ink-4);
+  transition: color 0.2s;
+}
+.home-find:hover .home-find-icon {
+  color: var(--ink-3);
+}
+.home-find:focus-within .home-find-icon {
+  color: var(--bronze);
+}
+.home-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font: italic 400 44px/1.1 var(--font-serif);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.home-find input:not(:placeholder-shown) {
+  font-style: normal;
+}
+.home-find input::placeholder {
+  color: var(--ink-4);
+  transition: color 0.2s;
+}
+.home-find:hover input::placeholder {
+  color: var(--ink-3);
+}
+.home-find-hint {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bronze);
+}
+.home-find-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font: 500 13px var(--font-mono);
+  color: var(--ink-3);
+  background: rgba(var(--ink-rgb), 0.05);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition: opacity 0.2s;
+}
+.home-find:focus-within .home-find-key {
+  opacity: 0;
+}
+.home-tabs {
+  display: flex;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+.home-tabs button {
+  position: relative;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font: 500 13.5px var(--font-sans);
+  color: var(--ink-3);
+}
+.home-tabs button:hover {
+  color: var(--ink);
+}
+.home-tabs button.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.home-tabs button.on::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -9px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--bronze);
+}
+.home-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 12px 0 20px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.home-next {
+  display: inline-flex;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: var(--bronze-soft);
+  color: var(--bronze-deep);
+  font: 500 12.5px var(--font-sans);
+}
+.home-next b {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bronze);
+  color: #fff;
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .home-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .home-find input {
+    font-size: 34px;
+  }
+  .home-find-icon {
+    width: 24px;
+    height: 24px;
+  }
+}

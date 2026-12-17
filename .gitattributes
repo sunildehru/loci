@@ -1,0 +1,13 @@
+# Normalise text to LF in the repo and the working tree on every OS, matching
+# .editorconfig, so Windows checkouts do not churn whole files.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.mp4 binary
+*.onnx binary

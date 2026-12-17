@@ -1,0 +1,53 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1503 >>
+stream
+BT /F2 20 Tf 72 740 Td (Attention Is All You Need) Tj ET
+BT /F1 10 Tf 72 718 Td (Reading notes on Vaswani et al., 2017) Tj ET
+BT /F2 12 Tf 72 680 Td (Abstract) Tj ET
+BT /F1 10.5 Tf 72 662 Td (The dominant sequence transduction models are based on complex recurrent) Tj ET
+BT /F1 10.5 Tf 72 648 Td (or convolutional neural networks. We propose a new simple network) Tj ET
+BT /F1 10.5 Tf 72 634 Td (architecture, the Transformer, based solely on attention mechanisms,) Tj ET
+BT /F1 10.5 Tf 72 620 Td (dispensing with recurrence and convolutions entirely.) Tj ET
+BT /F2 12 Tf 72 584 Td (1  Introduction) Tj ET
+BT /F1 10.5 Tf 72 566 Td (Recurrent models typically factor computation along the symbol positions of) Tj ET
+BT /F1 10.5 Tf 72 552 Td (the input and output sequences. This inherently sequential nature precludes) Tj ET
+BT /F1 10.5 Tf 72 538 Td (parallelization within training examples, which becomes critical at longer) Tj ET
+BT /F1 10.5 Tf 72 524 Td (sequence lengths. Attention mechanisms have become an integral part of) Tj ET
+BT /F1 10.5 Tf 72 510 Td (compelling sequence modeling in various tasks.) Tj ET
+BT /F2 12 Tf 72 480 Td (2  Model architecture) Tj ET
+BT /F1 10.5 Tf 72 462 Td (Most competitive neural sequence transduction models have an encoder-decoder) Tj ET
+BT /F1 10.5 Tf 72 448 Td (structure. The Transformer follows this overall architecture using stacked) Tj ET
+BT /F1 10.5 Tf 72 434 Td (self-attention and point-wise, fully connected layers.) Tj ET
+0.6 w 72 700 m 540 700 l S
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001805 00000 n 
+0000001877 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1948
+%%EOF

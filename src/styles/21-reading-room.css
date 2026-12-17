@@ -1,0 +1,53 @@
+/* ============================================================
+   v0.3 — the reading room: story layout, light glass
+   ============================================================ */
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 rgba(var(--hi), 0.75), var(--glass-shadow);
+}
+
+/* Ambient light behind the glass. Fixed so panels refract it as they move. */
+.app {
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(214, 178, 118, 0.16), transparent 62%),
+    radial-gradient(760px 480px at 96% 4%, rgba(158, 176, 158, 0.14), transparent 60%),
+    radial-gradient(900px 700px at 78% 108%, rgba(196, 150, 108, 0.12), transparent 62%),
+    var(--canvas);
+}
+
+.titlebar {
+  background: rgba(var(--paper-rgb), 0.55);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid rgba(var(--hi), 0.6);
+  box-shadow: 0 1px 0 rgba(122, 103, 70, 0.08);
+}
+
+.sidebar {
+  background: linear-gradient(180deg, rgba(var(--hi), 0.42), rgba(var(--card-rgb), 0.28));
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid rgba(var(--hi), 0.55);
+}
+
+.inspector {
+  background: rgba(var(--card-rgb), 0.72);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-left: 1px solid var(--glass-line);
+  box-shadow: -40px 0 80px -50px rgba(58, 44, 22, 0.45);
+}
+
+/* Night is lamplight, not a dark page: one warm pool falls from above the
+   reading area and the room fades toward its corners. */
+:root[data-theme="night"] .app {
+  background:
+    radial-gradient(1150px 780px at 58% -14%, rgba(255, 198, 122, 0.15), rgba(255, 190, 110, 0.055) 40%, transparent 72%),
+    radial-gradient(520px 300px at 60% 2%, rgba(255, 214, 150, 0.08), transparent 70%),
+    radial-gradient(ellipse 125% 115% at 56% 28%, transparent 52%, rgba(0, 0, 0, 0.42) 100%),
+    var(--canvas);
+}

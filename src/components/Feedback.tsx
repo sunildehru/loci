@@ -1,6 +1,8 @@
+import { forwardRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect } from "react";
 import { Icon } from "./Icons";
+import { Illustration, type IllustrationName } from "./Illustration";
 
 export type ToastData = {
   id: number;
@@ -42,32 +44,40 @@ export function Toast({ toast, onDone }: { toast: ToastData | null; onDone: () =
   );
 }
 
-export function EmptyState({
-  title,
-  body,
-  action,
-  icon = "sparkle",
-}: {
+type EmptyProps = {
   title: string;
   body: string;
   action?: React.ReactNode;
   icon?: "sparkle" | "search";
-}) {
+  /** A line drawing in place of the icon. */
+  art?: IllustrationName;
+};
+
+// forwardRef: AnimatePresence mode="popLayout" measures its children by ref.
+export const EmptyState = forwardRef<HTMLDivElement, EmptyProps>(function EmptyState(
+  { title, body, action, icon = "sparkle", art },
+  ref,
+) {
   return (
     <motion.div
+      ref={ref}
       className="empty"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="empty-art">
-        <span className="empty-ring r1" />
-        <span className="empty-ring r2" />
-        <span className="empty-glyph"><Icon name={icon} size={22} /></span>
-      </div>
+      {art ? (
+        <Illustration name={art} />
+      ) : (
+        <div className="empty-art">
+          <span className="empty-ring r1" />
+          <span className="empty-ring r2" />
+          <span className="empty-glyph"><Icon name={icon} size={22} /></span>
+        </div>
+      )}
       <h3>{title}</h3>
       <p>{body}</p>
       {action}
     </motion.div>
   );
-}
+});

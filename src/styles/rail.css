@@ -1,0 +1,260 @@
+/* The rail (docs/DESIGN.md): navigation in 64 px; the library gets the window. */
+.sidebar.rail {
+  width: var(--rail);
+  padding: 12px 0;
+  align-items: center;
+  gap: 4px;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+}
+.rail-logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: radial-gradient(120% 120% at 50% 0%, #2c251c, #15120e 70%);
+  color: #e0a36a;
+  --logo-gilt: #f6e2b8;
+}
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rail-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  color: var(--ink-3);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.rail-btn svg {
+  position: relative;
+  z-index: 1;
+}
+.rail-btn:hover {
+  color: var(--ink);
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.rail-btn.on {
+  color: var(--bronze);
+}
+.rail-on {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--bronze-soft);
+}
+.rail-badge {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 2;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--bronze);
+  color: #fff;
+  font: 600 9.5px/15px var(--font-sans);
+  text-align: center;
+}
+
+/* Shelves: a column of colour dots, names on hover. */
+.rail-shelves {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  width: 36px;
+}
+.rail-shelf {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--ink-4);
+}
+.rail-shelf i {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--c);
+  transition: transform 0.15s ease;
+}
+.rail-shelf:hover {
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.rail-shelf:hover i {
+  transform: scale(1.15);
+}
+.rail-shelf.on {
+  background: var(--bronze-soft);
+}
+.rail-shelf.on i {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--c);
+}
+.rail-shelf.add:hover {
+  color: var(--ink);
+}
+.rail-space {
+  flex: 1;
+}
+
+/* Instant labels beside the rail (no native tooltip delay). */
+.rail [data-tip] {
+  position: relative;
+}
+.rail [data-tip]:hover::after,
+.rail [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 60;
+  white-space: pre;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 12.5px var(--font-sans);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The title bar: the view's name, search, theme and window controls; nothing else. */
+.titlebar {
+  height: 40px;
+  border-bottom: 1px solid var(--line) !important;
+  background: var(--paper) !important;
+}
+.titlebar-crumb {
+  font: 600 13px var(--font-sans);
+  color: var(--ink);
+}
+.titlebar .tb-button {
+  min-width: 220px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-3);
+  font: 13px var(--font-sans);
+}
+.titlebar .tb-button .kbd,
+.titlebar .tb-button kbd {
+  margin-left: auto;
+}
+.sample-badge {
+  border-radius: 6px !important;
+  font: 600 11px var(--font-sans) !important;
+  letter-spacing: 0 !important;
+  color: var(--bronze-deep) !important;
+  background: var(--bronze-soft) !important;
+  border: none !important;
+}
+
+/* ---------- The rail opened into a sidebar ---------- */
+.sidebar.rail {
+  transition: width 0.22s var(--ease-out);
+}
+.sidebar.rail.wide {
+  width: 224px;
+  align-items: stretch;
+  padding: 12px 10px;
+}
+.rail.wide .rail-logo {
+  margin-left: 2px;
+}
+.rail-brand {
+  position: absolute;
+  top: 22px;
+  left: 62px;
+  font: 650 16px var(--font-display);
+  color: var(--ink);
+}
+.rail.wide .rail-nav,
+.rail.wide .rail-shelves {
+  align-items: stretch;
+  width: auto;
+}
+.rail.wide .rail-btn,
+.rail.wide .rail-shelf {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: auto;
+  padding: 0 11px;
+}
+.rail.wide .rail-btn {
+  height: 36px;
+}
+.rail.wide .rail-shelf {
+  height: 30px;
+  padding: 0 14px;
+}
+.rail-label {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  overflow: hidden;
+  font: 500 13.5px var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+.rail-btn.on .rail-label {
+  color: var(--bronze-deep);
+  font-weight: 600;
+}
+.rail-keys,
+.rail-count {
+  position: relative;
+  z-index: 1;
+  font: 11.5px var(--font-sans);
+  color: var(--ink-4);
+}
+.rail.wide .rail-badge {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+.rail.wide .rail-shelves {
+  margin-top: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.rail { transition: none; }
+}
+
+/* The mark is the toggle: it leans in a little when it will open the rail. */
+.rail-logo {
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease;
+}
+.rail-logo:hover {
+  transform: scale(1.06);
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+}
+.rail-logo:active {
+  transform: scale(0.96);
+}

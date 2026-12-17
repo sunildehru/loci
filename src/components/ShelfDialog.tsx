@@ -4,6 +4,7 @@ import { useFocusTrap } from "../lib/useFocusTrap";
 import { BRAND } from "../brand";
 import { isDesktop, platform, pickFolder } from "../lib/bridge";
 import { Icon } from "./Icons";
+import { t } from "../lib/i18n";
 
 export function ShelfDialog({
   open,
@@ -97,27 +98,27 @@ export function ShelfDialog({
           >
             <div className="dialog-head">
               <div>
-                <h2 id="shelf-dialog-title">Add a shelf</h2>
-                <p>{isDesktop ? `A folder ${BRAND.name} can read. Everything inside becomes searchable.` : "Sample library preview. Local folders can be added in the desktop app."}</p>
+                <h2 id="shelf-dialog-title">{t("shelves.add")}</h2>
+                <p>{isDesktop ? t("shelfdlg.lede", { app: BRAND.name }) : t("shelfdlg.preview")}</p>
               </div>
-              <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Close">
+              <button className="icon-btn" onClick={onClose} disabled={busy} aria-label={t("welcome.close")}>
                 <Icon name="close" size={16} />
               </button>
             </div>
 
             <label className="field">
-              <span>Name</span>
+              <span>{t("shelfdlg.name")}</span>
               <input
                 ref={first}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Research"
+                placeholder={t("shelfdlg.namePlaceholder")}
                 spellCheck={false}
               />
             </label>
 
             <label className="field">
-              <span>Folder</span>
+              <span>{t("shelfdlg.folder")}</span>
               <div className="field-row">
                 <input
                   value={path}
@@ -125,24 +126,24 @@ export function ShelfDialog({
                   placeholder={platform() === "windows" ? "C:\\Users\\you\\Research" : platform() === "mac" ? "/Users/you/Research" : "/home/you/Research"}
                   spellCheck={false}
                 />
-                <button className="btn ghost" onClick={browse} type="button" disabled={busy || !isDesktop} title={!isDesktop ? "Folder browsing is available in the desktop app" : undefined}>
-                  <Icon name="folder" size={14} /> Browse
+                <button className="btn ghost" onClick={browse} type="button" disabled={busy || !isDesktop} title={!isDesktop ? t("shelfdlg.browseDesktop") : undefined}>
+                  <Icon name="folder" size={14} /> {t("shelfdlg.browse")}
                 </button>
               </div>
             </label>
 
             <div className="dialog-note">
               <Icon name="shield" size={14} />
-              <span>Read-only. Files are indexed in place and never moved or modified.</span>
+              <span>{t("shelfdlg.readonly")}</span>
             </div>
 
             {error && <div className="dialog-error" role="alert">{error}</div>}
 
             <div className="dialog-foot">
-              <button className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+              <button className="btn ghost" onClick={onClose} disabled={busy}>{t("collections.cancel")}</button>
               <button className="btn primary" onClick={submit} disabled={busy}>
                 {busy ? <span className="spinner" /> : <Icon name="plus" size={15} />}
-                {busy ? "Adding…" : "Add shelf"}
+                {busy ? t("shelfdlg.adding") : t("shelfdlg.add")}
               </button>
             </div>
           </motion.div>

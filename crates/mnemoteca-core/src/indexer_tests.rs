@@ -1,4 +1,5 @@
 use super::*;
+use crate::store::ShelfRules;
 
 fn library(dir: &Path) -> (Store, Shelf) {
     let store = Store::in_memory().unwrap();
@@ -81,7 +82,9 @@ fn unchanged_image_gains_ocr_after_enabling_and_loses_it_after_disabling() {
     assert_eq!(detail.card.modified, modified);
     let meta: extract::Meta = serde_json::from_str(&detail.card.meta).unwrap();
     assert_eq!(meta.ocr, Some(true));
-    assert_eq!(meta.ocr_engine.as_deref(), Some("paddleocr"));
+    // The first engine in the tier order reads it: the native OS engine on
+    // macOS/Windows, Paddle on Linux.
+    assert_eq!(meta.ocr_engine.as_deref(), Some(ocr.engines()[0].as_str()));
     assert_eq!(store.search("HELLO", 10).unwrap().len(), 1);
     assert_eq!(scan(&store, &shelf, Pipeline::new(&ocr)).skipped, 1);
     scan(&store, &shelf, Pipeline::new(&disabled));
@@ -243,8 +246,11 @@ fn recognition_signatures_cover_every_engine_opt_out_and_model_version() {
     use crate::ocr::Engine;
     let enabled = Ocr::new("");
     let disabled = Ocr::disabled();
-    let base = recognition_signature(Pipeline::new(&enabled), &[]);
-    assert_ne!(base, recognition_signature(Pipeline::new(&disabled), &[]));
+    let base = recognition_signature(Pipeline::new(&enabled), &[], &ShelfRules::default());
+    assert_ne!(
+        base,
+        recognition_signature(Pipeline::new(&disabled), &[], &ShelfRules::default())
+    );
     for engine in [
         Engine::AppleVision,
         Engine::WindowsMedia,
@@ -253,14 +259,19 @@ fn recognition_signatures_cover_every_engine_opt_out_and_model_version() {
     ] {
         assert_ne!(
             base,
-            recognition_signature(Pipeline::new(&enabled), &[engine])
+            recognition_signature(Pipeline::new(&enabled), &[engine], &ShelfRules::default())
         );
     }
     assert_ne!(
-        recognition_signature(Pipeline::new(&enabled), &[Engine::Paddle]),
         recognition_signature(
             Pipeline::new(&enabled),
-            &[Engine::Paddle, Engine::Tesseract]
+            &[Engine::Paddle],
+            &ShelfRules::default()
+        ),
+        recognition_signature(
+            Pipeline::new(&enabled),
+            &[Engine::Paddle, Engine::Tesseract],
+            &ShelfRules::default()
         )
     );
     for file in crate::models::PADDLE.iter().chain(crate::models::VISUAL) {
@@ -335,4 +346,235 @@ fn recovering_models_invalidates_unchanged_image_with_same_facade() {
     assert_eq!(scan(&store, &shelf, Pipeline::new(&ocr)).updated, 1);
     assert_eq!(store.search("HELLO", 1).unwrap().len(), 1);
     assert_eq!(scan(&store, &shelf, Pipeline::new(&ocr)).skipped, 1);
+}
+
+/// End to end with the real text model (MNEMOTECA_TEXT_DIR): a query that
+/// shares no words with the file is still answered, by the semantic channel.
+#[test]
+fn meaning_search_finds_files_without_shared_words() {
+    let Ok(dir) = std::env::var("MNEMOTECA_TEXT_DIR") else {
+        eprintln!("skipping: MNEMOTECA_TEXT_DIR is not set");
+        return;
+    };
+    let model = crate::TextEmbedder::load(std::path::Path::new(&dir)).expect("text model");
+    let shelf_dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        shelf_dir.path().join("invoice-0412.txt"),
+        "Invoice 0412. MacBook Air 13-inch, total 1,299.00 EUR, settled by card.",
+    )
+    .unwrap();
+    std::fs::write(
+        shelf_dir.path().join("soup.txt"),
+        "Slow-cooked lentil soup with cumin, carrots and a squeeze of lemon.",
+    )
+    .unwrap();
+    let store = Store::in_memory().unwrap();
+    store
+        .add_shelf("T", shelf_dir.path().to_str().unwrap())
+        .unwrap();
+    let shelf = store.shelf(1).unwrap().unwrap();
+    let report = index_shelf(
+        &store,
+        &shelf,
+        &AtomicBool::new(false),
+        Pipeline::new(&Ocr::disabled()).with_text(&model),
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(report.indexed, 2);
+    assert_eq!(store.text_vector_counts().unwrap(), (2, 2));
+
+    let query = "what did my computer cost";
+    let qv = model.embed_query(query).unwrap();
+    let result = store
+        .search_full(
+            query,
+            crate::Vectors {
+                text: Some(&qv),
+                image: None,
+            },
+            10,
+            None,
+            None,
+        )
+        .unwrap();
+    eprintln!(
+        "{:?}",
+        result
+            .hits
+            .iter()
+            .map(|h| (&h.title, &h.channels))
+            .collect::<Vec<_>>()
+    );
+    assert!(result.hits[0].title.starts_with("Invoice 0412"));
+    assert!(result.hits[0].channels.contains(&"semantic".to_string()));
+    assert!(result.hits.iter().all(|h| !h.title.contains("lentil")));
+}
+
+fn shelf_with(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, body) in files {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    let store = Store::in_memory().unwrap();
+    store.add_shelf("T", dir.path().to_str().unwrap()).unwrap();
+    (dir, store)
+}
+
+fn index_all(store: &Store) -> IndexReport {
+    let shelf = store.shelf(1).unwrap().unwrap();
+    index_shelf(
+        store,
+        &shelf,
+        &AtomicBool::new(false),
+        Pipeline::new(&Ocr::disabled()),
+        |_| {},
+    )
+    .unwrap()
+}
+
+#[test]
+fn exclude_patterns_skip_files_and_whole_folders() {
+    let (_dir, store) = shelf_with(&[
+        ("keep.md", "keep"),
+        ("debug.log", "noise"),
+        ("deep/trace.log", "noise"),
+        ("drafts/idea.md", "draft"),
+        ("drafts/sub/more.md", "draft"),
+    ]);
+    store
+        .set_shelf_rules(
+            1,
+            &ShelfRules {
+                exclude: vec!["*.log".into(), "drafts/".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let report = index_all(&store);
+    assert_eq!(report.indexed, 1, "{:?}", report.errors);
+    assert_eq!(store.recent(10).unwrap()[0].title, "keep");
+}
+
+#[test]
+fn gitignore_is_honoured_unless_turned_off() {
+    let (_dir, store) = shelf_with(&[
+        (
+            ".gitignore",
+            "secret/
+*.tmp
+",
+        ),
+        ("note.md", "note"),
+        ("cache.tmp", "tmp"),
+        ("secret/key.md", "key"),
+    ]);
+    assert_eq!(index_all(&store).indexed, 1);
+    store
+        .set_shelf_rules(
+            1,
+            &ShelfRules {
+                use_gitignore: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(index_all(&store).indexed, 2);
+}
+
+#[test]
+fn privacy_rules_strip_or_round_exif_before_indexing() {
+    let mut meta = crate::extract::Meta {
+        camera: Some("Canon EOS R6".into()),
+        iso: Some(400),
+        gps: Some(crate::exif::Gps {
+            lat: 38.71234,
+            lon: -9.13987,
+        }),
+        ..Default::default()
+    };
+    let mut rounded = meta.clone();
+    crate::indexer::apply_privacy(
+        &mut rounded,
+        &ShelfRules {
+            round_gps: true,
+            ..Default::default()
+        },
+    );
+    let gps = rounded.gps.unwrap();
+    assert_eq!((gps.lat, gps.lon), (38.71, -9.14));
+    assert_eq!(rounded.camera.as_deref(), Some("Canon EOS R6"));
+
+    crate::indexer::apply_privacy(
+        &mut meta,
+        &ShelfRules {
+            store_gps: false,
+            store_camera: false,
+            ..Default::default()
+        },
+    );
+    assert!(meta.gps.is_none() && meta.camera.is_none() && meta.iso.is_none());
+}
+
+#[test]
+fn changing_privacy_rules_changes_the_photo_fingerprint() {
+    let ocr = Ocr::disabled();
+    let a = recognition_signature(Pipeline::new(&ocr), &[], &ShelfRules::default());
+    let b = recognition_signature(
+        Pipeline::new(&ocr),
+        &[],
+        &ShelfRules {
+            store_gps: false,
+            ..Default::default()
+        },
+    );
+    assert_ne!(a, b);
+}
+
+#[test]
+fn a_renamed_file_keeps_its_card_tags_and_note() {
+    let (dir, store) = shelf_with(&[(
+        "draft.md",
+        "# Plan
+
+The greenhouse wiring plan.",
+    )]);
+    index_all(&store);
+    let id = store.recent(1).unwrap()[0].id;
+    store.set_tags(id, &["garden".into()]).unwrap();
+    store.set_note(id, "Check with the electrician").unwrap();
+
+    std::fs::create_dir(dir.path().join("final")).unwrap();
+    std::fs::rename(
+        dir.path().join("draft.md"),
+        dir.path().join("final/plan.md"),
+    )
+    .unwrap();
+    let report = index_all(&store);
+    assert_eq!(report.moved, 1);
+    assert_eq!(report.indexed, 0, "no new card");
+    assert_eq!(report.removed, 0, "the old card was not deleted");
+    let card = store.card(id).unwrap().unwrap().card;
+    assert!(card.path.ends_with("plan.md"), "{}", card.path);
+    assert_eq!(store.tags_for(id).unwrap(), ["garden"]);
+    assert_eq!(
+        store.note_for(id).unwrap().as_deref(),
+        Some("Check with the electrician")
+    );
+}
+
+#[test]
+fn a_copy_is_a_new_card_not_a_move() {
+    let (dir, store) = shelf_with(&[(
+        "a.md",
+        "# A
+
+same words",
+    )]);
+    index_all(&store);
+    std::fs::copy(dir.path().join("a.md"), dir.path().join("b.md")).unwrap();
+    let report = index_all(&store);
+    assert_eq!((report.moved, report.indexed), (0, 1));
 }

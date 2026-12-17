@@ -8,13 +8,15 @@ import { spawnSync } from "node:child_process";
 
 const BASE = process.env.BASE ?? "http://localhost:4173/";
 const OUT = resolve(process.env.OUT ?? "docs/demo.mp4");
-const DIR = mkdtempSync(`${tmpdir()}/mnemoteca-demo-`);
+const DIR = mkdtempSync(`${tmpdir()}/loci-demo-`);
 mkdirSync(dirname(OUT), { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
   args: ["--no-sandbox"],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+// The recording shows the app in use, not the first-run welcome.
+await page.addInitScript(() => localStorage.setItem("mnemoteca.welcome.v1", "done"));
 const client = await page.context().newCDPSession(page);
 const times = [];
 const errors = [];
@@ -31,13 +33,23 @@ let ended;
 try {
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
-  await visible(".chapter");
+  await visible(".wall-card:not(.skeleton)");
   await wait(1000);
   await client.send("Page.startScreencast", {
     format: "jpeg", quality: 85, maxWidth: 1440, maxHeight: 900, everyNthFrame: 1,
   });
-  console.log("Recording browser mock: reading room → visual search → EXIF → keyboard → indexing");
+  console.log("Recording browser mock: wall → Quick Look → visual search → EXIF → keyboard → indexing");
   await wait(1600);
+
+  // Space on a file gives a Quick Look over the wall; Escape puts it away.
+  await page.locator(".wall-card.kind-pdf").first().focus();
+  await wait(500);
+  await page.keyboard.press("Space");
+  await visible(".ql .pdf-first img");
+  await wait(2200);
+  await page.keyboard.press("Escape");
+  await page.locator(".ql").waitFor({ state: "hidden" });
+  await wait(600);
 
   // Ctrl+F switches to Search. Keep the real typing and returned visual badge.
   await page.keyboard.press("Control+f");
@@ -85,7 +97,8 @@ try {
   await page.keyboard.type("white", { delay: 150 });
   await page.locator(".palette-item").filter({ hasText: /whiteboard/i }).waitFor({ state: "visible" });
   await wait(1400);
-  await page.keyboard.press("Enter");
+  // A phrase is offered to Search and Ask first; the file is chosen from the list below them.
+  await page.locator(".palette-item").filter({ hasText: /whiteboard/i }).click();
   await visible(".inspector-title");
   if (!(await page.locator(".inspector-title").innerText()).toLowerCase().includes("whiteboard")) {
     throw new Error("Palette did not open the whiteboard");
@@ -93,19 +106,13 @@ try {
   await wait(1800);
   await page.keyboard.press("Escape");
 
-  // Reading-room chapters replace the old shelf-card selectors.
-  await page.locator("aside.sidebar").getByRole("button", { name: "Library", exact: true }).click();
-  await visible(".chapter");
-  await wait(1000);
-  await page.locator(".chapter").first().hover();
-  await wait(600);
-  const index = page.locator(".chapter-index").first();
-  await index.click();
+  // A scan started from Settings, which lists each shelf with its Index button.
+  await page.locator("aside.sidebar").getByRole("button", { name: "Settings", exact: true }).click();
+  await wait(1200);
+  await page.locator(".settings-shelf").first().getByRole("button", { name: "Index", exact: true }).click();
   await visible(".run-banner");
   await page.locator(".run-banner").waitFor({ state: "hidden" });
-  await wait(1300);
-  await page.locator("aside.sidebar").getByRole("button", { name: "Settings", exact: true }).click();
-  await wait(2000);
+  await wait(1500);
 
   // Explicit on-demand sample workflow: no scheduling or desktop-file claims.
   await page.locator("aside.sidebar").getByRole("button", { name: "Workflows", exact: true }).click();

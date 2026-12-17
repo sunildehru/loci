@@ -16,14 +16,16 @@ pub fn available() -> bool {
     })
 }
 
-pub fn recognize(path: &Path) -> Option<String> {
+/// `languages` is Tesseract's `-l` value, e.g. `eng` or `eng+deu+por`;
+/// each needs its traineddata installed.
+pub fn recognize(path: &Path, languages: &str) -> Option<String> {
     if !available() {
         return None;
     }
     let out = std::process::Command::new("tesseract")
         .arg(path)
         .arg("stdout")
-        .args(["-l", "eng", "--psm", "3"])
+        .args(["-l", languages, "--psm", "3"])
         .output()
         .ok()?;
     if !out.status.success() {

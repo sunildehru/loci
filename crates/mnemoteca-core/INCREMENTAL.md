@@ -9,3 +9,16 @@ An available OCR engine returning no text leaves the image retryable, because th
 A fingerprint is recorded only if size and modification time still match after processing. Unavailable timestamps disable caching. This is a metadata-based optimization, not content-addressed storage: edits that preserve both size and the exact filesystem timestamp are not detectable; filesystem timestamp precision may be coarser than nanoseconds. Native OCR/Tesseract binary upgrades that leave the engine identity and availability unchanged are not detected automatically; a pipeline-version bump forces reprocessing. Model manifests are pinned, so arbitrary unverified model substitutions are unsupported.
 
 Fingerprint rows are foreign-key children of cards and disappear when cards or shelves are deleted. Existing card/chunk/vector refresh transactions remain intact, and interrupted processing before fingerprint persistence simply causes a safe retry on the next scan.
+
+## 0.4 changes
+
+- `INDEX_VERSION` is `index-v3` (v2: content hashes and photo dHashes for duplicate detection;
+  v3: scanned-PDF titles skip page markers). Upgrading processes every file once.
+- Image signatures also include the Tesseract language list and the shelf's photo-privacy rules
+  (keep/round GPS, keep camera details), so changing either re-reads that shelf's photos.
+- Learned passage vectors are *not* part of any signature: installing the meaning model does not
+  re-extract files. Missing vectors are backfilled (`chunks_missing_vectors`) and new or changed
+  files are embedded while indexing.
+- Excluded paths (rules, `.gitignore`) are not visited, so their cards are removed by the
+  completed scan's missing-file sweep like deleted files.
+- The file watcher only decides *when* to scan; what is re-read is still decided here.

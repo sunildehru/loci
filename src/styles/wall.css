@@ -1,0 +1,269 @@
+/* The library wall: masonry columns of things shown as themselves. */
+.wall {
+  columns: 5 220px;
+  column-gap: 16px;
+}
+.wall-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 0;
+  break-inside: avoid;
+  text-align: left;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+.wall-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+.wall-card:focus-visible {
+  outline: 2px solid var(--bronze);
+  outline-offset: 2px;
+}
+.wall-card.skeleton {
+  cursor: default;
+}
+
+/* Photos: the photo. */
+.face-photo img {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  min-height: 120px;
+  object-fit: cover;
+  background: var(--parchment-2);
+}
+
+/* A passage: typeset in the library's serif, with its opening mark. */
+.face-quote blockquote {
+  margin: 0;
+  padding: 20px 18px 2px;
+  font: 400 18.5px/1.38 var(--font-serif);
+  color: var(--ink);
+}
+.face-quote blockquote::before {
+  content: "\201C";
+  display: block;
+  height: 18px;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--bronze);
+}
+
+/* Code: real code, on a dark slate in both themes. */
+.face-code {
+  background: #1e1f22;
+}
+.face-code pre {
+  margin: 0;
+  padding: 16px 16px 4px;
+  font: 12.5px/1.6 var(--font-mono);
+  color: #d4d4d4;
+  white-space: pre;
+  overflow: hidden;
+}
+.face-code .wall-cap,
+.face-code .wall-cap b {
+  color: #9aa0a8;
+}
+.face-code .wall-cap b {
+  color: #e6e6e6;
+}
+
+/* A spreadsheet: a small table. */
+.face-table table {
+  width: calc(100% - 32px);
+  margin: 16px 16px 2px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.face-table td {
+  padding: 5px 4px 5px 0;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.face-table tr:first-child td {
+  border-top: none;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+/* Caption: title and where it lives, with the shelf's colour. */
+.wall-cap {
+  display: grid;
+  gap: 1px;
+  padding: 10px 16px 12px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.wall-cap b {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wall-cap > span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--cloth);
+  vertical-align: 1px;
+}
+.wall-empty {
+  padding: 60px 0;
+  text-align: center;
+  color: var(--ink-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-card,
+  .wall-card:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---------- Documents as pages ---------- */
+/* The printed page: a sheet of paper on a soft desk, title and opening text. */
+.wall-sheet {
+  display: block;
+  padding: 16px 18px 0;
+  background: var(--parchment-1);
+}
+.wall-paper {
+  display: grid;
+  gap: 8px;
+  min-height: 150px;
+  max-height: 240px;
+  overflow: hidden;
+  padding: 18px 18px 16px;
+  border-radius: 3px 3px 0 0;
+  background: #fffefb;
+  box-shadow: 0 1px 2px rgba(30, 25, 15, 0.08), 0 6px 16px -8px rgba(30, 25, 15, 0.18);
+  color: #2a2722;
+  /* The page runs off the bottom of the card, like a sheet in a tray. */
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent);
+  mask-image: linear-gradient(180deg, #000 78%, transparent);
+}
+:root[data-theme="night"] .wall-paper {
+  position: relative;
+  background: #ece8e0;
+  /* Fading the light sheet into the dark desk left a grey smudge; at night
+     the sheet runs to the edge and only its text fades, on the paper. */
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-theme="night"] .wall-paper::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(180deg, rgba(236, 232, 224, 0), #ece8e0 85%);
+  pointer-events: none;
+}
+:root[data-theme="night"] .kind-slide .wall-paper::after {
+  content: none;
+}
+.wall-paper-title {
+  font: 600 15px/1.25 var(--font-serif);
+  color: #1d1c1a;
+}
+.wall-paper-text {
+  font: 400 11.5px/1.55 var(--font-serif);
+  color: #4f4c46;
+}
+.wall-paper-lines {
+  display: grid;
+  gap: 7px;
+  padding-top: 4px;
+}
+.wall-paper-lines i {
+  height: 4px;
+  border-radius: 2px;
+  background: #e4e0d8;
+}
+.wall-paper-lines i:nth-child(2) { width: 92%; }
+.wall-paper-lines i:nth-child(3) { width: 96%; }
+.wall-paper-lines i:nth-child(4) { width: 64%; }
+/* Slides are wide pages. */
+.kind-slide .wall-paper {
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  border-radius: 3px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.kind-slide .wall-sheet {
+  padding-bottom: 16px;
+}
+
+/* PDFs: the real first page, on the same desk, with a PDF badge. */
+.wall-pdf {
+  position: relative;
+  display: block;
+  background: var(--parchment-1);
+}
+.wall-pdf img {
+  display: block;
+  width: calc(100% - 36px);
+  margin: 16px 18px 0;
+  max-height: 300px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 2px 2px 0 0;
+  box-shadow: 0 1px 2px rgba(30, 25, 15, 0.1), 0 6px 16px -8px rgba(30, 25, 15, 0.22);
+}
+.wall-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #c0392b;
+  color: #fff;
+  font: 700 10px/1.5 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+
+/* Spreadsheets: a small table with a header row. */
+.wall-table {
+  display: block;
+  padding: 14px 16px 2px;
+}
+.face-table table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+.face-table td {
+  padding: 5px 6px;
+  border: 1px solid var(--line-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.face-table tr:first-child td {
+  background: var(--parchment-1);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.wall-more {
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--ink-4);
+}

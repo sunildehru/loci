@@ -4,11 +4,25 @@ export const spring: Transition = { type: "spring", stiffness: 380, damping: 34,
 export const softSpring: Transition = { type: "spring", stiffness: 240, damping: 30 };
 export const ease: Transition = { duration: 0.28, ease: [0.22, 1, 0.36, 1] };
 
+/**
+ * Moving between views: the new one settles in from a few pixels along the
+ * direction of travel while the old one simply fades. `custom` is the
+ * direction: 1 moving down the rail, -1 moving up. Small on purpose: it
+ * says where you went without making you wait for it.
+ */
 export const viewVariants: Variants = {
-  initial: { opacity: 0, y: 10, filter: "blur(2px)" },
-  animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } },
-  exit: { opacity: 0, y: -6, filter: "blur(2px)", transition: { duration: 0.18 } },
+  initial: (dir: number = 1) => ({ opacity: 0, y: 10 * dir }),
+  animate: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
+  exit: { opacity: 0, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } },
 };
+
+/** Sidebar order, which decides whether a view change turns forward or back. */
+export const VIEW_ORDER = ["library", "search", "ask", "timeline", "collections", "workflows", "tidy", "settings"] as const;
+export function turnDirection(from: string, to: string): 1 | -1 {
+  const a = VIEW_ORDER.indexOf(from as (typeof VIEW_ORDER)[number]);
+  const b = VIEW_ORDER.indexOf(to as (typeof VIEW_ORDER)[number]);
+  return b < a ? -1 : 1;
+}
 
 export const listStagger: Variants = {
   initial: {},

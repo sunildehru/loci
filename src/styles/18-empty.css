@@ -1,0 +1,63 @@
+/* ---------- Empty ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 54px 20px 44px;
+}
+
+.empty-art {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+}
+
+.empty-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
+.empty-ring.r1 {
+  animation: drift 7s ease-in-out infinite;
+}
+
+.empty-ring.r2 {
+  inset: 12px;
+  border-style: dashed;
+  animation: drift 9s ease-in-out infinite reverse;
+}
+
+@keyframes drift {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(8deg) scale(1.04); }
+}
+
+.empty-glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bronze-wash);
+  color: var(--bronze-deep);
+  display: grid;
+  place-items: center;
+}
+
+.empty h3 {
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.empty p {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  max-width: 380px;
+  margin-bottom: 16px;
+}
