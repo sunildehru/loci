@@ -59,16 +59,31 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: cargo test --locked --manifest-path crates/mnemoteca-core/Cargo.toml
-      - uses: tauri-apps/tauri-action@v0
+      # A missing secret still arrives as an empty variable, and Tauri treats an
+      # empty APPLE_CERTIFICATE as a certificate to import, which fails. Pass on
+      # only the Apple secrets that exist; without them the app is ad-hoc signed
+      # (bundle.macOS.signingIdentity "-").
+      - name: Apple signing secrets, when set
+        if: runner.os == 'macOS'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Optional signing; empty secrets leave the build unsigned.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              end="END_$(openssl rand -hex 12)"
+              printf '%s<<%s\n%s\n%s\n' "$name" "$end" "$value" "$end" >> "$GITHUB_ENV"
+              echo "$name is set"
+            fi
+          done
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Loci ${{ github.ref_name }}

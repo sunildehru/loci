@@ -49,7 +49,8 @@
     "publisher": "Sunil Dehru",
     "copyright": "© 2026 Sunil Dehru",
     "macOS": {
-      "minimumSystemVersion": "13.4"
+      "minimumSystemVersion": "13.4",
+      "signingIdentity": "-"
     },
     "shortDescription": "A library for your memory",
     "longDescription": "Loci makes everything you have read, saved, written and photographed findable again: a private library on your own computer that you can search by words, by meaning and by what a photo shows."
